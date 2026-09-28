@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="MSM.BL/MSM.BL.csproj" />
+  <Project Path="MSM.COMMON/MSM.COMMON.csproj" />
+  <Project Path="MSM.DAL/MSM.DAL.csproj" />
+  <Project Path="MSM.UI/MSM.UI.csproj" />
+</Solution>
