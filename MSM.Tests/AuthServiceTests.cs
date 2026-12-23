@@ -157,6 +157,46 @@ public class AuthServiceTests
     }
 
     [Fact]
+    public async Task EnsureDefaultAdmin_TakesOverTheEmail_ThenKeepsThePasswordTheAdminChose()
+    {
+        var devs = new InMemoryDeveloperRepository();
+        var adminPassword = TestSecrets.Get("seed-admin");
+        var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 23, 12, 0, 0, TimeSpan.Zero));
+        var service = new AuthService(
+            devs,
+            new InMemoryPersonalAccessTokenRepository(),
+            new InMemoryPasswordResetRepository(),
+            new FakeEmailSender(),
+            Options.Create(new MsmOptions
+            {
+                SeedDefaultAdmin = true,
+                DefaultAdminEmail = "Owner@company.com",
+                DefaultAdminPassword = adminPassword,
+                JwtSigningKey = TestSecrets.Get("signing-key")
+            }),
+            Options.Create(new SmtpOptions()),
+            time);
+        var strangerPassword = TestSecrets.Get("stranger");
+        await service.RegisterAsync(new RegisterRequestDto("first@company.com", TestSecrets.Get("user"), "First"));
+        var stranger = (await service.RegisterAsync(new RegisterRequestDto("owner@company.com", strangerPassword, "Stranger"))).Value!;
+        var strangerPat = (await service.CreatePatAsync(stranger.User.Id, new CreatePatRequestDto("Laptop", 30))).Value!;
+        time.Advance(TimeSpan.FromMinutes(1));
+
+        await service.EnsureDefaultAdminAsync();
+
+        Assert.False((await service.LoginAsync(new LoginRequestDto("owner@company.com", strangerPassword))).IsSuccess);
+        Assert.Null(await service.ValidatePatAsync(strangerPat.PlainTextToken));
+        var admin = (await service.LoginAsync(new LoginRequestDto("owner@company.com", adminPassword))).Value!;
+        Assert.Equal("Admin", admin.User.Role);
+
+        var chosenPassword = TestSecrets.Get("chosen");
+        Assert.True((await service.ChangePasswordAsync(admin.User.Id, new ChangePasswordRequestDto(adminPassword, chosenPassword))).IsSuccess);
+        await service.EnsureDefaultAdminAsync();
+        Assert.True((await service.LoginAsync(new LoginRequestDto("owner@company.com", chosenPassword))).IsSuccess);
+        Assert.Equal(2, await devs.CountAsync());
+    }
+
+    [Fact]
     public void TotpHelper_ComputesValidCode_AllowsDrift_AndEncryptsSecretRoundTrip()
     {
         var utcNow = new DateTime(2026, 12, 9, 12, 0, 0, DateTimeKind.Utc);

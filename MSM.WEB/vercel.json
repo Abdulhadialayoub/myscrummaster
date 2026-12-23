@@ -1,6 +1,6 @@
 {
   "framework": "vite",
-  "rewrites": [{ "source": "/((?!api/|hubs/).*)", "destination": "/index.html" }],
+  "rewrites": [{ "source": "/((?!api/|hubs/|downloads/|install\\.ps1).*)", "destination": "/index.html" }],
   "headers": [
     {
       "source": "/(.*)",

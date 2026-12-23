@@ -64,7 +64,17 @@ docker compose -f docker-compose.external-db.yml up -d --build
 
 ## 3. Creating the Initial Admin Account
 
-For security, Production does not seed a default `admin@msm.local` user:
+**Recommended for a public address:** set the administrator before the first start, so no visitor can become Admin first. Add these settings to the API and restart it:
+
+| Name | Value |
+|---|---|
+| `Msm__SeedDefaultAdmin` | `true` |
+| `Msm__DefaultAdminEmail` | Your email |
+| `Msm__DefaultAdminPassword` | A random password of at least 12 characters |
+
+Sign in, change the password under your profile, then remove the three settings. If the email is already registered without the Admin role, the restart makes it Admin with this password and signs out its old sessions and tokens.
+
+Without these settings:
 
 1. Navigate to `http://localhost:8080` (or your domain) in your browser.
 2. Open the **Sign Up (Register)** screen and register with your real email address and a strong password.
@@ -171,7 +181,7 @@ Redis is not needed: with one server the app keeps live activity in memory. It s
 
 4. Upload the contents of `iis.zip` to the website folder and restart the website. Or use **Publish** in Visual Studio with the host's publish profile; it sends the same files. Run step 1 first when `msm` or `msm-tray` changed.
 5. Turn on HTTPS **before anyone signs in**. Some hosts only turn it on when you ask their support.
-6. Open `/health/ready`, then sign up immediately: **the first account becomes Admin**.
+6. Open `/health/ready`, then sign in with the administrator from section 3. Without one, **the first account to sign up becomes Admin**.
 
 If the site shows `HTTP Error 500.30`, the app stopped while starting. Usual causes: `Msm__JwtSigningKey` is missing or too short, the connection string is wrong, or the database has no `vector` extension. The hosting error log names the cause.
 

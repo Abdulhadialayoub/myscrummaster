@@ -517,14 +517,6 @@ export function AuthView({
               )}
             </div>
           )}
-
-          {(mode === 'login' || mode === 'register') && (
-            <div className="mt-5 rounded-lg border border-white/[0.06] bg-[#09090B] px-3 py-2.5 text-[11px] text-zinc-500">
-              <div>
-                The first registered account automatically receives the <span className="text-zinc-300">Admin</span> role.
-              </div>
-            </div>
-          )}
         </SpotlightCard>
       </div>
     </div>

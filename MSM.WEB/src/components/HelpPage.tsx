@@ -65,12 +65,6 @@ const FAQ_ITEMS: FaqItem[] = [
       'Once the backend is running, call the /health/ready endpoint. If storageMode reports "PostgreSQL+pgvector" and status is "ready", the database connection is healthy.',
     tip: `GET ${serverOrigin}/health/ready`,
   },
-  {
-    category: 'Server & DB',
-    question: 'How do I create the first Admin account in production?',
-    answer:
-      'For security, the default admin@msm.local account is never seeded in production. When the database is empty, the very first user to sign up via the web UI is automatically granted the Admin role.',
-  },
 ];
 
 const CATEGORIES: HelpCategory[] = [

@@ -290,7 +290,7 @@ args = ["mcp-serve", "--repo", ${JSON.stringify(normalizedRepo)}]`,
 
           <div className="mt-5">
             <a
-              href="/downloads/msm-win-x64.exe"
+              href={`${serverOrigin}/downloads/msm-win-x64.exe`}
               download="msm.exe"
               className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-zinc-100 px-4 py-2 text-xs font-medium text-zinc-950 transition hover:bg-white"
             >
@@ -340,7 +340,7 @@ args = ["mcp-serve", "--repo", ${JSON.stringify(normalizedRepo)}]`,
 
           <div className="mt-5">
             <a
-              href="/downloads/msm-tray-win-x64.exe"
+              href={`${serverOrigin}/downloads/msm-tray-win-x64.exe`}
               download="msm-tray.exe"
               className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-white/[0.10] bg-white/[0.03] px-4 py-2 text-xs font-medium text-zinc-200 transition hover:border-white/[0.16] hover:bg-white/[0.07]"
             >

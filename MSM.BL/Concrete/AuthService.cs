@@ -487,15 +487,33 @@ public class AuthService(
         if (!_options.SeedDefaultAdmin || string.IsNullOrWhiteSpace(_options.DefaultAdminPassword))
             return;
 
-        var count = await developerRepository.CountAsync(cancellationToken);
-        if (count > 0)
-            return;
-
+        var email = _options.DefaultAdminEmail.Trim().ToLowerInvariant();
         var utcNow = timeProvider.GetUtcNow().UtcDateTime;
+        var existing = await developerRepository.GetByEmailAsync(email, cancellationToken);
+        if (existing is not null)
+        {
+            // An Admin keeps the password they chose, so a restart never resets it.
+            if (existing.Role == "Admin")
+                return;
+
+            // Emails are not verified at sign-up, so whoever registered this one must lose access before it becomes Admin.
+            existing.Role = "Admin";
+            existing.PasswordHash = PasswordHashHelper.HashPassword(_options.DefaultAdminPassword);
+            existing.TokensValidAfterUtc = utcNow;
+            existing.TwoFactorEnabled = false;
+            existing.TwoFactorSecretProtected = null;
+            existing.TwoFactorPendingSecretProtected = null;
+            existing.TwoFactorRecoveryCodesJson = null;
+            existing.TwoFactorEnabledAtUtc = null;
+            await developerRepository.UpdateAsync(existing, cancellationToken);
+            return;
+        }
+
+        var isDefaultIdFree = await developerRepository.GetByIdAsync(DefaultAdminId, cancellationToken) is null;
         await developerRepository.CreateAsync(new DeveloperEntity
         {
-            Id = DefaultAdminId,
-            Email = _options.DefaultAdminEmail.Trim().ToLowerInvariant(),
+            Id = isDefaultIdFree ? DefaultAdminId : Guid.NewGuid(),
+            Email = email,
             DisplayName = "MSM Admin",
             Role = "Admin",
             PasswordHash = PasswordHashHelper.HashPassword(_options.DefaultAdminPassword),

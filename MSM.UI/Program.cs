@@ -336,11 +336,15 @@ public class Program
                 var authService = scope.ServiceProvider.GetRequiredService<IAuthService>();
                 await authService.EnsureDefaultAdminAsync();
 
-                var projectService = scope.ServiceProvider.GetRequiredService<IProjectService>();
-                await projectService.EnsureDefaultProjectForAdminAsync();
+                // Sample data is only for local development.
+                if (app.Environment.IsDevelopment())
+                {
+                    var projectService = scope.ServiceProvider.GetRequiredService<IProjectService>();
+                    await projectService.EnsureDefaultProjectForAdminAsync();
 
-                var planService = scope.ServiceProvider.GetRequiredService<IProjectPlanService>();
-                await planService.EnsureDefaultPlanItemsAsync(ProjectService.DefaultProjectId, "MyScrumMasterApi");
+                    var planService = scope.ServiceProvider.GetRequiredService<IProjectPlanService>();
+                    await planService.EnsureDefaultPlanItemsAsync(ProjectService.DefaultProjectId, "MyScrumMasterApi");
+                }
             }
         }
 

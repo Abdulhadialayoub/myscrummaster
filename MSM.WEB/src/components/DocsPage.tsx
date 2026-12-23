@@ -118,7 +118,7 @@ export function DocsContent({ onOpenDownloads, onOpenHelp }: DocsContentProps) {
                 {[
                   {
                     step: '01 · Create Account & Project',
-                    desc: 'Sign up in the Dashboard. The first registered developer receives the Admin role; create a workspace for your existing repo under Projects & Team or join with an MSM-XXXX-XXXX invite code.',
+                    desc: 'Sign up in the Dashboard. Create a workspace for your existing repo under Projects & Team or join with an MSM-XXXX-XXXX invite code.',
                   },
                   {
                     step: '02 · Generate a PAT',
