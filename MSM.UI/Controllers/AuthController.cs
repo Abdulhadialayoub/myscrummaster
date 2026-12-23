@@ -28,6 +28,7 @@ public class AuthController(
     IValidator<UpdateProfileRequestDto> updateProfileValidator) : MsmControllerBase
 {
     [HttpPost("register")]
+    [EndpointSummary("Create an account and sign in")]
     [AllowAnonymous]
     [EnableRateLimiting("auth-strict")]
     public async Task<ActionResult<AuthResponseDto>> Register(
@@ -42,6 +43,7 @@ public class AuthController(
     }
 
     [HttpPost("login")]
+    [EndpointSummary("Sign in and get an access token")]
     [AllowAnonymous]
     [EnableRateLimiting("auth-strict")]
     public async Task<ActionResult<AuthResponseDto>> Login(
@@ -56,6 +58,7 @@ public class AuthController(
     }
 
     [HttpPost("2fa/verify-login")]
+    [EndpointSummary("Finish signing in with a 2FA code")]
     [AllowAnonymous]
     [EnableRateLimiting("auth-strict")]
     public async Task<ActionResult<AuthResponseDto>> VerifyTwoFactorLogin(
@@ -70,6 +73,7 @@ public class AuthController(
     }
 
     [HttpPost("forgot-password")]
+    [EndpointSummary("Email a password reset code")]
     [AllowAnonymous]
     [EnableRateLimiting("auth-strict")]
     public async Task<ActionResult<ForgotPasswordResponseDto>> ForgotPassword(
@@ -84,6 +88,7 @@ public class AuthController(
     }
 
     [HttpPost("reset-password")]
+    [EndpointSummary("Set a new password with a reset code")]
     [AllowAnonymous]
     [EnableRateLimiting("auth-strict")]
     public async Task<IActionResult> ResetPassword(
@@ -98,6 +103,7 @@ public class AuthController(
     }
 
     [HttpPost("change-password")]
+    [EndpointSummary("Change your password")]
     [Authorize(Policy = "AuthenticatedUser")]
     [EnableRateLimiting("auth-strict")]
     public async Task<IActionResult> ChangePassword(
@@ -116,6 +122,7 @@ public class AuthController(
     }
 
     [HttpGet("2fa/status")]
+    [EndpointSummary("Check whether 2FA is on")]
     [Authorize(Policy = "AuthenticatedUser")]
     public async Task<ActionResult<TwoFactorStatusDto>> GetTwoFactorStatus(CancellationToken cancellationToken)
     {
@@ -127,6 +134,7 @@ public class AuthController(
     }
 
     [HttpPost("2fa/setup")]
+    [EndpointSummary("Start 2FA setup and get the secret")]
     [Authorize(Policy = "AuthenticatedUser")]
     public async Task<ActionResult<TwoFactorSetupResponseDto>> SetupTwoFactor(CancellationToken cancellationToken)
     {
@@ -138,6 +146,7 @@ public class AuthController(
     }
 
     [HttpPost("2fa/enable")]
+    [EndpointSummary("Turn on 2FA and get recovery codes")]
     [Authorize(Policy = "AuthenticatedUser")]
     [EnableRateLimiting("auth-strict")]
     public async Task<ActionResult<EnableTwoFactorResponseDto>> EnableTwoFactor(
@@ -156,6 +165,7 @@ public class AuthController(
     }
 
     [HttpPost("2fa/disable")]
+    [EndpointSummary("Turn off 2FA")]
     [Authorize(Policy = "AuthenticatedUser")]
     [EnableRateLimiting("auth-strict")]
     public async Task<IActionResult> DisableTwoFactor(
@@ -174,6 +184,7 @@ public class AuthController(
     }
 
     [HttpPost("2fa/recovery-codes")]
+    [EndpointSummary("Replace your 2FA recovery codes")]
     [Authorize(Policy = "AuthenticatedUser")]
     [EnableRateLimiting("auth-strict")]
     public async Task<ActionResult<EnableTwoFactorResponseDto>> RegenerateRecoveryCodes(
@@ -192,6 +203,7 @@ public class AuthController(
     }
 
     [HttpGet("me")]
+    [EndpointSummary("Get your profile")]
     [Authorize(Policy = "AuthenticatedUser")]
     public async Task<ActionResult<UserProfileDto>> GetMe(CancellationToken cancellationToken)
     {
@@ -214,6 +226,7 @@ public class AuthController(
     }
 
     [HttpPatch("profile")]
+    [EndpointSummary("Update your profile")]
     [Authorize(Policy = "AuthenticatedUser")]
     public async Task<ActionResult<UserProfileDto>> UpdateProfile(
         [FromBody] UpdateProfileRequestDto request,
@@ -232,6 +245,7 @@ public class AuthController(
     }
 
     [HttpPost("tokens")]
+    [EndpointSummary("Create a personal access token")]
     [Authorize(Policy = "AuthenticatedUser")]
     public async Task<ActionResult<CreatedPatResponseDto>> CreateToken(
         [FromBody] CreatePatRequestDto request,
@@ -249,6 +263,7 @@ public class AuthController(
     }
 
     [HttpGet("tokens")]
+    [EndpointSummary("List your personal access tokens")]
     [Authorize(Policy = "AuthenticatedUser")]
     public async Task<ActionResult<List<PatSummaryDto>>> ListTokens(CancellationToken cancellationToken)
     {
@@ -261,6 +276,7 @@ public class AuthController(
     }
 
     [HttpDelete("tokens/{id:guid}")]
+    [EndpointSummary("Revoke a personal access token")]
     [Authorize(Policy = "AuthenticatedUser")]
     public async Task<IActionResult> RevokeToken(Guid id, CancellationToken cancellationToken)
     {

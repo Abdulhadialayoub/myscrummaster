@@ -20,6 +20,7 @@ public class ProjectsController(
     IValidator<AzureDevOpsConfigRequestDto> devOpsConfigValidator) : MsmControllerBase
 {
     [HttpGet]
+    [EndpointSummary("List your projects")]
     public async Task<ActionResult<List<ProjectSummaryDto>>> GetMyProjects(CancellationToken cancellationToken)
     {
         if (!TryGetCurrentUser(out var id, out var email, out var displayName, out _, out var authError))
@@ -30,6 +31,7 @@ public class ProjectsController(
     }
 
     [HttpPost]
+    [EndpointSummary("Create a project")]
     public async Task<ActionResult<ProjectDetailDto>> CreateProject(
         [FromBody] CreateProjectRequestDto request,
         CancellationToken cancellationToken)
@@ -45,6 +47,7 @@ public class ProjectsController(
     }
 
     [HttpGet("{id:guid}")]
+    [EndpointSummary("Get a project with its members")]
     public async Task<ActionResult<ProjectDetailDto>> GetProjectDetail(
         Guid id,
         CancellationToken cancellationToken)
@@ -56,6 +59,7 @@ public class ProjectsController(
     }
 
     [HttpDelete("{id:guid}")]
+    [EndpointSummary("Delete a project with its plan and activity")]
     public async Task<IActionResult> DeleteProject(
         Guid id,
         CancellationToken cancellationToken)
@@ -67,6 +71,7 @@ public class ProjectsController(
     }
 
     [HttpPost("{id:guid}/members")]
+    [EndpointSummary("Add a member by email")]
     public async Task<ActionResult<ProjectMemberDto>> AddMember(
         Guid id,
         [FromBody] AddProjectMemberRequestDto request,
@@ -83,6 +88,7 @@ public class ProjectsController(
     }
 
     [HttpDelete("{id:guid}/members/{memberId:guid}")]
+    [EndpointSummary("Remove a member")]
     public async Task<IActionResult> RemoveMember(
         Guid id,
         Guid memberId,
@@ -95,6 +101,7 @@ public class ProjectsController(
     }
 
     [HttpPost("{id:guid}/invite-code/regenerate")]
+    [EndpointSummary("Replace the invite code")]
     public async Task<ActionResult<object>> RegenerateInviteCode(
         Guid id,
         CancellationToken cancellationToken)
@@ -107,6 +114,7 @@ public class ProjectsController(
     }
 
     [HttpPost("join")]
+    [EndpointSummary("Join a project with an invite code")]
     public async Task<ActionResult<ProjectDetailDto>> JoinByInviteCode(
         [FromBody] JoinProjectByCodeRequestDto request,
         CancellationToken cancellationToken)
@@ -127,6 +135,7 @@ public class ProjectsController(
     }
 
     [HttpPut("{id:guid}/devops-config")]
+    [EndpointSummary("Connect a project to Azure DevOps")]
     public async Task<ActionResult<AzureDevOpsConfigSummaryDto>> ConfigureAzureDevOps(
         Guid id,
         [FromBody] AzureDevOpsConfigRequestDto request,
@@ -144,6 +153,7 @@ public class ProjectsController(
     }
 
     [HttpPost("{id:guid}/devops-sync")]
+    [EndpointSummary("Import recent Azure DevOps activity")]
     public async Task<ActionResult<AzureDevOpsSyncResultDto>> SyncAzureDevOps(
         Guid id,
         CancellationToken cancellationToken)

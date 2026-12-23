@@ -18,6 +18,7 @@ public class PlanController(
     IValidator<UpdatePlanItemRequestDto> updateValidator) : MsmControllerBase
 {
     [HttpGet]
+    [EndpointSummary("List the tasks of a project")]
     public async Task<ActionResult<List<PlanItemDto>>> GetPlan(
         Guid projectId,
         CancellationToken cancellationToken)
@@ -29,6 +30,7 @@ public class PlanController(
     }
 
     [HttpPost]
+    [EndpointSummary("Add a task")]
     public async Task<ActionResult<PlanItemDto>> CreateItem(
         Guid projectId,
         [FromBody] CreatePlanItemRequestDto request,
@@ -45,6 +47,7 @@ public class PlanController(
     }
 
     [HttpPost("import-markdown")]
+    [EndpointSummary("Import tasks from a Markdown plan")]
     public async Task<ActionResult<List<PlanItemDto>>> ImportMarkdown(
         Guid projectId,
         [FromBody] ImportMarkdownPlanRequestDto request,
@@ -62,6 +65,7 @@ public class PlanController(
     }
 
     [HttpPatch("{itemId:guid}")]
+    [EndpointSummary("Update a task")]
     public async Task<ActionResult<PlanItemDto>> UpdateItem(
         Guid projectId,
         Guid itemId,
@@ -87,6 +91,7 @@ public class PlanController(
     }
 
     [HttpDelete("{itemId:guid}")]
+    [EndpointSummary("Delete a task")]
     public async Task<IActionResult> DeleteItem(
         Guid projectId,
         Guid itemId,

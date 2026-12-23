@@ -33,6 +33,7 @@ public class TeamController(
     IValidator<ImportMarkdownPlanRequestDto> importPlanValidator) : MsmControllerBase
 {
     [HttpPost("heartbeat")]
+    [EndpointSummary("Report the files you are working on")]
     public async Task<ActionResult<DeveloperActivitySummaryDto>> PostHeartbeat(
         [FromBody] DeveloperHeartbeatDto heartbeat,
         CancellationToken cancellationToken)
@@ -69,6 +70,7 @@ public class TeamController(
     }
 
     [HttpPost("tasks/claim")]
+    [EndpointSummary("Announce a task and its planned files")]
     public async Task<ActionResult<TaskClaimResponseDto>> ClaimTask(
         [FromBody] TaskClaimRequestDto request,
         CancellationToken cancellationToken)
@@ -94,6 +96,7 @@ public class TeamController(
     }
 
     [HttpPost("overlap/check")]
+    [EndpointSummary("Check planned work for conflicts with teammates")]
     public async Task<ActionResult<OverlapCheckResponseDto>> CheckOverlap(
         [FromBody] OverlapCheckRequestDto request,
         CancellationToken cancellationToken)
@@ -116,6 +119,7 @@ public class TeamController(
     }
 
     [HttpGet("activity")]
+    [EndpointSummary("See who is working on what")]
     public async Task<ActionResult<TeamActivityResponseDto>> GetTeamActivity(
         [FromQuery] string? repository,
         [FromQuery] string? branch,
@@ -142,6 +146,7 @@ public class TeamController(
     }
 
     [HttpPost("context")]
+    [EndpointSummary("Get recent team activity related to a question")]
     public async Task<ActionResult<ContextResponseDto>> GetContext(
         [FromBody] ContextRequestDto request,
         CancellationToken cancellationToken)
@@ -159,6 +164,7 @@ public class TeamController(
     }
 
     [HttpGet("plan")]
+    [EndpointSummary("List the tasks of a repository")]
     public async Task<ActionResult<List<PlanItemDto>>> GetRepositoryPlan(
         [FromQuery] string repository,
         CancellationToken cancellationToken)
@@ -180,6 +186,7 @@ public class TeamController(
     }
 
     [HttpPost("plan/sync")]
+    [EndpointSummary("Sync a Markdown plan without duplicates")]
     public async Task<ActionResult<List<PlanItemDto>>> SyncRepositoryPlan(
         [FromQuery] string repository,
         [FromBody] ImportMarkdownPlanRequestDto request,
@@ -214,6 +221,7 @@ public class TeamController(
     }
 
     [HttpPatch("plan/{itemId:guid}")]
+    [EndpointSummary("Update a task by repository")]
     public async Task<ActionResult<PlanItemDto>> UpdatePlanItemFromAgent(
         Guid itemId,
         [FromBody] UpdatePlanItemRequestDto request,

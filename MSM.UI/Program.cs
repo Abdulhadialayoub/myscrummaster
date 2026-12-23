@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi;
 using MSM.BL.Abstract;
 using MSM.BL.Concrete;
 using MSM.BL.Options;
@@ -81,7 +82,37 @@ public class Program
         builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
         builder.Services.AddControllers();
-        builder.Services.AddOpenApi();
+        builder.Services.AddOpenApi(options =>
+        {
+            options.AddDocumentTransformer((document, _, _) =>
+            {
+                document.Info.Title = "MyScrumMaster API";
+                document.Info.Description =
+                    "Create a personal access token (msm_pat_...) on the dashboard's Tokens page, click Authorize, and paste it. "
+                    + "Calls made here change real data. Limits: 120 requests per minute, 20 for sign-in and password actions.";
+                // Without a fixed address, clients use the one this document was loaded from, also behind an HTTPS proxy.
+                document.Servers = null;
+
+                document.Components ??= new OpenApiComponents();
+                document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
+                document.Components.SecuritySchemes["Bearer"] = new OpenApiSecurityScheme
+                {
+                    Type = SecuritySchemeType.Http,
+                    Scheme = "bearer",
+                    Description = "A personal access token (msm_pat_...) or the access token from /api/auth/login."
+                };
+                document.Security = [new OpenApiSecurityRequirement { [new OpenApiSecuritySchemeReference("Bearer", document)] = [] }];
+                return Task.CompletedTask;
+            });
+            options.AddSchemaTransformer((schema, context, _) =>
+            {
+                // Enums travel as numbers, so the description says what each one means.
+                var type = context.JsonTypeInfo.Type;
+                if (type.IsEnum)
+                    schema.Description = string.Join(", ", Enum.GetValues(type).Cast<Enum>().Select(value => $"{value:D} = {value}"));
+                return Task.CompletedTask;
+            });
+        });
         builder.Services.AddSignalR();
 
         var allowedOrigins = msmOptions.AllowedOrigins is { Length: > 0 }
@@ -376,11 +407,14 @@ public class Program
         app.UseMiddleware<CorrelationIdMiddleware>();
         app.UseExceptionHandler();
 
-        if (app.Environment.IsDevelopment())
+        app.MapOpenApi();
+        app.UseSwaggerUI(options =>
         {
-            app.MapOpenApi();
-        }
-        else if (msmOptions.ForceHttpsRedirection)
+            options.SwaggerEndpoint("/openapi/v1.json", "MyScrumMaster API");
+            options.DocumentTitle = "MyScrumMaster API";
+        });
+
+        if (!app.Environment.IsDevelopment() && msmOptions.ForceHttpsRedirection)
         {
             app.UseHttpsRedirection();
         }

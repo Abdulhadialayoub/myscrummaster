@@ -3,8 +3,10 @@ import { useState } from 'react';
 import {
   BookOpen,
   Bot,
+  Braces,
   Check,
   Copy,
+  ExternalLink,
   GitBranch,
   Lock,
   Rocket,
@@ -197,6 +199,26 @@ export function DocsContent({ onOpenDownloads, onOpenHelp }: DocsContentProps) {
               <pre className="overflow-x-auto rounded-lg border border-white/[0.07] bg-[#09090B] p-4 font-mono text-xs leading-relaxed text-zinc-200">{`irm ${serverOrigin}/install.ps1 | iex
 msm login --server ${serverOrigin} --token msm_pat_...
 msm setup --ide all --repo .`}</pre>
+            </SpotlightCard>
+
+            <SpotlightCard className="p-6">
+              <div className="flex items-center gap-2 text-sm font-semibold text-zinc-100">
+                <Braces className="h-4 w-4 text-zinc-400" />
+                Build on the API
+              </div>
+              <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
+                Connect your own tools to your projects, plans and team activity. Sign in to the API
+                with a personal access token from the Tokens (PAT) tab.
+              </p>
+              <a
+                href={`${serverOrigin}/swagger`}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-zinc-100 px-3.5 py-2 text-xs font-medium text-zinc-950 transition hover:bg-white"
+              >
+                Open API Reference
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
             </SpotlightCard>
           </div>
         )}

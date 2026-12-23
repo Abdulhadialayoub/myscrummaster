@@ -12,6 +12,7 @@ namespace MSM.UI.Controllers;
 public class WebhooksController(IAzureDevOpsWebhookService webhookService) : ControllerBase
 {
     [HttpPost("azure-devops")]
+    [EndpointSummary("Receive Azure DevOps push and pull request events")]
     public async Task<ActionResult<WebhookAckDto>> ReceiveAzureDevOps(
         [FromBody] JsonElement payload,
         CancellationToken cancellationToken)

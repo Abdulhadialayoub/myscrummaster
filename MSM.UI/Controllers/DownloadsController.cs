@@ -16,6 +16,7 @@ public class DownloadsController(
     private readonly MsmOptions _options = options.Value;
 
     [HttpGet("/api/downloads/info")]
+    [EndpointSummary("Check which programs can be downloaded")]
     public IActionResult GetInfo()
     {
         var origin = $"{Request.Scheme}://{Request.Host}";
@@ -38,6 +39,7 @@ public class DownloadsController(
     }
 
     [HttpGet("/downloads/msm-win-x64.exe")]
+    [EndpointSummary("Download msm.exe")]
     public IActionResult DownloadCliWindows()
     {
         var path = ResolveArtifactPath("msm-cli", "msm.exe");
@@ -53,6 +55,7 @@ public class DownloadsController(
     }
 
     [HttpGet("/downloads/msm-tray-win-x64.exe")]
+    [EndpointSummary("Download msm-tray.exe")]
     public IActionResult DownloadTrayWindows()
     {
         var path = ResolveArtifactPath("msm-tray", "msm-tray.exe");
@@ -68,6 +71,7 @@ public class DownloadsController(
     }
 
     [HttpGet("/install.ps1")]
+    [EndpointSummary("Get the PowerShell install script")]
     [Produces("text/plain")]
     public IActionResult GetInstallScript()
     {

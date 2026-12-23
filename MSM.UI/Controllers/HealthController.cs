@@ -12,6 +12,7 @@ public class HealthController(
     TimeProvider timeProvider) : ControllerBase
 {
     [HttpGet]
+    [EndpointSummary("Check that the server is running")]
     public IActionResult Get()
     {
         var hasPostgres = !string.IsNullOrWhiteSpace(configuration.GetConnectionString("Postgres"));
@@ -27,6 +28,7 @@ public class HealthController(
     }
 
     [HttpGet("ready")]
+    [EndpointSummary("Check that the server can reach its database")]
     public async Task<IActionResult> GetReady(CancellationToken cancellationToken)
     {
         var hasPostgres = !string.IsNullOrWhiteSpace(configuration.GetConnectionString("Postgres"));

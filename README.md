@@ -66,6 +66,7 @@ Then open **MyScrumMaster Tray** from the Start menu.
 
 - [Architecture](docs/architecture.md)
 - [Backend guide](docs/backend.md) and [frontend guide](MSM.WEB/README.md)
+- API reference: run the server and open `/swagger`
 - [Design system](docs/design-system.md)
 - [Contributing](.github/CONTRIBUTING.md), with or without AI
 - [Roadmap](docs/roadmap.md)

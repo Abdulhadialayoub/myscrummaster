@@ -18,6 +18,7 @@ public class AdminController(
     IValidator<CreateUserRequestDto> createUserValidator) : MsmControllerBase
 {
     [HttpGet("overview")]
+    [EndpointSummary("List all users and projects with platform totals")]
     public async Task<ActionResult<AdminOverviewDto>> GetOverview(CancellationToken cancellationToken)
     {
         var overview = await adminService.GetOverviewAsync(cancellationToken);
@@ -25,6 +26,7 @@ public class AdminController(
     }
 
     [HttpPatch("users/{id:guid}/role")]
+    [EndpointSummary("Change a user's global role")]
     public async Task<ActionResult<AdminUserSummaryDto>> UpdateUserRole(
         Guid id,
         [FromBody] UpdateUserRoleRequestDto request,
@@ -38,6 +40,7 @@ public class AdminController(
     }
 
     [HttpPost("users")]
+    [EndpointSummary("Create a user with a one-time temporary password")]
     public async Task<ActionResult<CreatedUserDto>> CreateUser(
         [FromBody] CreateUserRequestDto request,
         CancellationToken cancellationToken)
@@ -50,6 +53,7 @@ public class AdminController(
     }
 
     [HttpPatch("users/{id:guid}/status")]
+    [EndpointSummary("Disable or enable a user")]
     public async Task<ActionResult<AdminUserSummaryDto>> UpdateUserStatus(
         Guid id,
         [FromBody] UpdateUserStatusRequestDto request,
@@ -65,6 +69,7 @@ public class AdminController(
     }
 
     [HttpDelete("users/{id:guid}")]
+    [EndpointSummary("Delete a user permanently")]
     public async Task<IActionResult> DeleteUser(Guid id, CancellationToken cancellationToken)
     {
         if (!TryGetAuthenticatedUserId(out var requesterId, out var errorResult))

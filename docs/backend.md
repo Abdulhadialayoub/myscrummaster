@@ -11,7 +11,8 @@ dotnet run --project MSM.UI
 | Address | Purpose |
 | :--- | :--- |
 | `http://localhost:5126/health` | Health check |
-| `http://localhost:5126/openapi/v1.json` | All endpoints (Development only) |
+| `http://localhost:5126/swagger` | Try the API in the browser |
+| `http://localhost:5126/openapi/v1.json` | The API description, for client generators and Postman |
 | `/hubs/team` | SignalR live updates |
 
 ### With PostgreSQL and Redis
