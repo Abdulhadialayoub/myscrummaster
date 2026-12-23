@@ -4,10 +4,8 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import {
   AppWindow,
   ArrowRight,
-  ArrowUpRight,
   BookOpen,
   Check,
-  Github,
   GitPullRequest,
   HelpCircle,
   ListTodo,
@@ -31,14 +29,11 @@ interface LandingPageProps {
   onOpenAuth: () => void;
 }
 
-const GITHUB_REPO_URL = 'https://github.com/Abdulhadialayoub/myscrummaster';
-
 const ENGINEERING_PILLS = [
   { label: 'Zero Source Code Transmitted', accent: true },
   { label: '8 MCP stdio Tools', accent: false },
   { label: '.NET 10 + SignalR', accent: false },
   { label: 'React 19 + Vite 6', accent: false },
-  { label: 'MIT Open Source', accent: false },
 ] as const;
 
 const COMPARISON_ROWS = [
@@ -197,17 +192,6 @@ export function LandingPage({
                 <Play className="h-3.5 w-3.5 text-emerald-400" />
                 Try Interactive Demo
               </button>
-              <a
-                href={GITHUB_REPO_URL}
-                target="_blank"
-                rel="noreferrer"
-                aria-label="View MyScrumMaster source code on GitHub (MIT License)"
-                className="inline-flex items-center justify-center gap-1.5 rounded-lg px-4 py-3 text-sm font-medium text-zinc-400 transition hover:text-zinc-100"
-              >
-                <Github className="h-4 w-4" />
-                <span>GitHub · MIT</span>
-                <ArrowUpRight className="h-3.5 w-3.5 text-zinc-500" />
-              </a>
             </div>
 
             {/* Engineering Credibility Strip */}

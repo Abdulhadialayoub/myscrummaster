@@ -30,7 +30,7 @@ public class AdminServiceTests
             options,
             Options.Create(new SmtpOptions { AllowDevPreviewCode = true }),
             time);
-        var projects = new ProjectService(projectsRepo, devs, new NullBrainNotificationPublisher(), options, time);
+        var projects = new ProjectService(projectsRepo, devs, new NullBrainNotificationPublisher(), new InMemoryActiveWorkStore(options, time), options, time);
         var admin = new AdminService(devs, projectsRepo, workStore);
         return (admin, auth, projects);
     }

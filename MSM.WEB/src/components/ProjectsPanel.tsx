@@ -67,6 +67,7 @@ export function ProjectsPanel({
   const [copiedCode, setCopiedCode] = useState(false);
   const [confirmRemoveMemberId, setConfirmRemoveMemberId] = useState<string | null>(null);
   const [removingMemberId, setRemovingMemberId] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -76,6 +77,7 @@ export function ProjectsPanel({
   useEffect(() => {
     setMemberSearch('');
     setConfirmRemoveMemberId(null);
+    setConfirmDelete(false);
     setError(null);
 
     if (!selectedProjectId || !projects.some((p) => p.id === selectedProjectId)) {
@@ -196,7 +198,7 @@ export function ProjectsPanel({
       onProjectsChanged(detail.id);
       const msg =
         added.status === 'Invited'
-          ? `${added.email} has been invited and will activate automatically upon sign-up.`
+          ? `${added.email} is invited. Send them the invite code ${detail.inviteCode} to join.`
           : `${added.email} has been added to the team.`;
       setFeedback(msg);
       onNotify?.(msg, 'success');
@@ -222,6 +224,22 @@ export function ProjectsPanel({
       setError(err instanceof ApiError ? err.message : 'Failed to remove member.');
     } finally {
       setRemovingMemberId(null);
+    }
+  }
+
+  async function handleDeleteProject() {
+    if (!detail) return;
+    setError(null);
+    setFeedback(null);
+    setBusy(true);
+    try {
+      await api.deleteProject(token, detail.id);
+      onNotify?.(`Project '${detail.name}' deleted.`, 'info');
+      onProjectsChanged();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to delete project.');
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -705,10 +723,49 @@ export function ProjectsPanel({
 
                 <div className="border-t border-white/[0.06] bg-[#0C0C0E] px-5 py-2.5 text-[11px] text-zinc-500">
                   Tip: Teammates can join directly with invite code{' '}
-                  <code className="font-mono text-zinc-300">{detail.inviteCode}</code>, or you can pre-add
-                  their email addresses.
+                  <code className="font-mono text-zinc-300">{detail.inviteCode}</code>. Pre-adding
+                  an email only sets that person&apos;s role; they still need the code.
                 </div>
               </div>
+
+              {(userRole === 'Admin' || detail.currentUserRole === 'Owner') && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#111113] px-5 py-3.5">
+                  <div className="min-w-0 text-xs text-zinc-400">
+                    {confirmDelete
+                      ? `Delete '${detail.name}' with its plan, team and activity for everyone? This cannot be undone.`
+                      : 'Delete this project. Your Git repository is not affected.'}
+                  </div>
+                  {confirmDelete ? (
+                    <div className="inline-flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void handleDeleteProject()}
+                        className="rounded-md border border-red-500/30 bg-red-500/15 px-3 py-1.5 text-xs font-medium text-red-300 transition hover:bg-red-500/25 disabled:opacity-50"
+                      >
+                        {busy ? 'Deleting...' : 'Delete Permanently'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => setConfirmDelete(false)}
+                        className="rounded-md border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-xs text-zinc-400 transition hover:text-zinc-100"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDelete(true)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:bg-red-500/10 hover:text-red-400"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Delete Project
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -818,9 +875,9 @@ export function ProjectsPanel({
       >
         <form onSubmit={handleAddMember} className="space-y-4">
           <p className="rounded-lg border border-white/[0.07] bg-[#09090B] p-3 text-xs leading-relaxed text-zinc-400">
-            If you add an email for someone who hasn&apos;t registered yet, they will be listed as{' '}
-            <span className="text-amber-400">Pending Invite</span> and automatically become{' '}
-            <span className="text-emerald-400">Active</span> when they sign up.
+            They are listed as <span className="text-amber-400">Pending Invite</span> with the role you choose, and
+            become <span className="text-emerald-400">Active</span> when they sign in and enter the project&apos;s
+            invite code. No email is sent, so share the code yourself.
           </p>
           <div>
             <label className="mb-1.5 block text-xs font-medium text-zinc-300">Email</label>

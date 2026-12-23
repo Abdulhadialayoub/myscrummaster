@@ -55,6 +55,17 @@ public class ProjectsController(
         return ToActionResult(await projectService.GetProjectDetailAsync(id, userId, email, isAdmin, cancellationToken));
     }
 
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> DeleteProject(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetCurrentUser(out var userId, out var email, out _, out var isAdmin, out var authError))
+            return authError!;
+
+        return ToNoContentOrError(await projectService.DeleteProjectAsync(id, userId, email, isAdmin, cancellationToken));
+    }
+
     [HttpPost("{id:guid}/members")]
     public async Task<ActionResult<ProjectMemberDto>> AddMember(
         Guid id,

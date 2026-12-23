@@ -21,4 +21,6 @@ public interface IActiveWorkStore
         string repositoryName,
         string developerEmail,
         CancellationToken cancellationToken = default);
+
+    Task RemoveRepositoryAsync(string repositoryName, CancellationToken cancellationToken = default);
 }

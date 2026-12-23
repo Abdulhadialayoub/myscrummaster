@@ -153,24 +153,12 @@ public class InMemoryProjectRepository : IProjectRepository
         return Task.FromResult<ProjectEntity?>(project);
     }
 
-    public Task LinkPendingInvitesAsync(
-        Guid developerId,
-        string email,
-        string? displayName,
-        CancellationToken cancellationToken = default)
+    // shortcut: plan items, claims and events live in other in-memory stores and stay until restart; PostgreSQL deletes them.
+    public Task DeleteProjectAsync(ProjectEntity project, CancellationToken cancellationToken = default)
     {
-        var normalizedEmail = email.Trim().ToLowerInvariant();
-        foreach (var member in _members.Values)
-        {
-            if (string.Equals(member.Email, normalizedEmail, StringComparison.OrdinalIgnoreCase)
-                && (member.DeveloperId is null || member.Status == "Invited"))
-            {
-                member.DeveloperId = developerId;
-                member.Status = "Active";
-                if (string.IsNullOrWhiteSpace(member.DisplayName) && !string.IsNullOrWhiteSpace(displayName))
-                    member.DisplayName = displayName.Trim();
-            }
-        }
+        _projects.TryRemove(project.Id, out _);
+        foreach (var member in _members.Values.Where(m => m.ProjectId == project.Id))
+            _members.TryRemove(member.Id, out _);
 
         return Task.CompletedTask;
     }

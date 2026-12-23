@@ -29,7 +29,7 @@ public class ProjectServiceTests
             options,
             Options.Create(new SmtpOptions { AllowDevPreviewCode = true }),
             time);
-        var projectService = new ProjectService(projectsRepo, devs, new NullBrainNotificationPublisher(), options, time);
+        var projectService = new ProjectService(projectsRepo, devs, new NullBrainNotificationPublisher(), new InMemoryActiveWorkStore(options, time), options, time);
         return (projectService, auth, devs, projectsRepo);
     }
 
@@ -216,6 +216,24 @@ public class ProjectServiceTests
             new AddProjectMemberRequestDto(maintainer.User.Email, "Maintainer", "Maintainer"));
         Assert.True(addMaint.IsSuccess);
 
+        // An existing account also needs the invite code: anyone could have registered that email
+        Assert.Equal("Invited", addMaint.Value!.Status);
+        Assert.Empty(await projects.GetMyProjectsAsync(maintainer.User.Id, maintainer.User.Email, "Maintainer"));
+        var joined = await projects.JoinByInviteCodeAsync(
+            maintainer.User.Id, maintainer.User.Email, "Maintainer", created.InviteCode);
+        Assert.Equal("Maintainer", joined.Value!.CurrentUserRole);
+
+        // Saving an active member again keeps them active
+        var saveAgain = await projects.AddMemberAsync(
+            created.Id, owner.User.Id, owner.User.Email, isGlobalAdmin: false,
+            new AddProjectMemberRequestDto(maintainer.User.Email, "Maintainer", "Maintainer"));
+        Assert.Equal("Active", saveAgain.Value!.Status);
+
+        // Only the Owner can delete the project
+        var deleteByMaintainer = await projects.DeleteProjectAsync(
+            created.Id, maintainer.User.Id, maintainer.User.Email, isGlobalAdmin: false);
+        Assert.Equal(403, deleteByMaintainer.Error!.StatusCode);
+
         // Maintainer cannot promote self to Owner
         var escalate = await projects.AddMemberAsync(
             created.Id, maintainer.User.Id, maintainer.User.Email, isGlobalAdmin: false,
@@ -243,6 +261,14 @@ public class ProjectServiceTests
             new AddProjectMemberRequestDto(owner.User.Email, "Owner", "Member"));
         Assert.False(selfDemote.IsSuccess);
         Assert.Equal(409, selfDemote.Error?.StatusCode);
+
+        // The Owner deletes it, and the repository name can be used again
+        Assert.True((await projects.DeleteProjectAsync(
+            created.Id, owner.User.Id, owner.User.Email, isGlobalAdmin: false)).IsSuccess);
+        Assert.Empty(await projects.GetMyProjectsAsync(owner.User.Id, owner.User.Email, "Owner"));
+        Assert.True((await projects.CreateProjectAsync(
+            maintainer.User.Id, maintainer.User.Email, "Maintainer",
+            new CreateProjectRequestDto("Again", "core-api", null))).IsSuccess);
     }
 
     [Fact]

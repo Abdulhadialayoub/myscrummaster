@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import gsap from 'gsap';
-import { ArrowRight, ArrowUpRight, ChevronRight, Download, Github, Menu, ShieldCheck, X } from 'lucide-react';
+import { ArrowRight, ChevronRight, Download, Menu, ShieldCheck, X } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
 import { ThemeToggleButton } from './ThemeToggleButton';
 import { AuroraBackground } from './reactbits/AuroraBackground';
@@ -17,8 +17,6 @@ interface PublicLayoutProps {
   onOpenAuth: () => void;
   children: ReactNode;
 }
-
-const GITHUB_REPO_URL = 'https://github.com/Abdulhadialayoub/myscrummaster';
 
 const NAV_ITEMS: { key: PublicPageKey; label: string; desc: string }[] = [
   { key: 'home', label: 'Home', desc: 'Interactive product demo and overview' },
@@ -161,17 +159,6 @@ export function PublicLayout({
           </nav>
 
           <div className="flex items-center gap-2">
-            <a
-              href={GITHUB_REPO_URL}
-              target="_blank"
-              rel="noreferrer"
-              aria-label="View MyScrumMaster on GitHub"
-              title="GitHub Repository (MIT)"
-              className="hidden items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.02] px-2.5 py-1.5 text-xs font-medium text-zinc-400 transition hover:border-white/[0.16] hover:bg-white/[0.06] hover:text-zinc-100 md:inline-flex"
-            >
-              <Github className="h-3.5 w-3.5" />
-              <span className="hidden lg:inline">GitHub</span>
-            </a>
 
             {isAuthenticated ? (
               <button
@@ -282,27 +269,6 @@ export function PublicLayout({
               })}
             </div>
 
-            <div className="mt-6 border-t border-white/[0.06] pt-5">
-              <div className="mb-2.5 px-2 text-[10px] font-medium tracking-wider text-zinc-500 uppercase">
-                Open Source
-              </div>
-              <a
-                href={GITHUB_REPO_URL}
-                target="_blank"
-                rel="noreferrer"
-                onClick={() => setMobileNavOpen(false)}
-                className="flex w-full items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#111113] px-4 py-3 text-left transition hover:border-white/[0.14]"
-              >
-                <div className="flex items-center gap-2.5">
-                  <Github className="h-4 w-4 shrink-0 text-zinc-300" />
-                  <div>
-                    <div className="text-sm font-medium text-zinc-100">GitHub Repository</div>
-                    <div className="text-xs text-zinc-500">MIT Licensed · Source &amp; Releases</div>
-                  </div>
-                </div>
-                <ArrowUpRight className="h-4 w-4 shrink-0 text-zinc-500" />
-              </a>
-            </div>
 
             <div className="mt-6 border-t border-white/[0.06] pt-5">
               <div className="mb-2.5 px-2 text-[10px] font-medium tracking-wider text-zinc-500 uppercase">
@@ -439,15 +405,6 @@ export function PublicLayout({
                 <button type="button" onClick={() => go('help')} className="transition hover:text-zinc-200">
                   Help &amp; FAQ
                 </button>
-                <a
-                  href={GITHUB_REPO_URL}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 transition hover:text-zinc-200"
-                >
-                  GitHub (MIT)
-                  <ArrowUpRight className="h-3 w-3" />
-                </a>
               </div>
             </div>
 

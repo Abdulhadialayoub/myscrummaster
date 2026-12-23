@@ -39,11 +39,7 @@ public interface IProjectRepository
         string newInviteCode,
         CancellationToken cancellationToken = default);
 
-    Task LinkPendingInvitesAsync(
-        Guid developerId,
-        string email,
-        string? displayName,
-        CancellationToken cancellationToken = default);
+    Task DeleteProjectAsync(ProjectEntity project, CancellationToken cancellationToken = default);
 
     Task<ProjectEntity?> UpdateAzureDevOpsConfigAsync(
         Guid projectId,

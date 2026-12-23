@@ -15,6 +15,7 @@ public class ProjectService(
     IProjectRepository projectRepository,
     IDeveloperRepository developerRepository,
     IBrainNotificationPublisher notificationPublisher,
+    IActiveWorkStore activeWorkStore,
     IOptions<BrainOptions> options,
     TimeProvider timeProvider) : IProjectService
 {
@@ -178,7 +179,8 @@ public class ProjectService(
                 ? request.DisplayName.Trim()
                 : existingDeveloper?.DisplayName,
             Role = normalizedRole,
-            Status = existingDeveloper is not null ? "Active" : "Invited",
+            // Emails are not verified at sign-up, so only the invite code proves this is the invited person.
+            Status = existingTarget?.Status ?? "Invited",
             JoinedAtUtc = utcNow
         };
 
@@ -234,6 +236,31 @@ public class ProjectService(
         }
 
         await projectRepository.RemoveMemberAsync(projectId, memberId, cancellationToken);
+        return ServiceResult.Ok();
+    }
+
+    public async Task<ServiceResult> DeleteProjectAsync(
+        Guid projectId,
+        Guid requesterDeveloperId,
+        string requesterEmail,
+        bool isGlobalAdmin,
+        CancellationToken cancellationToken = default)
+    {
+        var project = await projectRepository.GetByIdAsync(projectId, cancellationToken);
+        if (project is null)
+            return ServiceResult.NotFound(ApiErrorCodes.ProjectNotFound, "Project not found.");
+
+        var members = await projectRepository.GetMembersAsync(projectId, cancellationToken);
+        if (!isGlobalAdmin && FindMember(members, requesterDeveloperId, requesterEmail)?.Role != "Owner")
+        {
+            return ServiceResult.Forbidden(
+                ApiErrorCodes.ProjectAccessDenied,
+                "Only project Owners or Admins can delete a project.");
+        }
+
+        // Deleting frees the repository name, so nothing stored under that name may survive for its next owner.
+        await projectRepository.DeleteProjectAsync(project, cancellationToken);
+        await activeWorkStore.RemoveRepositoryAsync(project.RepositoryName, cancellationToken);
         return ServiceResult.Ok();
     }
 

@@ -32,7 +32,7 @@ public class ProjectPlanServiceTests
             options,
             Options.Create(new SmtpOptions { AllowDevPreviewCode = true }),
             time);
-        var projects = new ProjectService(projectsRepo, devs, new NullBrainNotificationPublisher(), options, time);
+        var projects = new ProjectService(projectsRepo, devs, new NullBrainNotificationPublisher(), new InMemoryActiveWorkStore(options, time), options, time);
         var plan = new ProjectPlanService(planRepo, projectsRepo, devs, new NullBrainNotificationPublisher(), time);
         return (plan, projects, auth);
     }

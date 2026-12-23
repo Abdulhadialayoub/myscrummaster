@@ -350,6 +350,10 @@ export const api = {
     });
   },
 
+  deleteProject(token: string, projectId: string) {
+    return requestJson<void>(`/api/projects/${projectId}`, token, { method: 'DELETE' });
+  },
+
   removeProjectMember(token: string, projectId: string, memberId: string) {
     return requestJson<void>(`/api/projects/${projectId}/members/${memberId}`, token, {
       method: 'DELETE',

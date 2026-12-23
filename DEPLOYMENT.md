@@ -144,3 +144,34 @@ docker cp msm-postgres-prod:/tmp/msm_backup.dump .\msm_backup.dump
 docker cp .\msm_backup.dump msm-postgres-prod:/tmp/msm_backup.dump
 docker exec msm-postgres-prod pg_restore -U msm -d msm_brain --clean --if-exists /tmp/msm_backup.dump
 ```
+
+---
+
+## 8. Windows Hosting (IIS, e.g. MonsterASP.NET)
+
+Redis is not needed: with one server the app keeps live activity in memory. It starts empty after a restart; accounts, projects and plans are in PostgreSQL.
+
+1. Build the package. This creates `artifacts/iis.zip`:
+
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\publish-iis.ps1
+   ```
+
+2. In the hosting control panel, create a .NET 10 website and a PostgreSQL database.
+3. Add these environment variables to the website. Never put them in a file in the package:
+
+   | Name | Value |
+   |---|---|
+   | `ConnectionStrings__Postgres` | The connection string from the control panel |
+   | `Brain__JwtSigningKey` | A random secret of at least 32 characters. Changing it later signs everyone out and breaks stored 2FA and Azure DevOps secrets |
+   | `Brain__AutoMigrate` | `true` (creates and updates the tables at startup) |
+   | `Brain__PublicUrl` | The site address, e.g. `https://your-site.runasp.net` |
+   | `Brain__ForceHttpsRedirection` | `true`, but only after HTTPS works |
+
+4. Upload the contents of `iis.zip` to the website folder and restart the website.
+5. Turn on HTTPS **before anyone signs in**; on the MonsterASP.NET free plan you ask their support for it.
+6. Open `/health/ready`, then sign up immediately: **the first account becomes Admin**.
+
+Password reset needs an external mail service (`Smtp__Host`, `Smtp__Port`, `Smtp__Username`, `Smtp__Password`, `Smtp__FromAddress`). Without it, the reset page says that email is not configured.
+
+If removing a member or saving Azure DevOps settings returns `405`, the host has the IIS WebDAV module turned on; ask its support to turn it off for the site.

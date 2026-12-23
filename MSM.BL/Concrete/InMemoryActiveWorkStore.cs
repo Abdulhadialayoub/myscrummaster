@@ -156,4 +156,15 @@ public class InMemoryActiveWorkStore(
 
         return Task.FromResult<DeveloperActivitySummaryDto?>(null);
     }
+
+    public Task RemoveRepositoryAsync(string repositoryName, CancellationToken cancellationToken = default)
+    {
+        foreach (var (key, state) in _states)
+        {
+            if (string.Equals(state.RepositoryName, repositoryName.Trim(), StringComparison.OrdinalIgnoreCase))
+                _states.TryRemove(key, out _);
+        }
+
+        return Task.CompletedTask;
+    }
 }

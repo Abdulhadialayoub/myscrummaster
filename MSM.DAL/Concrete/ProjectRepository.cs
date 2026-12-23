@@ -181,29 +181,18 @@ public class ProjectRepository(MsmDbContext dbContext) : IProjectRepository
         return project;
     }
 
-    public async Task LinkPendingInvitesAsync(
-        Guid developerId,
-        string email,
-        string? displayName,
-        CancellationToken cancellationToken = default)
+    public async Task DeleteProjectAsync(ProjectEntity project, CancellationToken cancellationToken = default)
     {
-        var normalizedEmail = email.Trim().ToLowerInvariant();
-        var pending = await dbContext.ProjectMembers
-            .Where(m => m.Email == normalizedEmail && (m.DeveloperId == null || m.Status == "Invited"))
-            .ToListAsync(cancellationToken);
+        var repository = project.RepositoryName.Trim().ToUpperInvariant();
 
-        if (pending.Count == 0)
-            return;
-
-        foreach (var member in pending)
-        {
-            member.DeveloperId = developerId;
-            member.Status = "Active";
-            if (string.IsNullOrWhiteSpace(member.DisplayName) && !string.IsNullOrWhiteSpace(displayName))
-                member.DisplayName = displayName.Trim();
-        }
-
-        await dbContext.SaveChangesAsync(cancellationToken);
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await dbContext.ProjectPlanItems.Where(i => i.ProjectId == project.Id).ExecuteDeleteAsync(cancellationToken);
+        await dbContext.TaskClaims.Where(c => c.RepositoryName.ToUpper() == repository).ExecuteDeleteAsync(cancellationToken);
+        await dbContext.RepositoryActivityEvents.Where(e => e.RepositoryName.ToUpper() == repository).ExecuteDeleteAsync(cancellationToken);
+        await dbContext.ArchitecturalMemories.Where(a => a.RepositoryName.ToUpper() == repository).ExecuteDeleteAsync(cancellationToken);
+        await dbContext.ProjectMembers.Where(m => m.ProjectId == project.Id).ExecuteDeleteAsync(cancellationToken);
+        await dbContext.Projects.Where(p => p.Id == project.Id).ExecuteDeleteAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
     }
 
     public async Task<ProjectEntity?> UpdateAzureDevOpsConfigAsync(

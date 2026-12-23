@@ -41,6 +41,13 @@ public interface IProjectService
         bool isGlobalAdmin,
         CancellationToken cancellationToken = default);
 
+    Task<ServiceResult> DeleteProjectAsync(
+        Guid projectId,
+        Guid requesterDeveloperId,
+        string requesterEmail,
+        bool isGlobalAdmin,
+        CancellationToken cancellationToken = default);
+
     Task<ServiceResult<string>> RegenerateInviteCodeAsync(
         Guid projectId,
         Guid requesterDeveloperId,
