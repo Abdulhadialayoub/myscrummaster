@@ -3,6 +3,7 @@ import { AppWindow, Check, Copy, Cpu, Download, Eye, EyeOff, KeyRound, Plus, Ter
 import { copyText as writeToClipboard } from '../lib/clipboard';
 import { api, ApiError } from '../lib/api';
 import type { DownloadInfoDto } from '../lib/types';
+import { AGENTS, AgentIcon } from './AgentIcon';
 import { SpotlightCard } from './reactbits/SpotlightCard';
 import { serverOrigin } from '../lib/serverUrl';
 
@@ -360,20 +361,24 @@ args = ["mcp-serve", "--repo", ${JSON.stringify(normalizedRepo)}]`,
           </div>
 
           <div className="flex flex-wrap rounded-lg border border-white/[0.08] bg-[#09090B] p-1">
-            {(Object.keys(ideConfigs) as IdeKey[]).map((key) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setSelectedIde(key)}
-                className={`rounded-md px-3 py-1 text-xs font-medium transition ${
-                  selectedIde === key
-                    ? 'bg-white/[0.10] text-white'
-                    : 'text-zinc-400 hover:text-zinc-200'
-                }`}
-              >
-                {ideConfigs[key].label}
-              </button>
-            ))}
+            {(Object.keys(ideConfigs) as IdeKey[]).map((key) => {
+              const agent = AGENTS.find((a) => a.key === key);
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setSelectedIde(key)}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition ${
+                    selectedIde === key
+                      ? 'bg-white/[0.10] text-white'
+                      : 'text-zinc-400 hover:text-zinc-200'
+                  }`}
+                >
+                  {agent && <AgentIcon path={agent.path} className="h-3.5 w-3.5" />}
+                  {ideConfigs[key].label}
+                </button>
+              );
+            })}
           </div>
         </div>
 
