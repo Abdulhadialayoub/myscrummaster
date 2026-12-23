@@ -43,6 +43,13 @@ public class BrainApiClient : IBrainApiClient
                ?? throw new InvalidOperationException("Empty response from /api/auth/me.");
     }
 
+    public async Task<List<ProjectSummaryDto>> GetProjectsAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await _httpClient.GetAsync("api/projects", cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<List<ProjectSummaryDto>>(JsonOptions, cancellationToken) ?? [];
+    }
+
     public Task<DeveloperActivitySummaryDto> SendHeartbeatAsync(DeveloperHeartbeatDto heartbeat, CancellationToken cancellationToken = default)
         => PostAsync<DeveloperHeartbeatDto, DeveloperActivitySummaryDto>("api/brain/heartbeat", heartbeat, cancellationToken);
 
@@ -114,6 +121,8 @@ public class BrainApiClient : IBrainApiClient
 
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         throw new HttpRequestException(
-            $"Project Brain API returned {(int)response.StatusCode} ({response.ReasonPhrase}): {body}");
+            $"Project Brain API returned {(int)response.StatusCode} ({response.ReasonPhrase}): {body}",
+            null,
+            response.StatusCode);
     }
 }

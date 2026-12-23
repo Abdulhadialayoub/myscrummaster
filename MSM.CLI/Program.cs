@@ -1,7 +1,6 @@
 using System.Text;
 using MSM.CLI.Concrete;
 using MSM.CLI.Config;
-using MSM.CLI.Git;
 using MSM.CLI.Init;
 using MSM.CLI.Mcp;
 using MSM.CLI.Watcher;
@@ -133,36 +132,10 @@ public static class Program
         return 0;
     }
 
-    private static async Task<List<string>> InitializeRepositoryAsync(RepoContext repo)
-    {
-        var changed = AgentRulesGenerator.InitializeRepository(repo.RepoRoot);
-        var linkPath = Path.GetFullPath(Path.Combine(repo.RepoRoot, GitInspector.RepositoryLinkFile));
-        if (!File.Exists(linkPath))
-        {
-            SafeFile.Write(linkPath, repo.RepositoryName + "\n");
-            changed.Add(linkPath);
-        }
-
-        return changed;
-    }
-
-    private static void PrintRuleFiles(List<string> changed)
-    {
-        if (changed.Count == 0)
-        {
-            Console.WriteLine("Agent rule files are already up to date.");
-            return;
-        }
-
-        Console.WriteLine("Created or updated agent rule files (commit these so the whole team gets them):");
-        foreach (var file in changed)
-            Console.WriteLine($"  + {file}");
-    }
-
     private static async Task<int> HandleInitAsync(Dictionary<string, string?> options)
     {
         var repo = await new GitInspector().InspectIdentityAsync(options.GetValueOrDefault("repo") ?? Directory.GetCurrentDirectory());
-        PrintRuleFiles(await InitializeRepositoryAsync(repo));
+        RepositorySetup.WriteRules(repo, Console.Out);
         Console.WriteLine();
         Console.WriteLine("Next: run 'msm setup' to connect your AI tools to MSM.");
         return 0;
@@ -182,22 +155,11 @@ public static class Program
         if (string.Equals(Path.GetFileNameWithoutExtension(exePath), "dotnet", StringComparison.OrdinalIgnoreCase))
             exePath = "msm";
 
-        var repo = await new GitInspector().InspectIdentityAsync(options.GetValueOrDefault("repo") ?? Directory.GetCurrentDirectory());
-        var configs = (isAll ? McpConfigFile.SupportedIdes : [ide])
-            .Select(name => McpConfigFile.Plan(name, repo.RepoRoot, exePath))
-            .ToList();
-
-        Console.WriteLine($"MSM setup for {repo.RepoRoot}");
-        foreach (var config in configs)
-        {
-            var action = config.Problem is not null ? $"needs a manual edit: {config.Problem}"
-                : !config.NeedsWrite ? "already set up"
-                : config.OldContent is null ? "will be created"
-                : "will get an 'msm' server (your other settings stay)";
-            Console.WriteLine($"  {config.Ide,-12} {config.FullPath}: {action}");
-        }
-        Console.WriteLine("  rules        AGENTS.md, CLAUDE.md, .cursor/rules/msm.mdc, .agents/rules/msm.md: MSM section added or refreshed");
-        Console.WriteLine("Existing files are backed up to ~/.msm/backups first.");
+        var setup = await RepositorySetup.PlanAsync(
+            options.GetValueOrDefault("repo") ?? Directory.GetCurrentDirectory(),
+            isAll ? McpConfigFile.SupportedIdes : [ide],
+            exePath);
+        Console.WriteLine(setup.Describe());
 
         if (!options.ContainsKey("yes"))
         {
@@ -212,48 +174,8 @@ public static class Program
             }
         }
 
-        PrintRuleFiles(await InitializeRepositoryAsync(repo));
-
-        var written = configs.Where(c => c.NeedsWrite).ToList();
-        foreach (var config in written)
-        {
-            SafeFile.Write(config.FullPath, config.NewContent!);
-            Console.WriteLine($"  + {config.FullPath}");
-        }
-
-        ExcludeFromGit(repo.RepoRoot, written.Where(c => c.OldContent is null).Select(c => c.FullPath));
-        if (written.Any(c => c.OldContent is not null))
-            Console.WriteLine("Note: the 'msm' entry holds paths from this computer. Do not commit it in files your team shares.");
-
-        foreach (var config in configs.Where(c => c.Problem is not null))
-        {
-            Console.WriteLine();
-            Console.WriteLine($"Add this to {config.FullPath} yourself:");
-            Console.WriteLine(McpConfigFile.BuildContent(config.Ide, null, repo.RepoRoot, exePath));
-        }
-
-        Console.WriteLine();
-        Console.WriteLine("Done. Restart your AI tool and approve the 'msm' server if it asks. Codex loads project settings only in trusted projects.");
+        setup.Apply(Console.Out);
         return 0;
-    }
-
-    // The new config files hold paths from this computer, so hide them locally without touching the shared .gitignore.
-    private static void ExcludeFromGit(string repoRoot, IEnumerable<string> newFiles)
-    {
-        var entries = newFiles.Select(f => "/" + Path.GetRelativePath(repoRoot, f).Replace('\\', '/')).ToList();
-        if (entries.Count == 0)
-            return;
-
-        if (!Directory.Exists(Path.Combine(repoRoot, ".git")))
-        {
-            Console.WriteLine($"Note: do not commit {string.Join(", ", entries)}; they hold paths from this computer.");
-            return;
-        }
-
-        var infoDir = Directory.CreateDirectory(Path.Combine(repoRoot, ".git", "info")).FullName;
-        var excludePath = Path.Combine(infoDir, "exclude");
-        var existing = File.Exists(excludePath) ? File.ReadAllLines(excludePath) : [];
-        File.AppendAllLines(excludePath, entries.Except(existing).Prepend(string.Empty));
     }
 
     private static async Task<int> HandleWatchAsync(Dictionary<string, string?> options)

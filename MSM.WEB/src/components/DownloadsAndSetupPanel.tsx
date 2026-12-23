@@ -325,15 +325,15 @@ args = ["mcp-serve", "--repo", ${JSON.stringify(normalizedRepo)}]`,
             <ul className="mt-3 space-y-1.5 text-xs text-zinc-400">
               <li className="flex items-center gap-2">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                Shows team pulse via Green / Red / Amber status icons.
+                Sign in, watch several repositories, and connect AI tools without commands.
               </li>
               <li className="flex items-center gap-2">
                 <span className="h-1.5 w-1.5 rounded-full bg-red-400" />
-                Displays native Windows toast notifications when file conflicts occur.
+                Notifies you live when someone edits the same file as you.
               </li>
               <li className="flex items-center gap-2">
                 <span className="h-1.5 w-1.5 rounded-full bg-zinc-500" />
-                Right-click to run <code className="font-mono text-zinc-300">msm watch</code> silently in the background.
+                Right-click to see your open tasks and current conflicts.
               </li>
             </ul>
           </div>

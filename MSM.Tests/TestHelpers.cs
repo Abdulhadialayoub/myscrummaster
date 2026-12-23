@@ -50,6 +50,9 @@ internal sealed class FakeBrainApiClient : IBrainApiClient
             "Developer",
             "pat"));
 
+    public Task<List<ProjectSummaryDto>> GetProjectsAsync(CancellationToken cancellationToken = default)
+        => Task.FromResult(new List<ProjectSummaryDto>());
+
     public Task<DeveloperActivitySummaryDto> SendHeartbeatAsync(DeveloperHeartbeatDto heartbeat, CancellationToken cancellationToken = default)
         => Task.FromResult(new DeveloperActivitySummaryDto(
             heartbeat.DeveloperEmail,

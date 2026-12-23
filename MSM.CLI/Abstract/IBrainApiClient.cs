@@ -5,6 +5,7 @@ namespace MSM.CLI.Abstract;
 public interface IBrainApiClient
 {
     Task<UserProfileDto> GetMeAsync(CancellationToken cancellationToken = default);
+    Task<List<ProjectSummaryDto>> GetProjectsAsync(CancellationToken cancellationToken = default);
     Task<DeveloperActivitySummaryDto> SendHeartbeatAsync(DeveloperHeartbeatDto heartbeat, CancellationToken cancellationToken = default);
     Task<OverlapCheckResponseDto> CheckOverlapAsync(OverlapCheckRequestDto request, CancellationToken cancellationToken = default);
     Task<TaskClaimResponseDto> ClaimTaskAsync(TaskClaimRequestDto request, CancellationToken cancellationToken = default);

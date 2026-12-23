@@ -48,7 +48,7 @@ const FAQ_ITEMS: FaqItem[] = [
     category: 'Setup & CLI',
     question: 'Why is the Windows System Tray (msm-tray.exe) icon amber?',
     answer:
-      'An amber icon means ~/.msm/config.json doesn’t yet have a valid PAT or the server is unreachable. Run msm login in your terminal first, then click "Refresh Now" from the tray right-click menu.',
+      'Amber means you are not signed in or the server is unreachable. The first line of the right-click menu says which. Choose "Sign In..." there and paste a token from Tokens (PAT).',
     tip: 'msm login --server https://your-domain.com --token msm_pat_...',
   },
   {

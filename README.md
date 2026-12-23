@@ -186,7 +186,7 @@ Repository & Git History + Azure DevOps Events
 | **`MSM.BL`** | .NET 10 Class Library | `OverlapEngine`, `ActiveWorkStore` (Memory/Redis), `ContextService`, `AzureDevOpsWebhookService` |
 | **`MSM.UI`** | ASP.NET Core 10 + SignalR + OpenAPI | Central REST API, SignalR Hub (`/hubs/project-brain`), webhook receiver, SPA host |
 | **`MSM.CLI`** | .NET 10 Console (`msm`) | Local Git/File watcher, `msm init`, `msm setup`, MCP `stdio` server |
-| **`MSM.TRAY`** | .NET 10 WinForms (`msm-tray`) | Windows system tray monitor, conflict alerts, and background watcher launcher |
+| **`MSM.TRAY`** | .NET 10 WinForms (`msm-tray`) | Windows tray app: sign-in, watching several repositories, live conflict alerts, your open tasks, and AI tool setup |
 | **`MSM.WEB`** | React 19 + TypeScript + Vite 6 + Tailwind v4 | Public landing/docs pages and authenticated Live Radar / Project Plan Dashboard |
 | **`MSM.Tests`** | xUnit | Engine, store, webhook, Git parser, security, and MCP `stdio` tests |
 

@@ -9,6 +9,7 @@ public class CliConfig
     public string? DeveloperName { get; set; }
     public string? PersonalAccessToken { get; set; }
     public string? ApiKey { get; set; }
+    public List<string> WatchedRepositories { get; set; } = [];
 }
 
 public static class CliConfigStore

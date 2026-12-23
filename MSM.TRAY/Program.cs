@@ -17,6 +17,7 @@ internal static class Program
         }
 
         ApplicationConfiguration.Initialize();
-        Application.Run(new TrayApplicationContext());
+        using var context = new TrayApplicationContext();
+        Application.Run(context);
     }
 }

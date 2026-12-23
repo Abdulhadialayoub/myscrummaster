@@ -1,43 +1,51 @@
 using System.Diagnostics;
 using System.Drawing.Drawing2D;
 using System.Media;
-using System.Net.Http.Headers;
-using System.Net.Http.Json;
+using System.Net;
 using System.Runtime.InteropServices;
-using System.Text.Json;
+using MSM.CLI.Concrete;
 using MSM.CLI.Config;
+using MSM.CLI.Init;
+using MSM.CLI.Watcher;
 using MSM.COMMON.Dtos;
 using MSM.COMMON.Enums;
+using MSM.TRAY.Concrete;
 
 namespace MSM.TRAY;
 
 internal sealed class TrayApplicationContext : ApplicationContext
 {
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
-    {
-        PropertyNameCaseInsensitive = true
-    };
+    private const int MaxMenuItems = 15;
+    private static readonly TimeSpan LiveInterval = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(15);
 
     private readonly NotifyIcon _notifyIcon;
-    private readonly ContextMenuStrip _contextMenu;
-    private readonly ToolStripMenuItem _statusMenuItem;
-    private readonly ToolStripMenuItem _watcherMenuItem;
-    private readonly ToolStripMenuItem _soundMenuItem;
-    private readonly System.Windows.Forms.Timer _pollTimer;
-    private readonly HttpClient _httpClient = new() { Timeout = TimeSpan.FromSeconds(8) };
-    private readonly CancellationTokenSource _shutdownCts = new();
+    private readonly ContextMenuStrip _contextMenu = new();
+    private readonly ToolStripMenuItem _statusItem = new("MSM · Connecting...") { Enabled = false };
+    private readonly ToolStripMenuItem _tasksItem = new("My Tasks");
+    private readonly ToolStripMenuItem _conflictsItem = new("Conflicts");
+    private readonly ToolStripMenuItem _repositoriesItem = new("Repositories");
+    private readonly ToolStripMenuItem _signInItem = new("Sign In...");
+    private readonly ToolStripMenuItem _soundItem = new("Sound Alerts") { Checked = true, CheckOnClick = true };
+    private readonly System.Windows.Forms.Timer _timer = new() { Interval = (int)PollInterval.TotalMilliseconds };
+    private readonly SynchronizationContext _uiContext;
+    private readonly CancellationTokenSource _shutdown = new();
     private readonly HashSet<string> _knownActiveDevelopers = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _knownConflicts = [];
 
     private Icon? _currentIcon;
     private IntPtr _currentIconHandle = IntPtr.Zero;
     private TrayHealthState? _currentState;
-    private Process? _watcherProcess;
-    private string? _watchedRepoName;
-    private string _lastConflictSignature = string.Empty;
-    private string _serverUrl = "http://localhost:5126";
-    private bool _soundEnabled = true;
-    private bool _hasCompletedInitialPoll;
-    private bool _isPolling;
+    private CliConfig _config = new();
+    private Session? _session;
+    private List<PlanItemDto> _myTasks = [];
+    private List<FileConflict> _conflicts = [];
+    private bool _planChanged = true;
+    private bool _hasLoadedActivity;
+    private bool _isRefreshing;
+    private bool _refreshAgain;
+    private bool _liveRefreshQueued;
+    private bool _dialogOpen;
     private bool _isDisposed;
 
     private enum TrayHealthState
@@ -47,29 +55,42 @@ internal sealed class TrayApplicationContext : ApplicationContext
         Disconnected
     }
 
+    /// <summary>Everything tied to one signed-in account, replaced as a whole when the account changes.</summary>
+    private sealed record Session(string Key, HttpClient Http, BrainApiClient Api, LiveUpdatesClient Live, RepositoryWatchers Watchers)
+    {
+        public List<string> Projects { get; set; } = [];
+
+        public void Close()
+        {
+            Watchers.Dispose();
+            _ = Live.DisposeAsync().AsTask();
+            Http.Dispose();
+        }
+    }
+
     public TrayApplicationContext()
     {
-        _statusMenuItem = new ToolStripMenuItem("MyScrumMaster · Connecting...") { Enabled = false };
-        var openDashboardItem = new ToolStripMenuItem("Open Dashboard", null, (_, _) => OpenDashboard());
-        _watcherMenuItem = new ToolStripMenuItem("Start Watcher (Select Repo)...", null, (_, _) => ToggleWatcher());
-        var refreshItem = new ToolStripMenuItem("Refresh Now", null, async (_, _) => await PollServerAsync());
-        _soundMenuItem = new ToolStripMenuItem("Sound Alerts")
-        {
-            Checked = _soundEnabled,
-            CheckOnClick = true
-        };
-        _soundMenuItem.CheckedChanged += (_, _) => _soundEnabled = _soundMenuItem.Checked;
-        var exitItem = new ToolStripMenuItem("Exit", null, (_, _) => ExitApplication());
+        _signInItem.Click += (_, _) => SignIn();
+        _contextMenu.Items.AddRange(
+        [
+            _statusItem,
+            new ToolStripSeparator(),
+            _tasksItem,
+            _conflictsItem,
+            _repositoriesItem,
+            new ToolStripSeparator(),
+            new ToolStripMenuItem("Open Dashboard", null, (_, _) => OpenInBrowser(_config.ServerUrl)),
+            new ToolStripMenuItem("Refresh Now", null, (_, _) => RefreshAll()),
+            _signInItem,
+            _soundItem,
+            new ToolStripSeparator(),
+            new ToolStripMenuItem("Exit", null, (_, _) => ExitApplication())
+        ]);
+        _contextMenu.Opening += (_, _) => BuildMenu();
+        BuildMenu();
 
-        _contextMenu = new ContextMenuStrip();
-        _contextMenu.Items.Add(_statusMenuItem);
-        _contextMenu.Items.Add(new ToolStripSeparator());
-        _contextMenu.Items.Add(openDashboardItem);
-        _contextMenu.Items.Add(_watcherMenuItem);
-        _contextMenu.Items.Add(refreshItem);
-        _contextMenu.Items.Add(_soundMenuItem);
-        _contextMenu.Items.Add(new ToolStripSeparator());
-        _contextMenu.Items.Add(exitItem);
+        // Creating a control above installed the WinForms context; live events arrive on other threads.
+        _uiContext = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
 
         _notifyIcon = new NotifyIcon
         {
@@ -77,126 +98,209 @@ internal sealed class TrayApplicationContext : ApplicationContext
             ContextMenuStrip = _contextMenu,
             Visible = true
         };
-        _notifyIcon.DoubleClick += (_, _) => OpenDashboard();
-
+        _notifyIcon.DoubleClick += (_, _) => OpenInBrowser(_config.ServerUrl);
+        _notifyIcon.BalloonTipClicked += (_, _) => OpenInBrowser(_config.ServerUrl);
         UpdateTrayIcon(TrayHealthState.Disconnected);
 
-        _pollTimer = new System.Windows.Forms.Timer { Interval = 15_000 };
-        _pollTimer.Tick += async (_, _) => await PollServerAsync();
-        _pollTimer.Start();
+        _timer.Tick += (_, _) => RefreshAll();
+        _timer.Start();
+        RefreshAll();
 
-        _ = PollServerAsync();
+        if (!HasCredentials(CliConfigStore.Load()))
+            _uiContext.Post(_ => SignIn(), null);
     }
 
-    private async Task PollServerAsync()
-    {
-        if (_isDisposed || _isPolling || _shutdownCts.IsCancellationRequested)
-            return;
+    private static bool HasCredentials(CliConfig config)
+        => !string.IsNullOrWhiteSpace(config.PersonalAccessToken) || !string.IsNullOrWhiteSpace(config.ApiKey);
 
-        _isPolling = true;
+    private void RefreshAll()
+    {
+        _planChanged = true;
+        _ = RefreshAsync();
+    }
+
+    private void OnLiveChange(bool planChanged)
+        => _uiContext.Post(async _ =>
+        {
+            _planChanged |= planChanged;
+            if (_liveRefreshQueued || _isDisposed)
+                return;
+
+            // One plan sync raises an event per task, so wait briefly and reload once.
+            _liveRefreshQueued = true;
+            await Task.Delay(500);
+            _liveRefreshQueued = false;
+            await RefreshAsync();
+        }, null);
+
+    private async Task RefreshAsync()
+    {
+        if (_isDisposed)
+            return;
+        if (_isRefreshing)
+        {
+            _refreshAgain = true;
+            return;
+        }
+
+        _isRefreshing = true;
         try
         {
-            var config = CliConfigStore.Load();
-            if (!string.IsNullOrWhiteSpace(config.ServerUrl))
-                _serverUrl = config.ServerUrl.Trim().TrimEnd('/');
-
-            var pat = config.PersonalAccessToken?.Trim();
-            var apiKey = config.ApiKey?.Trim();
-
-            if (string.IsNullOrWhiteSpace(pat) && string.IsNullOrWhiteSpace(apiKey))
+            do
             {
-                SetStatus(TrayHealthState.Disconnected, "Not signed in (run msm login)");
-                return;
+                _refreshAgain = false;
+                await LoadAsync();
             }
-
-            if (_watcherProcess is { HasExited: true })
-                StopWatcher();
-
-            using var request = new HttpRequestMessage(HttpMethod.Get, $"{_serverUrl}/api/brain/activity");
-            if (!string.IsNullOrWhiteSpace(pat))
-            {
-                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", pat);
-            }
-            else if (!string.IsNullOrWhiteSpace(apiKey))
-            {
-                request.Headers.Add("X-MSM-Api-Key", apiKey);
-            }
-
-            using var response = await _httpClient.SendAsync(request, _shutdownCts.Token);
-            if (_isDisposed || _shutdownCts.IsCancellationRequested)
-                return;
-
-            if (!response.IsSuccessStatusCode)
-            {
-                SetStatus(TrayHealthState.Disconnected, $"Server response: HTTP {(int)response.StatusCode}");
-                return;
-            }
-
-            var activity = await response.Content.ReadFromJsonAsync<TeamActivityResponseDto>(JsonOptions, _shutdownCts.Token);
-            if (_isDisposed || _shutdownCts.IsCancellationRequested)
-                return;
-
-            var developers = activity?.ActiveDevelopers ?? [];
-
-            var activeCount = developers.Count(d => d.Status == ActivityStatus.Active);
-            var conflicts = DetectDirectConflicts(developers);
-            var currentActiveKeys = developers
-                .Where(d => d.Status == ActivityStatus.Active)
-                .Select(d => $"{d.DeveloperEmail}|{d.RepositoryName}")
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-            var hasNewActiveDeveloper = _hasCompletedInitialPoll
-                && currentActiveKeys.Any(k => !_knownActiveDevelopers.Contains(k));
-
-            _knownActiveDevelopers.Clear();
-            foreach (var key in currentActiveKeys)
-                _knownActiveDevelopers.Add(key);
-            _hasCompletedInitialPoll = true;
-
-            if (conflicts.Count > 0)
-            {
-                var conflictWord = conflicts.Count == 1 ? "conflict" : "conflicts";
-                var summaryText = $"{conflicts.Count} file {conflictWord} ({conflicts[0]})";
-                SetStatus(TrayHealthState.Conflict, summaryText);
-
-                var signature = string.Join("|", conflicts.OrderBy(c => c));
-                if (!string.Equals(signature, _lastConflictSignature, StringComparison.Ordinal))
-                {
-                    _lastConflictSignature = signature;
-                    if (_soundEnabled)
-                        SystemSounds.Exclamation.Play();
-                    _notifyIcon.ShowBalloonTip(
-                        5000,
-                        "MyScrumMaster — Conflict Warning",
-                        $"Concurrent edits detected: {string.Join(", ", conflicts.Take(3))}",
-                        ToolTipIcon.Warning);
-                }
-            }
-            else
-            {
-                _lastConflictSignature = string.Empty;
-                if (hasNewActiveDeveloper && _soundEnabled)
-                    SystemSounds.Asterisk.Play();
-                var suffix = _watcherProcess is { HasExited: false } && !string.IsNullOrEmpty(_watchedRepoName)
-                    ? $" · Watcher: {_watchedRepoName}"
-                    : string.Empty;
-                var devWord = activeCount == 1 ? "developer" : "developers";
-                SetStatus(TrayHealthState.Connected, $"Connected · {activeCount} active {devWord}{suffix}");
-            }
+            while (_refreshAgain && !_isDisposed);
         }
-        catch (OperationCanceledException)
+        catch (Exception) when (_isDisposed || _shutdown.IsCancellationRequested)
         {
-            // Expected on application shutdown
         }
-        catch
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
         {
-            if (!_isDisposed && !_shutdownCts.IsCancellationRequested)
-                SetStatus(TrayHealthState.Disconnected, $"Cannot reach server ({_serverUrl})");
+            SetStatus(TrayHealthState.Disconnected, "Your sign-in expired. Sign in again");
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode is not null)
+        {
+            SetStatus(TrayHealthState.Disconnected, $"The server answered with an error ({(int)ex.StatusCode})");
+        }
+        catch (Exception)
+        {
+            SetStatus(TrayHealthState.Disconnected, $"Cannot reach {_config.ServerUrl}");
         }
         finally
         {
-            _isPolling = false;
+            _isRefreshing = false;
+            if (!_isDisposed)
+                _timer.Interval = (int)(_session is { Projects.Count: > 0, Live.IsConnected: true } ? LiveInterval : PollInterval).TotalMilliseconds;
         }
+    }
+
+    private async Task LoadAsync()
+    {
+        // Read every time because 'msm login' can change the same file.
+        _config = CliConfigStore.Load();
+        if (!HasCredentials(_config))
+        {
+            CloseSession();
+            SetStatus(TrayHealthState.Disconnected, "Not signed in");
+            return;
+        }
+
+        var session = OpenSession();
+        session.Watchers.Update(_config.WatchedRepositories);
+
+        var activity = await session.Api.GetTeamActivityAsync(null, null, _shutdown.Token);
+        if (session != _session)
+            return;
+        ShowActivity(activity.ActiveDevelopers);
+
+        if (_planChanged)
+        {
+            _planChanged = false;
+            try
+            {
+                await LoadPlanAsync(session);
+            }
+            catch
+            {
+                _planChanged = true;
+                throw;
+            }
+        }
+
+        try
+        {
+            await session.Live.EnsureJoinedAsync(session.Projects, _shutdown.Token);
+        }
+        catch (Exception) when (!_shutdown.IsCancellationRequested)
+        {
+            // Without the live connection the timer keeps reloading every 15 seconds.
+        }
+    }
+
+    private async Task LoadPlanAsync(Session session)
+    {
+        // The shared API key has no user, so it has no projects or tasks; the timer keeps its activity current.
+        if (string.IsNullOrWhiteSpace(_config.PersonalAccessToken))
+        {
+            return;
+        }
+
+        var projects = await session.Api.GetProjectsAsync(_shutdown.Token);
+        session.Projects = [.. projects.Select(p => p.RepositoryName)];
+        var plans = await Task.WhenAll(session.Projects.Select(name => session.Api.GetProjectPlanAsync(name, _shutdown.Token)));
+        if (session != _session)
+            return;
+
+        _myTasks = [.. plans.SelectMany(plan => plan)
+            .Where(t => t.Status != PlanItemStatus.Done
+                        && string.Equals(t.AssigneeEmail, _config.DeveloperEmail, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(t => t.Status)
+            .ThenBy(t => t.Title)];
+    }
+
+    private void ShowActivity(List<DeveloperActivitySummaryDto> developers)
+    {
+        var active = developers.Where(d => d.Status == ActivityStatus.Active).ToList();
+        var activeKeys = active.Select(d => $"{d.DeveloperEmail}|{d.RepositoryName}").ToList();
+        var someoneJoined = _hasLoadedActivity && activeKeys.Any(k => !_knownActiveDevelopers.Contains(k));
+        _knownActiveDevelopers.Clear();
+        _knownActiveDevelopers.UnionWith(activeKeys);
+        _hasLoadedActivity = true;
+
+        _conflicts = ConflictDetector.Detect(developers);
+        // Only conflicts with my own files interrupt me; the menu lists the others too.
+        var mine = _conflicts.Where(IsMine).ToList();
+        var fresh = mine.Where(c => !_knownConflicts.Contains(c.Key)).ToList();
+        _knownConflicts.Clear();
+        _knownConflicts.UnionWith(mine.Select(c => c.Key));
+
+        if (fresh.Count > 0)
+        {
+            if (_soundItem.Checked)
+                SystemSounds.Exclamation.Play();
+            var lines = fresh.Take(3).Select(c => $"{Shorten(c.NamesExcept(_config.DeveloperEmail), 40)}: {ShortenPath(c.File, 40)}");
+            var more = fresh.Count > 3 ? $"\nand {fresh.Count - 3} more" : string.Empty;
+            _notifyIcon.ShowBalloonTip(5000, "Someone is editing the same file as you", string.Join('\n', lines) + more, ToolTipIcon.Warning);
+        }
+        else if (someoneJoined && _soundItem.Checked)
+        {
+            SystemSounds.Asterisk.Play();
+        }
+
+        var people = active.Select(d => d.DeveloperEmail).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+        if (mine.Count > 0)
+            SetStatus(TrayHealthState.Conflict, $"{mine.Count} {(mine.Count == 1 ? "conflict" : "conflicts")} with your files");
+        else
+            SetStatus(TrayHealthState.Connected, $"Connected · {people} active {(people == 1 ? "developer" : "developers")}");
+    }
+
+    private bool IsMine(FileConflict conflict)
+        => string.IsNullOrWhiteSpace(_config.DeveloperEmail) || conflict.Involves(_config.DeveloperEmail);
+
+    private Session OpenSession()
+    {
+        var key = string.Join('\n', _config.ServerUrl, _config.PersonalAccessToken, _config.ApiKey, _config.DeveloperEmail);
+        if (_session?.Key == key)
+            return _session;
+
+        CloseSession();
+        var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+        var api = new BrainApiClient(http, _config);
+        _planChanged = true;
+        return _session = new Session(key, http, api, new LiveUpdatesClient(_config, OnLiveChange), new RepositoryWatchers(_config, api));
+    }
+
+    private void CloseSession()
+    {
+        _session?.Close();
+        _session = null;
+        _myTasks = [];
+        _conflicts = [];
+        _knownConflicts.Clear();
+        _knownActiveDevelopers.Clear();
+        _hasLoadedActivity = false;
     }
 
     private void SetStatus(TrayHealthState state, string statusText)
@@ -205,97 +309,196 @@ internal sealed class TrayApplicationContext : ApplicationContext
             return;
 
         UpdateTrayIcon(state);
-        _statusMenuItem.Text = $"MSM · {statusText}";
-
-        var tooltip = $"MyScrumMaster: {statusText}";
-        _notifyIcon.Text = tooltip.Length <= 63 ? tooltip : tooltip[..63];
+        _statusItem.Text = Escape($"MSM · {statusText}");
+        _notifyIcon.Text = Shorten($"MyScrumMaster: {statusText}", 63);
     }
 
-    private void ToggleWatcher()
+    private void BuildMenu()
     {
-        if (_watcherProcess is { HasExited: false })
+        _signInItem.Text = HasCredentials(_config) ? "Sign In with Another Account..." : "Sign In...";
+
+        _tasksItem.Text = $"My Tasks ({_myTasks.Count})";
+        FillMenu(_tasksItem, "No open tasks assigned to you", _myTasks.Select(task =>
         {
-            StopWatcher();
-            _ = PollServerAsync();
+            var status = task.Status switch
+            {
+                PlanItemStatus.InProgress => "In Progress",
+                PlanItemStatus.InReview => "In Review",
+                _ => "To Do"
+            };
+            return new ToolStripMenuItem(Escape($"[{status}] {Shorten(task.Title, 70)}"), null, (_, _) => OpenInBrowser(_config.ServerUrl))
+            {
+                ToolTipText = string.Join(" / ", new[] { task.RepositoryName, task.Milestone, task.Section }.Where(v => !string.IsNullOrEmpty(v)))
+            };
+        }));
+
+        _conflictsItem.Text = $"Conflicts ({_conflicts.Count})";
+        FillMenu(_conflictsItem, "No one is editing the same files", _conflicts.OrderByDescending(IsMine).Select(conflict =>
+            new ToolStripMenuItem(
+                Escape($"{ShortenPath(conflict.File, 50)} · {Shorten(string.Join(", ", conflict.Editors.Values), 50)}"),
+                null,
+                (_, _) => OpenInBrowser(_config.ServerUrl))
+            {
+                ToolTipText = conflict.Repository
+            }));
+
+        var repositories = _config.WatchedRepositories;
+        _repositoriesItem.Text = $"Repositories ({repositories.Count})";
+        FillMenu(_repositoriesItem, "No repositories yet", repositories.Select(BuildRepositoryItem));
+        _repositoriesItem.DropDownItems.Add(new ToolStripSeparator());
+        _repositoriesItem.DropDownItems.Add(new ToolStripMenuItem("Add Repository...", null, async (_, _) => await AddRepositoryAsync()));
+    }
+
+    private ToolStripMenuItem BuildRepositoryItem(string path)
+    {
+        var problem = _session is null ? "sign in to start" : _session.Watchers.GetProblem(path);
+        var item = new ToolStripMenuItem(Escape(Path.GetFileName(path) + (problem is null ? string.Empty : $" ({problem})")))
+        {
+            ToolTipText = path
+        };
+
+        var connect = new ToolStripMenuItem("Connect AI Tool");
+        connect.DropDownItems.Add(new ToolStripMenuItem("All of them", null, async (_, _) => await ConnectToolsAsync(path, McpConfigFile.SupportedIdes)));
+        connect.DropDownItems.Add(new ToolStripSeparator());
+        foreach (var (ide, label) in new[]
+                 {
+                     ("claude", "Claude Code"), ("cursor", "Cursor"), ("codex", "Codex"), ("antigravity", "Antigravity"), ("opencode", "OpenCode")
+                 })
+        {
+            connect.DropDownItems.Add(new ToolStripMenuItem(label, null, async (_, _) => await ConnectToolsAsync(path, [ide])));
+        }
+
+        item.DropDownItems.Add(connect);
+        item.DropDownItems.Add(new ToolStripMenuItem("Stop Watching", null, (_, _) => UpdateRepositories(list => list.Remove(path))));
+        return item;
+    }
+
+    private static void FillMenu(ToolStripMenuItem parent, string emptyText, IEnumerable<ToolStripMenuItem> items)
+    {
+        foreach (var old in parent.DropDownItems.Cast<ToolStripItem>().ToList())
+            old.Dispose();
+
+        var all = items.ToList();
+        parent.DropDownItems.AddRange([.. all.Take(MaxMenuItems)]);
+        if (all.Count == 0)
+            parent.DropDownItems.Add(new ToolStripMenuItem(emptyText) { Enabled = false });
+        if (all.Count > MaxMenuItems)
+            parent.DropDownItems.Add(new ToolStripMenuItem($"{all.Count - MaxMenuItems} more in the dashboard") { Enabled = false });
+    }
+
+    private void SignIn()
+        => ShowDialogOnce(() =>
+        {
+            using var form = new LoginForm();
+            if (form.ShowDialog() == DialogResult.OK)
+                RefreshAll();
+        });
+
+    private async Task AddRepositoryAsync()
+    {
+        string? selected = null;
+        ShowDialogOnce(() =>
+        {
+            using var dialog = new FolderBrowserDialog
+            {
+                Description = "Select a Git repository to watch (read-only)",
+                UseDescriptionForTitle = true,
+                ShowNewFolderButton = false
+            };
+            if (dialog.ShowDialog() == DialogResult.OK)
+                selected = dialog.SelectedPath;
+        });
+        if (string.IsNullOrWhiteSpace(selected))
+            return;
+
+        var root = Path.GetFullPath((await new GitInspector().InspectIdentityAsync(selected)).RepoRoot);
+        // .git is a file in worktrees and submodules.
+        if (!Path.Exists(Path.Combine(root, ".git")))
+        {
+            ShowMessage($"{selected} is not inside a Git repository, or Git is not installed.", MessageBoxIcon.Warning);
             return;
         }
 
-        using var dialog = new FolderBrowserDialog
+        UpdateRepositories(list =>
         {
-            Description = "Select a Git repository folder to watch (read-only)",
-            UseDescriptionForTitle = true,
-            ShowNewFolderButton = false
-        };
+            if (!list.Contains(root, StringComparer.OrdinalIgnoreCase))
+                list.Add(root);
+        });
+    }
 
-        if (dialog.ShowDialog() != DialogResult.OK || string.IsNullOrWhiteSpace(dialog.SelectedPath))
-            return;
+    private void UpdateRepositories(Action<List<string>> change)
+    {
+        try
+        {
+            var config = CliConfigStore.Load();
+            change(config.WatchedRepositories);
+            CliConfigStore.Save(config);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ShowMessage($"Could not save your repositories: {ex.Message}", MessageBoxIcon.Error);
+        }
 
+        RefreshAll();
+    }
+
+    private async Task ConnectToolsAsync(string path, IEnumerable<string> ides)
+    {
         var msmExe = ResolveCliExecutable();
         if (msmExe is null)
         {
-            MessageBox.Show(
-                "msm.exe was not found. Please install the CLI from the Dashboard or place msm.exe in the same folder as msm-tray.exe.",
-                "MyScrumMaster",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Warning);
+            ShowMessage("AI tools connect through msm.exe, which was not found. Install it from CLI & Tray in the dashboard, or put it next to msm-tray.exe.", MessageBoxIcon.Warning);
             return;
         }
 
         try
         {
-            StopWatcher();
-            var startInfo = new ProcessStartInfo
-            {
-                FileName = msmExe,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                WorkingDirectory = dialog.SelectedPath
-            };
-            startInfo.ArgumentList.Add("watch");
-            startInfo.ArgumentList.Add("--repo");
-            startInfo.ArgumentList.Add(dialog.SelectedPath);
+            var setup = await RepositorySetup.PlanAsync(path, ides, msmExe);
+            var answer = DialogResult.No;
+            ShowDialogOnce(() => answer = MessageBox.Show(
+                setup.Describe() + "\n\nApply these changes?", "MyScrumMaster", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2));
+            if (answer != DialogResult.Yes)
+                return;
 
-            _watcherProcess = Process.Start(startInfo);
-            _watchedRepoName = Path.GetFileName(dialog.SelectedPath.TrimEnd(Path.DirectorySeparatorChar));
-            if (string.IsNullOrWhiteSpace(_watchedRepoName))
-                _watchedRepoName = dialog.SelectedPath;
-            _watcherMenuItem.Text = $"Stop Watcher ({_watchedRepoName})";
-            _notifyIcon.ShowBalloonTip(
-                3500,
-                "MyScrumMaster Watcher Started",
-                $"Watching {_watchedRepoName} in read-only mode.",
-                ToolTipIcon.Info);
-            _ = PollServerAsync();
+            using var report = new StringWriter();
+            setup.Apply(report);
+            ShowMessage(report.ToString(), MessageBoxIcon.Information);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            MessageBox.Show($"Failed to start watcher: {ex.Message}", "MyScrumMaster", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            ShowMessage($"Could not finish the setup: {ex.Message}", MessageBoxIcon.Error);
         }
     }
 
-    private void StopWatcher()
+    // The tray menu stays usable while a dialog is open, so without this a second one could open behind it.
+    private void ShowDialogOnce(Action show)
     {
+        if (_dialogOpen)
+            return;
+
+        _dialogOpen = true;
         try
         {
-            if (_watcherProcess is { HasExited: false })
-                _watcherProcess.Kill(entireProcessTree: true);
-        }
-        catch
-        {
-            // Ignore process shutdown errors
+            show();
         }
         finally
         {
-            _watcherProcess?.Dispose();
-            _watcherProcess = null;
-            _watchedRepoName = null;
-            _watcherMenuItem.Text = "Start Watcher (Select Repo)...";
+            _dialogOpen = false;
         }
     }
 
-    private void OpenDashboard()
+    private static void ShowMessage(string text, MessageBoxIcon icon)
+        => MessageBox.Show(text, "MyScrumMaster", MessageBoxButtons.OK, icon);
+
+    private static string Escape(string text) => text.Replace("&", "&&");
+
+    private static string Shorten(string text, int max) => text.Length <= max ? text : text[..(max - 1)] + "…";
+
+    private static string ShortenPath(string path, int max) => path.Length <= max ? path : "…" + path[^(max - 1)..];
+
+    internal static void OpenInBrowser(string url)
     {
-        if (!Uri.TryCreate(_serverUrl, UriKind.Absolute, out var uri)
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)
             || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
         {
             return;
@@ -305,19 +508,16 @@ internal sealed class TrayApplicationContext : ApplicationContext
         {
             Process.Start(new ProcessStartInfo(uri.ToString()) { UseShellExecute = true });
         }
-        catch
+        catch (Exception ex)
         {
-            // Ignore browser launch errors
+            ShowMessage($"Could not open {uri}: {ex.Message}", MessageBoxIcon.Warning);
         }
     }
 
     private void ExitApplication()
     {
-        _shutdownCts.Cancel();
-        _pollTimer.Stop();
-        StopWatcher();
         _notifyIcon.Visible = false;
-        Application.Exit();
+        ExitThread();
     }
 
     protected override void Dispose(bool disposing)
@@ -325,14 +525,12 @@ internal sealed class TrayApplicationContext : ApplicationContext
         if (disposing && !_isDisposed)
         {
             _isDisposed = true;
-            _shutdownCts.Cancel();
-            _pollTimer.Dispose();
-            StopWatcher();
+            _shutdown.Cancel();
+            _timer.Dispose();
+            CloseSession();
             _notifyIcon.Dispose();
             _contextMenu.Dispose();
             ReleaseCurrentIcon();
-            _httpClient.Dispose();
-            _shutdownCts.Dispose();
         }
 
         base.Dispose(disposing);
@@ -409,47 +607,6 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
 
         return null;
-    }
-
-    internal static List<string> DetectDirectConflicts(List<DeveloperActivitySummaryDto> developers)
-    {
-        var fileOwners = new Dictionary<string, (string Label, HashSet<string> Owners)>(StringComparer.OrdinalIgnoreCase);
-
-        foreach (var dev in developers)
-        {
-            if (dev.Status == ActivityStatus.Stale)
-                continue;
-
-            var repo = dev.RepositoryName.Trim();
-            var ownerEmail = dev.DeveloperEmail.Trim().ToLowerInvariant();
-            if (string.IsNullOrEmpty(ownerEmail))
-                continue;
-
-            foreach (var file in dev.ModifiedFiles.Select(f => f.RelativePath).Concat(dev.PlannedFiles))
-            {
-                var normalized = file.Trim().Replace('\\', '/');
-                while (normalized.StartsWith("./", StringComparison.Ordinal))
-                    normalized = normalized[2..];
-                normalized = normalized.TrimStart('/');
-                if (string.IsNullOrEmpty(normalized))
-                    continue;
-
-                var key = $"{repo}|{normalized}";
-                if (!fileOwners.TryGetValue(key, out var entry))
-                {
-                    var label = string.IsNullOrEmpty(repo) ? normalized : $"{repo}: {normalized}";
-                    entry = (label, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
-                    fileOwners[key] = entry;
-                }
-
-                entry.Owners.Add(ownerEmail);
-            }
-        }
-
-        return fileOwners.Values
-            .Where(v => v.Owners.Count > 1)
-            .Select(v => v.Label)
-            .ToList();
     }
 
     [DllImport("user32.dll", SetLastError = true)]

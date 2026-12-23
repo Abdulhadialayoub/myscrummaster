@@ -85,7 +85,7 @@ try {
     Invoke-WebRequest -Uri '{{origin}}/downloads/msm-tray-win-x64.exe' -OutFile $TrayTarget -UseBasicParsing -ErrorAction Stop
     Write-Host '[MSM] Downloaded msm-tray.exe (Windows System Tray)' -ForegroundColor Cyan
 } catch {
-    # Tray binary is optional on headless/server builds
+    Write-Host '[MSM] msm-tray.exe was not installed or updated. If it is running, exit it and run this again.' -ForegroundColor Yellow
 }
 
 $UserPath = [Environment]::GetEnvironmentVariable('Path', 'User')
@@ -104,6 +104,7 @@ Write-Host ''
 Write-Host 'Next steps:' -ForegroundColor White
 Write-Host "  1. msm login --server {{origin}} --token <YOUR_PAT>"
 Write-Host '  2. msm setup --ide all --repo C:\path\to\your-repo'
+Write-Host '  Or run msm-tray to sign in, watch repositories and connect AI tools without commands.'
 """;
 
         return Content(script, "text/plain; charset=utf-8");

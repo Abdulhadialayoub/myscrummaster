@@ -15,6 +15,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.16" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\MSM.CLI\MSM.CLI.csproj" />
     <ProjectReference Include="..\MSM.COMMON\MSM.COMMON.csproj" />
   </ItemGroup>
