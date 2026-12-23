@@ -8,6 +8,7 @@ import { ShinyText } from './reactbits/ShinyText';
 import { useSmoothScroll } from '../hooks/useSmoothScroll';
 import { copyText } from '../lib/clipboard';
 import { serverOrigin } from '../lib/serverUrl';
+import { SITE_PAGES } from '../lib/siteContent';
 
 export type PublicPageKey = 'home' | 'download' | 'docs' | 'help';
 
@@ -40,6 +41,13 @@ export function PublicLayout({
   const [scrolled, setScrolled] = useState(false);
   const [installCopy, setInstallCopy] = useState<'idle' | 'copied' | 'failed'>('idle');
   const mainRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    document.title = SITE_PAGES[activePage].title;
+    return () => {
+      document.title = SITE_PAGES.home.title;
+    };
+  }, [activePage]);
 
   async function copyInstallCommand() {
     try {

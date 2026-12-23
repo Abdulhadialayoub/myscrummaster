@@ -28,6 +28,7 @@ Open `http://localhost:5173`. Vite forwards `/api`, `/hubs`, `/health`, and the 
 | `src/components/reactbits/` | Reusable UI: cards, drawer, select, toasts, text effects |
 | `src/hooks/` | Live updates, team alerts, theme, sound settings, smooth scrolling |
 | `src/lib/` | Everything without UI: API, SignalR connection, page and tab names, types, formatting |
+| `src/lib/siteContent.ts` | Page titles, descriptions, and FAQ. The build also writes them into the HTML, `llms.txt`, `robots.txt`, and `sitemap.xml` for search engines and AI assistants (`siteFiles.ts`) |
 
 When a page grows past a few hundred lines, move its parts into a folder like `plan/`. Keep parts that only one page uses in that page's folder.
 

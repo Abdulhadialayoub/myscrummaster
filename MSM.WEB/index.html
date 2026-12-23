@@ -5,7 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>MyScrumMaster — AI Team Project Hub</title>
+    <!-- Hides the plain page text that crawlers read, so it does not flash before the app starts. -->
     <script>
+      document.documentElement.classList.add('js');
       (function () {
         try {
           var saved = localStorage.getItem('msm_theme');
@@ -18,6 +20,9 @@
         } catch (e) {}
       })();
     </script>
+    <style>
+      .js #static-page { display: none; }
+    </style>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

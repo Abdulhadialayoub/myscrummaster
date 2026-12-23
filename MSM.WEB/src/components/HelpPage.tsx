@@ -1,71 +1,7 @@
 import { useState } from 'react';
 import { BookOpen, Download, HelpCircle, Search } from 'lucide-react';
 import { SpotlightCard } from './reactbits/SpotlightCard';
-import { serverOrigin } from '../lib/serverUrl';
-
-type HelpCategory =
-  | 'All'
-  | 'Setup & CLI'
-  | 'Git & Privacy'
-  | 'AI Agents & MCP'
-  | 'Team & Projects'
-  | 'Server & DB';
-
-interface FaqItem {
-  category: Exclude<HelpCategory, 'All'>;
-  question: string;
-  answer: string;
-  tip?: string;
-}
-
-const FAQ_ITEMS: FaqItem[] = [
-  {
-    category: 'Git & Privacy',
-    question: 'Does MSM ever commit, push, or modify files in my Git repository?',
-    answer:
-      'No. MSM runs 100% read-only via the local CLI. It only reads .git/HEAD and git status --porcelain=v2 to detect modified file paths. It never uploads source code content or mutates your repository.',
-  },
-  {
-    category: 'Team & Projects',
-    question: 'Does "Create New Project" create a new Git repository?',
-    answer:
-      'No. Projects & Team maps your existing Git repository name (RepositoryName) to a team workspace. Only teammates you add via invite code (MSM-XXXX-XXXX) or email can view the live radar and shared plan.',
-  },
-  {
-    category: 'Setup & CLI',
-    question: 'Live Team Radar is empty—why aren’t developers showing up?',
-    answer:
-      'Each developer machine must have a configured PAT and either the watcher or IDE MCP server running. Also confirm the RepositoryName reported by the watcher matches the selected project’s RepositoryName in the Dashboard.',
-    tip: 'Verify from your repo root: msm status --repo .',
-  },
-  {
-    category: 'AI Agents & MCP',
-    question: 'Antigravity / Cursor / Claude doesn’t see MCP tools (msm_check_overlap). What should I do?',
-    answer:
-      'After running msm setup --ide antigravity|cursor|claude|codex|opencode|all, fully quit and reopen your IDE. If msm.exe is not in PATH, specify the full path to msm.exe in the MCP JSON command field.',
-    tip: 'msm setup --ide all --repo C:/path/to/your-repo',
-  },
-  {
-    category: 'Setup & CLI',
-    question: 'Why is the Windows System Tray (msm-tray.exe) icon amber?',
-    answer:
-      'Amber means you are not signed in or the server is unreachable. The first line of the right-click menu says which. Choose "Sign In..." there and paste a token from Tokens (PAT).',
-    tip: 'msm login --server https://your-domain.com --token msm_pat_...',
-  },
-  {
-    category: 'AI Agents & MCP',
-    question: 'Do I have to fill out the Overlap & Tasks panel manually?',
-    answer:
-      'No. In normal day-to-day work, you simply prompt your IDE’s AI agent; the agent calls msm_check_overlap and msm_claim_task automatically before coding. The UI forms are only for testing or quick manual announcements.',
-  },
-  {
-    category: 'Server & DB',
-    question: 'How do I verify that PostgreSQL is connected?',
-    answer:
-      'Once the backend is running, call the /health/ready endpoint. If storageMode reports "PostgreSQL+pgvector" and status is "ready", the database connection is healthy.',
-    tip: `GET ${serverOrigin}/health/ready`,
-  },
-];
+import { FAQ_ITEMS, type HelpCategory } from '../lib/siteContent';
 
 const CATEGORIES: HelpCategory[] = [
   'All',
