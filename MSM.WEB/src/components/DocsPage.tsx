@@ -11,6 +11,7 @@ import {
   Server,
   Terminal,
 } from 'lucide-react';
+import { AGENTS, AgentIcon } from './AgentIcon';
 import { SpotlightCard } from './reactbits/SpotlightCard';
 
 type DocSectionKey = 'quickstart' | 'privacy' | 'mcp' | 'cli' | 'production';
@@ -149,6 +150,35 @@ export function DocsContent({ onOpenDownloads, onOpenHelp }: DocsContentProps) {
               </div>
             </SpotlightCard>
 
+            <SpotlightCard className="p-6">
+              <div className="flex items-center gap-2 text-sm font-semibold text-zinc-100">
+                <Bot className="h-4 w-4 text-zinc-400" />
+                Supported AI Agents
+              </div>
+              <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
+                Connect the agent you use with one command, or all of them with{' '}
+                <code className="font-mono text-zinc-300">msm setup --ide all</code>.
+              </p>
+              <ul className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {AGENTS.map((agent) => (
+                  <li
+                    key={agent.key}
+                    className="flex min-w-0 items-center gap-3 rounded-xl border border-white/[0.10] bg-[#09090B] p-3.5"
+                  >
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-white/[0.10] bg-white/[0.04] text-zinc-100">
+                      <AgentIcon path={agent.path} className="h-5 w-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs font-medium text-zinc-100">{agent.label}</div>
+                      <code className="mt-0.5 block font-mono text-[11px] break-words text-zinc-400">
+                        msm setup --ide {agent.key}
+                      </code>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </SpotlightCard>
+
             <SpotlightCard className="p-5">
               <div className="mb-2 flex items-center justify-between text-xs text-zinc-400">
                 <span>Quickstart Flow (PowerShell)</span>
@@ -239,9 +269,20 @@ msm setup --ide all --repo .`}</pre>
               8 Core MCP Tools (JSON-RPC 2.0 `stdio`)
             </div>
             <p className="mt-1.5 text-xs text-zinc-400">
-              Antigravity, Cursor, Claude, Codex, and OpenCode automatically discover the following 8 tools via{' '}
-              <code className="font-mono text-zinc-200">msm mcp-serve</code>.
+              These agents automatically discover the following 8 tools via{' '}
+              <code className="font-mono text-zinc-200">msm mcp-serve</code>:
             </p>
+            <ul className="mt-3 flex flex-wrap gap-2">
+              {AGENTS.map((agent) => (
+                <li
+                  key={agent.key}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.10] bg-[#09090B] px-2.5 py-1.5 text-xs font-medium text-zinc-200"
+                >
+                  <AgentIcon path={agent.path} className="h-3.5 w-3.5" />
+                  {agent.label}
+                </li>
+              ))}
+            </ul>
 
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
               {[

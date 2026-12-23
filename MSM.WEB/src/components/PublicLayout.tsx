@@ -120,10 +120,11 @@ export function PublicLayout({
       <header
         className={`sticky top-0 z-30 border-b transition-colors duration-200 ${
           scrolled
-            ? 'border-white/[0.06] bg-[#09090B]/80 backdrop-blur-md'
-            : 'border-transparent bg-transparent'
+            ? 'border-white/[0.10] bg-[#09090B]/80 backdrop-blur-md'
+            : 'border-white/[0.10] bg-transparent'
         }`}
-      >        <div className="mx-auto flex max-w-[1380px] items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-10">
+      >
+        <div className="mx-auto flex max-w-[1380px] items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-10">
           <button
             type="button"
             onClick={() => go('home')}
@@ -138,7 +139,7 @@ export function PublicLayout({
             </div>
           </button>
 
-          <nav className="hidden items-center gap-1 md:flex">
+          <nav className="hidden items-center gap-1.5 md:flex">
             {NAV_ITEMS.map((item) => {
               const active = activePage === item.key;
               return (
@@ -146,10 +147,11 @@ export function PublicLayout({
                   key={item.key}
                   type="button"
                   onClick={() => go(item.key)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-medium transition lg:px-3.5 lg:text-[13px] ${
+                  aria-current={active ? 'page' : undefined}
+                  className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition lg:px-3.5 lg:text-[13px] ${
                     active
-                      ? 'bg-white/[0.09] text-white'
-                      : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100'
+                      ? 'border-white/[0.22] bg-white/[0.09] text-white'
+                      : 'border-white/[0.10] text-zinc-400 hover:border-white/[0.16] hover:bg-white/[0.04] hover:text-zinc-100'
                   }`}
                 >
                   {item.label}
@@ -164,7 +166,7 @@ export function PublicLayout({
               <button
                 type="button"
                 onClick={onEnterDashboard}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-100 px-3.5 py-1.5 text-xs font-medium text-zinc-950 transition hover:bg-white"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-100 px-3.5 py-1.5 text-xs font-medium text-zinc-950 transition hover:bg-white sm:whitespace-nowrap"
               >
                 Back to Dashboard
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -174,17 +176,17 @@ export function PublicLayout({
                 <button
                   type="button"
                   onClick={onOpenAuth}
-                  className="hidden rounded-lg border border-white/[0.10] bg-white/[0.03] px-3.5 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-white/[0.16] hover:bg-white/[0.07] sm:inline-flex"
+                  className="hidden rounded-lg border border-white/[0.10] bg-white/[0.03] px-3.5 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-white/[0.16] hover:bg-white/[0.07] sm:inline-flex md:hidden lg:inline-flex"
                 >
                   Sign In
                 </button>
                 <button
                   type="button"
                   onClick={onOpenAuth}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-100 px-3.5 py-1.5 text-xs font-medium text-zinc-950 transition hover:bg-white"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-100 px-2.5 py-1.5 text-xs font-medium whitespace-nowrap text-zinc-950 transition hover:bg-white sm:px-3.5"
                 >
                   Get Started
-                  <ArrowRight className="h-3.5 w-3.5" />
+                  <ArrowRight className="hidden h-3.5 w-3.5 sm:block" />
                 </button>
               </>
             )}

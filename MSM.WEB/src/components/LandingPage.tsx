@@ -254,7 +254,7 @@ export function LandingPage({
             <SpotlightCard className="p-5 sm:p-6">
               <div className="flex items-baseline gap-1.5 tabular-nums">
                 <span className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
-                  <CountUp value={4} />
+                  <CountUp value={5} />
                 </span>
                 <span className="text-sm font-medium text-zinc-400">IDEs</span>
               </div>

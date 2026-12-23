@@ -38,6 +38,7 @@ When a page grows past a few hundred lines, move its parts into a folder like `p
 | Call the API | A function in `lib/api.ts`; never `fetch` in a component |
 | Types for API data | `lib/types.ts` |
 | Format a date or a user's initials | `lib/format.ts` |
+| AI agent names and logos | `components/AgentIcon.tsx` |
 | Copy to the clipboard | `lib/clipboard.ts` |
 | React to a live event | `hooks/useLiveUpdates.ts` |
 | Page paths, tab names, and storage keys | `lib/navigation.ts` |
