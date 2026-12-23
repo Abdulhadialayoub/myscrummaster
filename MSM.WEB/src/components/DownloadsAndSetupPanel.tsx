@@ -337,6 +337,11 @@ args = ["mcp-serve", "--repo", ${JSON.stringify(normalizedRepo)}]`,
                 Right-click to see your open tasks and current conflicts.
               </li>
             </ul>
+            <p className="mt-3 text-xs leading-relaxed text-zinc-400">
+              Server address to enter when it asks:{' '}
+              <code className="font-mono break-all text-zinc-200 select-all">{serverOrigin}</code>. The one-line
+              installer fills it in for you.
+            </p>
           </div>
 
           <div className="mt-5">

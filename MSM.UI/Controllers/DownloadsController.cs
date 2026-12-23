@@ -99,6 +99,13 @@ if (($env:Path -split ';') -notcontains $InstallDir) {
     $env:Path = "$env:Path;$InstallDir"
 }
 
+# Tells msm and msm-tray which server to use. An existing sign-in is never replaced.
+$ConfigPath = Join-Path ([Environment]::GetFolderPath('UserProfile')) '.msm\config.json'
+if (-not (Test-Path $ConfigPath)) {
+    New-Item -ItemType Directory -Force -Path (Split-Path $ConfigPath) | Out-Null
+    @{ serverUrl = '{{origin}}' } | ConvertTo-Json | Set-Content -Path $ConfigPath -Encoding UTF8
+}
+
 Write-Host "[MSM] Installed to $InstallDir" -ForegroundColor Green
 Write-Host ''
 Write-Host 'Next steps:' -ForegroundColor White

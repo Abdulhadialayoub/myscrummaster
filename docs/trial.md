@@ -38,7 +38,7 @@ Over plain HTTP, anyone on the same network could read tokens. Use it only on a 
    ```
 
    The programs are not code-signed yet, so Windows may warn you the first time.
-4. Run `msm-tray`, paste the address and token, then choose **Repositories > Add Repository**.
+4. Run `msm-tray`, check the server address, paste the token, then choose **Repositories > Add Repository**.
 5. In the same menu, choose **Connect AI Tool**, then restart that tool and approve `msm` if it asks.
 6. Check **Live Team Radar** in the dashboard: you should appear with your branch.
 

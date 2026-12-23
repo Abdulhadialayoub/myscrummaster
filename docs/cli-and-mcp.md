@@ -76,4 +76,4 @@ Only needed if you do not use `msm setup`. Claude, Cursor, and Antigravity forma
 
 ## Tray App
 
-Run `msm-tray`, paste the server address and a token, then choose **Repositories > Add Repository**. It alerts you when a conflict touches your files. Connecting AI tools from its menu needs `msm.exe` in the same folder.
+The one-line installer on the **CLI & Tray** page saves the server address for you. If you downloaded `msm-tray.exe` by itself, type the address in its sign-in window. Run `msm-tray`, paste a token, then choose **Repositories > Add Repository**. It alerts you when a conflict touches your files. Connecting AI tools from its menu needs `msm.exe` in the same folder.

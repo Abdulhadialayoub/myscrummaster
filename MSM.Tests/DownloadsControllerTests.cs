@@ -23,6 +23,7 @@ public class DownloadsControllerTests
         Assert.NotNull(content.Content);
         Assert.Contains("https://msm.example.com/downloads/msm-win-x64.exe", content.Content);
         Assert.Contains("LOCALAPPDATA", content.Content);
+        Assert.Contains("@{ serverUrl = 'https://msm.example.com' }", content.Content);
     }
 
     [Fact]
