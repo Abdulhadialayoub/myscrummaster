@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import {
   Bot,
-  GitBranch,
   ListTodo,
   Monitor,
   Play,
@@ -27,6 +26,7 @@ import {
   type DemoTeamEvent,
   type DemoViewKey,
 } from './demo/demoData';
+import { BrandLogo } from './BrandLogo';
 import { DemoMcpView } from './demo/DemoMcpView';
 import { DemoPlanView } from './demo/DemoPlanView';
 import { DemoRadarView } from './demo/DemoRadarView';
@@ -291,7 +291,7 @@ export function InteractiveProductDemo() {
           <div>
             <div className="mb-4 flex items-center gap-2 px-2">
               <div className="flex h-6 w-6 items-center justify-center rounded-md border border-white/[0.10] bg-[#111113] text-zinc-100">
-                <GitBranch className="h-3.5 w-3.5" />
+                <BrandLogo className="h-3.5 w-3.5" />
               </div>
               <div>
                 <span className="text-xs font-semibold text-zinc-100">MyScrumMaster</span>

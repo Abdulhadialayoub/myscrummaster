@@ -120,8 +120,8 @@ export function PublicLayout({
       <header
         className={`sticky top-0 z-30 border-b transition-colors duration-200 ${
           scrolled
-            ? 'border-white/[0.10] bg-[#09090B]/80 backdrop-blur-md'
-            : 'border-white/[0.10] bg-transparent'
+            ? 'border-white/[0.06] bg-[#09090B]/80 backdrop-blur-md'
+            : 'border-transparent bg-transparent'
         }`}
       >
         <div className="mx-auto flex max-w-[1380px] items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-10">
@@ -139,7 +139,7 @@ export function PublicLayout({
             </div>
           </button>
 
-          <nav className="hidden items-center gap-1.5 md:flex">
+          <nav className="hidden items-center gap-1 md:flex">
             {NAV_ITEMS.map((item) => {
               const active = activePage === item.key;
               return (
@@ -148,10 +148,10 @@ export function PublicLayout({
                   type="button"
                   onClick={() => go(item.key)}
                   aria-current={active ? 'page' : undefined}
-                  className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition lg:px-3.5 lg:text-[13px] ${
+                  className={`rounded-lg px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition lg:px-3.5 lg:text-[13px] ${
                     active
-                      ? 'border-white/[0.22] bg-white/[0.09] text-white'
-                      : 'border-white/[0.10] text-zinc-400 hover:border-white/[0.16] hover:bg-white/[0.04] hover:text-zinc-100'
+                      ? 'bg-white/[0.09] text-white'
+                      : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100'
                   }`}
                 >
                   {item.label}
