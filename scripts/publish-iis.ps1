@@ -1,4 +1,4 @@
-# Builds artifacts/iis.zip: API, website, msm.exe and msm-tray.exe for Windows (IIS) hosting such as MonsterASP.NET.
+# Builds artifacts/iis.zip: API, website, msm.exe and msm-tray.exe for Windows (IIS) hosting.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $artifacts = Join-Path $root 'artifacts'

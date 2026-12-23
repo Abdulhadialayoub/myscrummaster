@@ -147,7 +147,7 @@ docker exec msm-postgres-prod pg_restore -U msm -d msm_brain --clean --if-exists
 
 ---
 
-## 8. Windows Hosting (IIS, e.g. MonsterASP.NET)
+## 8. Windows Hosting (IIS)
 
 Redis is not needed: with one server the app keeps live activity in memory. It starts empty after a restart; accounts, projects and plans are in PostgreSQL.
 
@@ -165,11 +165,11 @@ Redis is not needed: with one server the app keeps live activity in memory. It s
    | `ConnectionStrings__Postgres` | The connection string from the control panel |
    | `Brain__JwtSigningKey` | A random secret of at least 32 characters. Changing it later signs everyone out and breaks stored 2FA and Azure DevOps secrets |
    | `Brain__AutoMigrate` | `true` (creates and updates the tables at startup) |
-   | `Brain__PublicUrl` | The site address, e.g. `https://your-site.runasp.net` |
+   | `Brain__PublicUrl` | The site address, e.g. `https://msm.example.com` |
    | `Brain__ForceHttpsRedirection` | `true`, but only after HTTPS works |
 
 4. Upload the contents of `iis.zip` to the website folder and restart the website.
-5. Turn on HTTPS **before anyone signs in**; on the MonsterASP.NET free plan you ask their support for it.
+5. Turn on HTTPS **before anyone signs in**. Some hosts only turn it on when you ask their support.
 6. Open `/health/ready`, then sign up immediately: **the first account becomes Admin**.
 
 Password reset needs an external mail service (`Smtp__Host`, `Smtp__Port`, `Smtp__Username`, `Smtp__Password`, `Smtp__FromAddress`). Without it, the reset page says that email is not configured.

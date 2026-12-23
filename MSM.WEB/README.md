@@ -21,6 +21,9 @@ Open `http://localhost:5173`. Vite forwards `/api`, `/hubs`, `/health`, and the 
 | `src/components/` | One file per page or panel |
 | `src/components/dashboard/` | Dashboard frame: sidebar, header, tab list, loading and connection-error screens |
 | `src/components/plan/` | Parts of the Project Plan: board, filters, and the create, import, and detail drawers |
+| `src/components/projects/` | Parts of Projects & Team: workspace list, overview, members, delete card, and drawers |
+| `src/components/radar/` | Parts of the Live Team Radar: metrics, developer card and drawer, summaries |
+| `src/components/profile/` | One file per profile section, plus 2FA setup, management, and recovery codes |
 | `src/components/demo/` | Parts of the landing page demo, with its sample data in `demoData.ts` |
 | `src/components/reactbits/` | Reusable UI: cards, drawer, select, toasts, text effects |
 | `src/hooks/` | Live updates, team alerts, theme, sound settings, smooth scrolling |
