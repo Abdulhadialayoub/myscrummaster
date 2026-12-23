@@ -1,6 +1,6 @@
 # Contributing
 
-Thank you for helping. Set the project up with the [quick start](README.md#quick-start), then read the guide for the part you are changing: [backend](docs/backend.md) or [frontend](MSM.WEB/README.md).
+Thank you for helping. Set the project up with the [quick start](../README.md#quick-start), then read the guide for the part you are changing: [backend](../docs/backend.md) or [frontend](../MSM.WEB/README.md).
 
 ## Clean Code Rules
 
@@ -14,13 +14,13 @@ Thank you for helping. Set the project up with the [quick start](README.md#quick
 8. **Keep changes small.** One purpose per pull request, with no unrelated reformatting.
 9. **Test what can break.** New backend logic needs a test in `MSM.Tests`, and new frontend logic needs one next to its file (`*.test.ts`); a bug fix needs a test that fails without it.
 
-The detailed conventions (naming, folders, error handling, English only) are in [AGENTS.md](AGENTS.md).
+The detailed conventions (naming, folders, error handling, English only) are in [AGENTS.md](../AGENTS.md).
 
 ## Using AI
 
 AI assistants are welcome. The person who opens the pull request is responsible for the code.
 
-- Point your tool at [AGENTS.md](AGENTS.md); most tools read it automatically.
+- Point your tool at [AGENTS.md](../AGENTS.md); most tools read it automatically.
 - Ask it to search for existing code before it adds a function. Creating duplicates is the most common AI mistake.
 - Read and understand every line before you submit it.
 - Run the checks yourself. Do not rely on the assistant saying they passed.

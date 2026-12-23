@@ -15,8 +15,8 @@ This document defines the Backend (.NET 10) and Frontend (`MSM.WEB` React + Type
   - Before adding a function, search for an existing one. Shared code is listed under "Reuse Before You Write" in `docs/backend.md` and `MSM.WEB/README.md`; add new shared helpers to those lists.
   - Write each business rule once, access checks above all. When a second place needs it, move it to a shared helper.
   - Do not add abstractions, options, or parameters that nothing uses yet, and delete code that is no longer used.
-  - Follow the rules in `CONTRIBUTING.md`.
-- **Documentation**: Keep `README.md` a short entry page. Details belong in `docs/`, `MSM.WEB/README.md` (frontend), `DESIGN_SYSTEM.md`, and `DEPLOYMENT.md`. Update them in the same change as the code.
+  - Follow the rules in `.github/CONTRIBUTING.md`.
+- **Documentation**: Keep `README.md` a short entry page. Details belong in `docs/` and `MSM.WEB/README.md` (frontend). Update them in the same change as the code.
 
 ---
 

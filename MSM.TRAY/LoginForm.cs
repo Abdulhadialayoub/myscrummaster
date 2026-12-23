@@ -27,6 +27,7 @@ internal sealed class LoginForm : Form
             _token.PlaceholderText = "Only needed if the address or account changes";
 
         Text = addServer ? "Add a MyScrumMaster server" : "Sign in to MyScrumMaster";
+        Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoSize = true;
         AutoSizeMode = AutoSizeMode.GrowAndShrink;

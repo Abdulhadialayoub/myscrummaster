@@ -160,7 +160,7 @@ export function LandingPage({
               data-hero-stagger=""
               className="text-3xl font-semibold tracking-tight text-zinc-50 sm:text-5xl lg:text-6xl lg:leading-[1.08]"
             >
-              <BlurText text="Ship in parallel without waiting or colliding." />
+              <BlurText className="justify-center" text="Ship in parallel without waiting or colliding." />
             </h1>
 
             <p

@@ -54,4 +54,4 @@ MSM compares file paths, folders, branch names, and words in the task descriptio
 - A project is visible only to its **active members** and to Admins. An invited person becomes active after entering the invite code.
 - One repository name belongs to one project.
 
-More in [SECURITY.md](../SECURITY.md).
+More in [SECURITY.md](../.github/SECURITY.md).

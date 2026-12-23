@@ -1,4 +1,4 @@
-# 🎨 MyScrumMaster (MSM) — UI Design System & Motion Architecture (`DESIGN_SYSTEM.md`)
+# 🎨 MyScrumMaster (MSM) — UI Design System & Motion Architecture
 
 > **Concept:** *"Mission Control / Neural Radar"*  
 > A **TailwindCSS v4 + GSAP + Lenis + React Bits** design guide built for high-focus, low-fatigue dark surfaces where live team awareness stands out cleanly.  
@@ -54,7 +54,7 @@ The dashboard is not a marketing brochure—it is a **real-time coordination rad
 
 ## 3. Smooth Scroll Architecture (Lenis + GSAP Ticker)
 
-Scrolling across `MSM.WEB` is managed by [useSmoothScroll.ts](MSM.WEB/src/hooks/useSmoothScroll.ts) and initialized once at the root in `App.tsx`.
+Scrolling across `MSM.WEB` is managed by [useSmoothScroll.ts](../MSM.WEB/src/hooks/useSmoothScroll.ts) and initialized once at the root in `App.tsx`.
 
 * **GSAP Ticker Sync:** Lenis does not spawn its own `requestAnimationFrame` loop; it runs synchronized with `gsap.ticker` with `gsap.ticker.lagSmoothing(0)`.
 * **Parameter Budget:**
@@ -76,7 +76,7 @@ In developer tools, motion should guide attention and convey polish—never slow
    * Micro-transitions / tab switches: `0.25s – 0.35s` (`power2.out`)
    * Card / panel entrances: `0.40s – 0.55s` (`power3.out`)
    * List / radar card `stagger`: `0.05s – 0.07s` (total stagger completes within `~0.4s`)
-4. **Landing Page ScrollTrigger Rule ([LandingPage.tsx](MSM.WEB/src/components/LandingPage.tsx)):**
+4. **Landing Page ScrollTrigger Rule ([LandingPage.tsx](../MSM.WEB/src/components/LandingPage.tsx)):**
    * Bento and architecture sections reveal once via `ScrollTrigger` (`start: 'top 84%'`, `once: true`) and never re-hide when scrolling back up.
 
 ---
@@ -87,15 +87,15 @@ React Bits-inspired primitives live under `MSM.WEB/src/components/reactbits/`, t
 
 | Component | File | Purpose & Usage |
 | :--- | :--- | :--- |
-| **`AuroraBackground`** | [AuroraBackground.tsx](MSM.WEB/src/components/reactbits/AuroraBackground.tsx) | Low-opacity (`opacity-25`–`40`), `pointer-events-none` ambient backdrop (`fixed inset-0 z-0`). Used in public pages and the dashboard shell. On the landing hero and sign-in page it also shows `HeroFlowGraph`, a loop of how MSM works: two agents edit one file, MSM warns them, one moves on. |
-| **`SpotlightCard`** | [SpotlightCard.tsx](MSM.WEB/src/components/reactbits/SpotlightCard.tsx) | Cursor-tracking radial light (`radial-gradient`) card container. Uses `rose` for conflicts, `emerald` for newly minted PATs, and subtle white/indigo by default. |
-| **`BlurText`** | [BlurText.tsx](MSM.WEB/src/components/reactbits/BlurText.tsx) | Word-by-word `blur(6px) + y: 8` → crisp reveal for hero and section headings. |
-| **`ShinyText`** | [ShinyText.tsx](MSM.WEB/src/components/reactbits/ShinyText.tsx) | Subtle metallic sweep via `msm-shiny-sweep` keyframe for live badges and navbar subtitles. |
-| **`CountUp`** | [CountUp.tsx](MSM.WEB/src/components/reactbits/CountUp.tsx) | Animates KPI values smoothly from previous to target count with `tabular-nums`. |
-| **`SlideOverDrawer`** | [SlideOverDrawer.tsx](MSM.WEB/src/components/reactbits/SlideOverDrawer.tsx) | Right-aligned GSAP slide-over drawer (closes on `Escape` and backdrop click; used for creating projects, joining via invite code, and adding members). |
+| **`AuroraBackground`** | [AuroraBackground.tsx](../MSM.WEB/src/components/reactbits/AuroraBackground.tsx) | Low-opacity (`opacity-25`–`40`), `pointer-events-none` ambient backdrop (`fixed inset-0 z-0`). Used in public pages and the dashboard shell. On the landing hero and sign-in page it also shows `HeroFlowGraph`, a loop of how MSM works: two agents edit one file, MSM warns them, one moves on. |
+| **`SpotlightCard`** | [SpotlightCard.tsx](../MSM.WEB/src/components/reactbits/SpotlightCard.tsx) | Cursor-tracking radial light (`radial-gradient`) card container. Uses `rose` for conflicts, `emerald` for newly minted PATs, and subtle white/indigo by default. |
+| **`BlurText`** | [BlurText.tsx](../MSM.WEB/src/components/reactbits/BlurText.tsx) | Word-by-word `blur(6px) + y: 8` → crisp reveal for hero and section headings. |
+| **`ShinyText`** | [ShinyText.tsx](../MSM.WEB/src/components/reactbits/ShinyText.tsx) | Subtle metallic sweep via `msm-shiny-sweep` keyframe for live badges and navbar subtitles. |
+| **`CountUp`** | [CountUp.tsx](../MSM.WEB/src/components/reactbits/CountUp.tsx) | Animates KPI values smoothly from previous to target count with `tabular-nums`. |
+| **`SlideOverDrawer`** | [SlideOverDrawer.tsx](../MSM.WEB/src/components/reactbits/SlideOverDrawer.tsx) | Right-aligned GSAP slide-over drawer (closes on `Escape` and backdrop click; used for creating projects, joining via invite code, and adding members). |
 
 ### Application Shell (Collapsible Left Sidebar)
-* [DashboardSidebar.tsx](MSM.WEB/src/components/dashboard/DashboardSidebar.tsx), shown by `App.tsx`, provides a collapsible desktop sidebar (`w-60` ↔ `w-[68px]`) and a full-screen mobile navigation drawer, keeping the primary workspace clean and uncluttered.
+* [DashboardSidebar.tsx](../MSM.WEB/src/components/dashboard/DashboardSidebar.tsx), shown by `App.tsx`, provides a collapsible desktop sidebar (`w-60` ↔ `w-[68px]`) and a full-screen mobile navigation drawer, keeping the primary workspace clean and uncluttered.
 
 ---
 
@@ -116,7 +116,7 @@ React Bits-inspired primitives live under `MSM.WEB/src/components/reactbits/`, t
 ## 7. Accessibility (`prefers-reduced-motion`)
 
 Motion-sensitive users are protected system-wide:
-* `@media (prefers-reduced-motion: reduce)` in [index.css](MSM.WEB/src/index.css) disables CSS keyframe animations (`msm-shiny-sweep`, `msm-aurora-drift`).
+* `@media (prefers-reduced-motion: reduce)` in [index.css](../MSM.WEB/src/index.css) disables CSS keyframe animations (`msm-shiny-sweep`, `msm-aurora-drift`).
 * `useSmoothScroll`, `BlurText`, `CountUp`, and all `gsap.context()` effects check `window.matchMedia('(prefers-reduced-motion: reduce)').matches` and jump immediately to the resting state when active.
 
 ---

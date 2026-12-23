@@ -9,17 +9,7 @@ MyScrumMaster gives **developers and AI coding agents** (Cursor, Claude Code, An
 - The Web Dashboard and Windows System Tray display the live radar, conflict warnings, and optional sound alerts.
 - Shared project planning (Kanban) and task claiming run in one place via MCP tools.
 
-## Excalidraw Diagram
-
-Editable scene: [`docs/msm-sequence.excalidraw`](./msm-sequence.excalidraw)
-
-To open it:
-
-1. Visit <https://excalidraw.com>.
-2. Click **File → Open** (or drag the file onto the canvas) and select `msm-sequence.excalidraw`.
-3. Every participant box, lifeline, and message arrow is independently editable.
-
-## Mermaid Version (Automatically Rendered on GitHub)
+## Diagram
 
 ```mermaid
 sequenceDiagram
@@ -63,12 +53,3 @@ sequenceDiagram
 | 10–12 | Active sessions, plan items, and embeddings are queried; results identify who is working on which files | `MSM.DAL` + PostgreSQL |
 | 13 | Agent acts on the response: builds on existing code or coordinates | MCP response |
 | 14–16 | `msm_claim_task` / `msm_update_plan_item` claims work, updates the plan, and broadcasts live updates | MCP → API → SignalR |
-
-## Layers
-
-- `MSM.WEB` — React 19 + TypeScript + Vite (dashboard, plan, radar, sound preferences)
-- `MSM.UI` — ASP.NET Core Web API, SignalR hub, PAT/JWT authentication
-- `MSM.BL` — Business logic services, FluentValidation validators, overlap engine
-- `MSM.DAL` — EF Core, PostgreSQL + `pgvector` entity/repository layer
-- `MSM.CLI` (`msm`) — Local Git inspection and MCP stdio server
-- `MSM.TRAY` (`msm-tray`) — Windows system tray notifications and sound alerts

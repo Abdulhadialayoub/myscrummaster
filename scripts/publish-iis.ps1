@@ -38,4 +38,4 @@ try {
 }
 finally { Pop-Location }
 
-Write-Host "Ready: $zip ($([math]::Round((Get-Item $zip).Length / 1MB)) MB). See DEPLOYMENT.md, section 8." -ForegroundColor Green
+Write-Host "Ready: $zip ($([math]::Round((Get-Item $zip).Length / 1MB)) MB). See docs/deployment.md, section 8." -ForegroundColor Green

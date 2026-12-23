@@ -23,7 +23,7 @@ You need Docker, and every developer must be able to reach this computer (same n
 4. In **Projects & Team**, create a project. Its repository name must match the name `msm status` shows in your repository.
 5. Send the server address and the invite code to the other developers. Do not post the code in public.
 
-Back up before you update the server (see section 7 of [DEPLOYMENT.md](../DEPLOYMENT.md)). `docker compose --env-file .env.trial -f docker-compose.prod.yml down` keeps the data; adding `-v` deletes it.
+Back up before you update the server (see section 7 of [the deployment guide](deployment.md)). `docker compose --env-file .env.trial -f docker-compose.prod.yml down` keeps the data; adding `-v` deletes it.
 
 Over plain HTTP, anyone on the same network could read tokens. Use it only on a network you trust, and use HTTPS for anything else.
 

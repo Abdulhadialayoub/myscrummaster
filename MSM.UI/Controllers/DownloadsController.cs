@@ -88,6 +88,12 @@ try {
     Write-Host '[MSM] msm-tray.exe was not installed or updated. If it is running, exit it and run this again.' -ForegroundColor Yellow
 }
 
+if (Test-Path $TrayTarget) {
+    $Shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath('Programs')) 'MyScrumMaster Tray.lnk'))
+    $Shortcut.TargetPath = $TrayTarget
+    $Shortcut.Save()
+}
+
 $UserPath = [Environment]::GetEnvironmentVariable('Path', 'User')
 $Segments = @()
 if ($UserPath) { $Segments = $UserPath -split ';' | Where-Object { $_ -ne '' } }
@@ -111,7 +117,7 @@ Write-Host ''
 Write-Host 'Next steps:' -ForegroundColor White
 Write-Host "  1. msm login --server {{origin}} --token <YOUR_PAT>"
 Write-Host '  2. msm setup --ide all --repo C:\path\to\your-repo'
-Write-Host '  Or run msm-tray to sign in, watch repositories and connect AI tools without commands.'
+Write-Host '  Or open MyScrumMaster Tray from the Start menu to sign in, watch repositories and connect AI tools without commands.'
 """;
 
         return Content(script, "text/plain; charset=utf-8");

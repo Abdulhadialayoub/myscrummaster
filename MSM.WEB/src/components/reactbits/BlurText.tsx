@@ -37,7 +37,7 @@ export function BlurText({ text, className = '', delay = 0 }: BlurTextProps) {
 
   const words = text.split(' ');
   return (
-    <span ref={containerRef} className={`inline-flex flex-wrap gap-x-1.5 ${className}`}>
+    <span ref={containerRef} className={`inline-flex flex-wrap gap-x-[0.25em] ${className}`}>
       {words.map((word, index) => (
         <span key={`${word}-${index}`} data-blur-word="" className="inline-block">
           {word}

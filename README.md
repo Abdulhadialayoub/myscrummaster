@@ -1,3 +1,5 @@
+<img src="MSM.WEB/public/favicon.svg" alt="MSM logo" width="72">
+
 # MyScrumMaster (MSM)
 
 [![CI](https://github.com/Abdulhadialayoub/myscrummaster/actions/workflows/ci.yml/badge.svg)](https://github.com/Abdulhadialayoub/myscrummaster/actions/workflows/ci.yml)
@@ -6,6 +8,8 @@
 MyScrumMaster is a shared project plan and live activity view for teams that code with AI agents (Claude, Cursor, Codex, Antigravity, OpenCode).
 
 Before anyone starts a task, MSM shows whether a teammate, or a teammate's agent, is already working on it. Only file paths, branch names, line counts, and symbol names reach the server. **Source code never does.**
+
+![MyScrumMaster home page](docs/images/home.png)
 
 ## What It Does
 
@@ -31,20 +35,32 @@ npm run dev
 
 Open `http://localhost:5173` and sign up. The first account becomes the Admin. Then [connect your repository and AI tool](docs/cli-and-mcp.md).
 
+## Install the Tray App (Windows)
+
+Run this in PowerShell, with the address of your MSM server. Your **CLI & Tray** page shows the exact command:
+
+```powershell
+irm https://your-server/install.ps1 | iex
+```
+
+Then open **MyScrumMaster Tray** from the Start menu.
+
 ## Documentation
 
-| I want to... | Read |
-| :--- | :--- |
-| Understand how the parts fit together | [Architecture](docs/architecture.md) |
-| Work on the API or database | [Backend guide](docs/backend.md) |
-| Work on the dashboard | [Frontend guide](MSM.WEB/README.md) |
-| Follow the visual style | [Design system](DESIGN_SYSTEM.md) |
-| Set up the CLI, tray app, or an AI agent | [CLI and MCP](docs/cli-and-mcp.md) |
-| Run it on a server | [Deployment](DEPLOYMENT.md) |
-| Try it with a small team for a week | [Team trial](docs/trial.md) |
-| See what is planned | [Roadmap](docs/roadmap.md) |
-| Contribute, with or without AI | [Contributing](CONTRIBUTING.md) |
-| Report a security problem | [Security](SECURITY.md) |
+**Use it**
+
+- [CLI, tray app, and AI agents](docs/cli-and-mcp.md)
+- [Run it on a server](docs/deployment.md)
+- [Try it with a small team for a week](docs/trial.md)
+
+**Build it**
+
+- [Architecture](docs/architecture.md)
+- [Backend guide](docs/backend.md) and [frontend guide](MSM.WEB/README.md)
+- [Design system](docs/design-system.md)
+- [Contributing](.github/CONTRIBUTING.md), with or without AI
+- [Roadmap](docs/roadmap.md)
+- [Report a security problem](.github/SECURITY.md)
 
 ## License
 

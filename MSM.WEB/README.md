@@ -1,6 +1,6 @@
 # Frontend Guide (`MSM.WEB`)
 
-React 19, TypeScript, Vite 6, Tailwind CSS v4. The full coding rules are in [AGENTS.md](../AGENTS.md), section 3. Colors, motion, and components are in the [design system](../DESIGN_SYSTEM.md).
+React 19, TypeScript, Vite 6, Tailwind CSS v4. The full coding rules are in [AGENTS.md](../AGENTS.md), section 3. Colors, motion, and components are in the [design system](../docs/design-system.md).
 
 ## Run It
 

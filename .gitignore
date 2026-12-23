@@ -367,3 +367,6 @@ FodyWeavers.xsd
 .env
 .env.*
 !.env.example
+
+# TypeScript build cache
+*.tsbuildinfo
