@@ -115,7 +115,7 @@ export function PublicLayout({
 
   return (
     <div className="relative flex min-h-screen flex-col text-zinc-100">
-      <AuroraBackground variant="hero" showGitGraph={activePage === 'home'} />
+      <AuroraBackground variant="hero" showFlow={activePage === 'home'} />
 
       <header
         className={`sticky top-0 z-30 border-b transition-colors duration-200 ${

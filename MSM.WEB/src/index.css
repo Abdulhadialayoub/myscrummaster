@@ -160,45 +160,26 @@ html[data-theme="light"] {
   }
 }
 
-@keyframes msm-git-flow {
-  from {
-    stroke-dashoffset: 320;
+/* Hero story: a 12s loop of four 3s steps, offset by animation-delay in HeroFlowGraph. */
+@keyframes msm-flow-signal {
+  0% {
+    stroke-dashoffset: 0.12;
   }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-@keyframes msm-git-flow-slow {
-  from {
-    stroke-dashoffset: 420;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-@keyframes msm-node-pulse {
-  0%,
+  16%,
   100% {
-    transform: scale(1);
-    opacity: 0.7;
+    stroke-dashoffset: -1;
   }
-  50% {
-    transform: scale(1.35);
+}
+
+@keyframes msm-flow-card {
+  0%,
+  72%,
+  100% {
+    opacity: 0.35;
+  }
+  6%,
+  60% {
     opacity: 1;
-  }
-}
-
-@keyframes msm-diff-float {
-  0%,
-  100% {
-    transform: translateY(0px);
-    opacity: 0.52;
-  }
-  50% {
-    transform: translateY(-3px);
-    opacity: 0.92;
   }
 }
 
@@ -231,24 +212,13 @@ html[data-theme="light"] {
   animation: msm-beam-drift 16s ease-in-out infinite;
 }
 
-.msm-git-pulse {
-  stroke-dasharray: 48 272;
-  animation: msm-git-flow 7.5s linear infinite;
+.msm-flow-signal {
+  stroke-dasharray: 0.12 2;
+  animation: msm-flow-signal 12s linear infinite backwards;
 }
 
-.msm-git-pulse-slow {
-  stroke-dasharray: 56 364;
-  animation: msm-git-flow-slow 10.5s linear infinite;
-}
-
-.msm-git-node {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: msm-node-pulse 3.6s ease-in-out infinite;
-}
-
-.msm-diff-badge {
-  animation: msm-diff-float 7.2s ease-in-out infinite;
+.msm-flow-card {
+  animation: msm-flow-card 12s ease-in-out infinite backwards;
 }
 
 .msm-fade-up {
@@ -319,15 +289,12 @@ html.lenis body {
     color: rgb(161 161 170);
   }
   .msm-beam-drift,
-  .msm-git-pulse,
-  .msm-git-pulse-slow,
-  .msm-git-node,
+  .msm-flow-card,
   .msm-pulse-ring {
     animation: none;
   }
-  .msm-diff-badge {
-    animation: none;
-    opacity: 0.72;
+  .msm-flow-signal {
+    display: none;
   }
   .msm-fade-up {
     animation: none;

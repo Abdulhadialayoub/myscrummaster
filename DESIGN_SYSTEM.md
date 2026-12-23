@@ -87,7 +87,7 @@ React Bits-inspired primitives live under `MSM.WEB/src/components/reactbits/`, t
 
 | Component | File | Purpose & Usage |
 | :--- | :--- | :--- |
-| **`AuroraBackground`** | [AuroraBackground.tsx](MSM.WEB/src/components/reactbits/AuroraBackground.tsx) | Low-opacity (`opacity-25`–`40`), `pointer-events-none` ambient backdrop (`fixed inset-0 z-0`). Used in public pages and the dashboard shell. |
+| **`AuroraBackground`** | [AuroraBackground.tsx](MSM.WEB/src/components/reactbits/AuroraBackground.tsx) | Low-opacity (`opacity-25`–`40`), `pointer-events-none` ambient backdrop (`fixed inset-0 z-0`). Used in public pages and the dashboard shell. On the landing hero and sign-in page it also shows `HeroFlowGraph`, a loop of how MSM works: two agents edit one file, MSM warns them, one moves on. |
 | **`SpotlightCard`** | [SpotlightCard.tsx](MSM.WEB/src/components/reactbits/SpotlightCard.tsx) | Cursor-tracking radial light (`radial-gradient`) card container. Uses `rose` for conflicts, `emerald` for newly minted PATs, and subtle white/indigo by default. |
 | **`BlurText`** | [BlurText.tsx](MSM.WEB/src/components/reactbits/BlurText.tsx) | Word-by-word `blur(6px) + y: 8` → crisp reveal for hero and section headings. |
 | **`ShinyText`** | [ShinyText.tsx](MSM.WEB/src/components/reactbits/ShinyText.tsx) | Subtle metallic sweep via `msm-shiny-sweep` keyframe for live badges and navbar subtitles. |

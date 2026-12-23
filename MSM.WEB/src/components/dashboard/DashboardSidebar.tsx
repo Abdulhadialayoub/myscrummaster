@@ -145,7 +145,7 @@ export function DashboardSidebar({
         className={`msm-scrollbar-sidebar overscroll-contain min-h-0 flex-1 space-y-4 overflow-y-auto py-3 ${collapsed ? 'px-2' : 'px-3'}`}
       >
         {groups.map((group) => (
-          <div key={group.title} className="space-y-1.5">
+          <div key={group.title} className="space-y-1">
             {!collapsed && (
               <div className="px-2.5 pb-1 text-[10px] font-medium tracking-wider text-zinc-600 uppercase">
                 {group.title}
@@ -163,15 +163,14 @@ export function DashboardSidebar({
                     onSelectTab(tab.key);
                     onClose();
                   }}
-                  aria-current={active ? 'page' : undefined}
-                  className={`flex items-center border text-[13px] font-medium transition ${
+                  className={`flex items-center text-[13px] font-medium transition ${
                     collapsed
                       ? 'mx-auto h-9 w-9 justify-center rounded-lg'
                       : 'w-full justify-between gap-2.5 rounded-lg px-2.5 py-2'
                   } ${
                     active
-                      ? 'border-white/[0.22] bg-white/[0.09] text-white'
-                      : 'border-white/[0.10] text-zinc-400 hover:border-white/[0.16] hover:bg-white/[0.04] hover:text-zinc-100'
+                      ? 'bg-white/[0.09] text-white'
+                      : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100'
                   }`}
                 >
                   <span className="flex min-w-0 items-center gap-2.5">
