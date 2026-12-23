@@ -21,7 +21,7 @@ public class ProjectPlanServiceTests
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 19, 0, 0, TimeSpan.Zero));
         var options = Options.Create(new BrainOptions
         {
-            JwtSigningKey = "REDACTED"
+            JwtSigningKey = TestSecrets.Get("signing-key")
         });
 
         var auth = new AuthService(
@@ -41,7 +41,7 @@ public class ProjectPlanServiceTests
     public async Task CreateImportAndTransitionStatus_WorksEndToEnd()
     {
         var (planService, projectService, authService) = CreateSut();
-        var owner = (await authService.RegisterAsync(new RegisterRequestDto("owner@company.com", "REDACTED", "Owner"))).Value!;
+        var owner = (await authService.RegisterAsync(new RegisterRequestDto("owner@company.com", TestSecrets.Get("user"), "Owner"))).Value!;
         var project = (await projectService.CreateProjectAsync(
             owner.User.Id,
             owner.User.Email,
@@ -107,7 +107,7 @@ public class ProjectPlanServiceTests
     public async Task ImportFromMarkdown_ParsesHeadings_Priorities_InProgress_AndBacktickFiles()
     {
         var (planService, projectService, authService) = CreateSut();
-        var owner = (await authService.RegisterAsync(new RegisterRequestDto("md@company.com", "REDACTED", "Owner"))).Value!;
+        var owner = (await authService.RegisterAsync(new RegisterRequestDto("md@company.com", TestSecrets.Get("user"), "Owner"))).Value!;
         var project = (await projectService.CreateProjectAsync(
             owner.User.Id,
             owner.User.Email,
@@ -203,8 +203,8 @@ public class ProjectPlanServiceTests
     public async Task UpdateItem_RejectsCrossProjectItemBeforeMutating()
     {
         var (planService, projectService, authService) = CreateSut();
-        var userA = (await authService.RegisterAsync(new RegisterRequestDto("a@company.com", "REDACTED", "User A"))).Value!;
-        var userB = (await authService.RegisterAsync(new RegisterRequestDto("b@company.com", "REDACTED", "User B"))).Value!;
+        var userA = (await authService.RegisterAsync(new RegisterRequestDto("a@company.com", TestSecrets.Get("user"), "User A"))).Value!;
+        var userB = (await authService.RegisterAsync(new RegisterRequestDto("b@company.com", TestSecrets.Get("user"), "User B"))).Value!;
 
         var projectA = (await projectService.CreateProjectAsync(
             userA.User.Id, userA.User.Email, userA.User.DisplayName,

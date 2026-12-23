@@ -43,7 +43,7 @@ function distinctNames(values: (string | null | undefined)[]): string[] {
 
 type DrawerMode = 'create' | 'import' | 'detail' | null;
 
-const COLUMNS: { key: ColumnKey; statusValue: 0 | 1 | 2 | 3; label: string; dotClass: string }[] = [
+export const PLAN_COLUMNS: { key: ColumnKey; statusValue: 0 | 1 | 2 | 3; label: string; dotClass: string }[] = [
   { key: 'Todo', statusValue: 0, label: 'To Do', dotClass: 'bg-zinc-500' },
   { key: 'InProgress', statusValue: 1, label: 'In Progress', dotClass: 'bg-amber-400' },
   { key: 'InReview', statusValue: 2, label: 'In Review', dotClass: 'bg-zinc-200' },
@@ -327,7 +327,7 @@ export function ProjectPlanPanel({
 
   async function handleDropOnColumn(
     e: DragEvent<HTMLDivElement>,
-    targetCol: (typeof COLUMNS)[number]
+    targetCol: (typeof PLAN_COLUMNS)[number]
   ) {
     e.preventDefault();
     const draggedId = e.dataTransfer.getData('text/plain') || draggingItemId;
@@ -579,7 +579,7 @@ export function ProjectPlanPanel({
         </div>
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        {COLUMNS.map((col) => {
+        {PLAN_COLUMNS.map((col) => {
           const colItems = filteredItems.filter(
             (item) => normalizePlanStatus(optimisticStatuses[item.id] ?? item.status) === col.key
           );
@@ -1090,7 +1090,7 @@ export function ProjectPlanPanel({
             <div>
               <div className="mb-2 font-medium text-zinc-300">Change Status</div>
               <div className="grid grid-cols-2 gap-2">
-                {COLUMNS.map((col) => {
+                {PLAN_COLUMNS.map((col) => {
                   const active =
                     normalizePlanStatus(optimisticStatuses[selectedItem.id] ?? selectedItem.status) === col.key;
                   return (

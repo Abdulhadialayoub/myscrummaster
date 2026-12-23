@@ -6,6 +6,14 @@ using MSM.COMMON.Results;
 
 namespace MSM.Tests;
 
+internal static class TestSecrets
+{
+    private static readonly string RunId = Guid.NewGuid().ToString("N");
+
+    // Generated per run: password-like literals in the repository trigger secret scanners.
+    public static string Get(string label) => $"Aa1!-{label}-{RunId}";
+}
+
 internal sealed class FakeTimeProvider(DateTimeOffset initialUtc) : TimeProvider
 {
     private DateTimeOffset _utcNow = initialUtc;

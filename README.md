@@ -307,6 +307,7 @@ Open `http://localhost:5173` to explore the **Landing Page**, and sign in to acc
 * **Live Team Radar:** Real-time active developers over SignalR, conflict radar alerts, and card details showing `+added / -deleted` line counts and touched symbols,
 * **Projects & Team (`/api/projects`):** Create projects, invite teammates by email (`Active` / `Invited`), and join via `MSM-XXXX-XXXX` invite codes,
 * **Project Plan (`/api/projects/{id}/plan`):** Shared Kanban board (`To Do` · `In Progress` · `In Review` · `Done`), Markdown checklist import, and AI Agent MCP sync,
+* **Project Map:** The whole plan as milestones → sections → tasks with progress and who is working on each task now; filter to one section such as Backend,
 * **Overlap & Tasks**, **Azure DevOps Feed** (Webhook + REST Sync + PR links), and **CLI & Tokens (PAT)** management.  
 See [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) for visual language and **GSAP + Lenis + React Bits** animation standards.
 

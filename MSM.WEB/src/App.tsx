@@ -13,6 +13,7 @@ import {
   KeyRound,
   ListTodo,
   LogOut,
+  Map as MapIcon,
   Menu,
   RefreshCw,
   Settings,
@@ -31,6 +32,7 @@ import { LandingPage } from './components/LandingPage';
 import { LiveRadarPanel } from './components/LiveRadarPanel';
 import { OverlapTesterPanel } from './components/OverlapTesterPanel';
 import { ProfilePanel } from './components/ProfilePanel';
+import { ProjectMapPanel } from './components/ProjectMapPanel';
 import { ProjectPlanPanel } from './components/ProjectPlanPanel';
 import { ProjectsPanel } from './components/ProjectsPanel';
 import { PublicLayout, type PublicPageKey } from './components/PublicLayout';
@@ -64,6 +66,7 @@ import {
 type TabKey =
   | 'radar'
   | 'plan'
+  | 'map'
   | 'overlap'
   | 'devops'
   | 'projects'
@@ -84,6 +87,7 @@ const TAB_STORAGE_KEY = 'msm_active_tab';
 const VALID_TABS: ReadonlySet<TabKey> = new Set([
   'radar',
   'plan',
+  'map',
   'overlap',
   'devops',
   'projects',
@@ -919,6 +923,12 @@ export default function App() {
           badge: planItems.length > 0 ? planItems.length : undefined,
         },
         {
+          key: 'map',
+          label: 'Project Map',
+          subtitle: 'Milestones, sections, and who is working on each task right now',
+          icon: MapIcon,
+        },
+        {
           key: 'overlap',
           label: 'Overlap & Tasks',
           subtitle: 'Parallel work analysis and task claiming (msm_claim_task)',
@@ -1385,6 +1395,16 @@ export default function App() {
                 loading={loadingData || loadingPlan}
                 onRefresh={() => void loadPlanItems()}
                 onNotify={notify}
+              />
+            )}
+            {resolvedTab === 'map' && (
+              <ProjectMapPanel
+                projectId={selectedProjectId}
+                projectName={projects.find((p) => p.id === selectedProjectId)?.name}
+                items={planItems}
+                developers={developers}
+                loading={loadingData || loadingPlan}
+                onOpenPlan={() => setActiveTab('plan')}
               />
             )}
             {resolvedTab === 'overlap' && (

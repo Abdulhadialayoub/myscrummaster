@@ -19,7 +19,7 @@ public class ProjectServiceTests
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 18, 0, 0, TimeSpan.Zero));
         var options = Options.Create(new BrainOptions
         {
-            JwtSigningKey = "REDACTED"
+            JwtSigningKey = TestSecrets.Get("signing-key")
         });
         var auth = new AuthService(
             devs,
@@ -37,7 +37,7 @@ public class ProjectServiceTests
     public async Task CreateProject_SetsCreatorAsOwner_AndGeneratesInviteCode()
     {
         var (projects, auth, _, _) = CreateSut();
-        var owner = (await auth.RegisterAsync(new RegisterRequestDto("owner@company.com", "REDACTED", "Owner"))).Value!;
+        var owner = (await auth.RegisterAsync(new RegisterRequestDto("owner@company.com", TestSecrets.Get("user"), "Owner"))).Value!;
 
         var created = (await projects.CreateProjectAsync(
             owner.User.Id,
@@ -76,7 +76,7 @@ public class ProjectServiceTests
     public async Task InviteUnregisteredEmail_CreatesInvitedMember_AndActivatesWhenRegistered()
     {
         var (projects, auth, _, _) = CreateSut();
-        var owner = (await auth.RegisterAsync(new RegisterRequestDto("owner@company.com", "REDACTED", "Owner"))).Value!;
+        var owner = (await auth.RegisterAsync(new RegisterRequestDto("owner@company.com", TestSecrets.Get("user"), "Owner"))).Value!;
         var created = (await projects.CreateProjectAsync(
             owner.User.Id,
             owner.User.Email,
@@ -97,7 +97,7 @@ public class ProjectServiceTests
         Assert.Null(invited.DeveloperId);
 
         // Friend registers later -> should NOT get automatic project access without the invite code
-        var friend = (await auth.RegisterAsync(new RegisterRequestDto("friend@company.com", "REDACTED", "Friend"))).Value!;
+        var friend = (await auth.RegisterAsync(new RegisterRequestDto("friend@company.com", TestSecrets.Get("user"), "Friend"))).Value!;
         var projectsBeforeJoin = await projects.GetMyProjectsAsync(
             friend.User.Id,
             friend.User.Email,
@@ -156,8 +156,8 @@ public class ProjectServiceTests
     public async Task JoinByInviteCode_AddsMember_AndEnforcesPermissionsAndLastOwnerGuard()
     {
         var (projects, auth, _, _) = CreateSut();
-        var owner = (await auth.RegisterAsync(new RegisterRequestDto("owner@company.com", "REDACTED", "Owner"))).Value!;
-        var member = (await auth.RegisterAsync(new RegisterRequestDto("member@company.com", "REDACTED", "Member"))).Value!;
+        var owner = (await auth.RegisterAsync(new RegisterRequestDto("owner@company.com", TestSecrets.Get("user"), "Owner"))).Value!;
+        var member = (await auth.RegisterAsync(new RegisterRequestDto("member@company.com", TestSecrets.Get("user"), "Member"))).Value!;
 
         var created = (await projects.CreateProjectAsync(
             owner.User.Id,
@@ -204,8 +204,8 @@ public class ProjectServiceTests
     public async Task Maintainer_CannotEscalateToOwner_ModifyOrRemoveOwner_AndLastOwnerCannotSelfDemote()
     {
         var (projects, auth, _, _) = CreateSut();
-        var owner = (await auth.RegisterAsync(new RegisterRequestDto("owner@company.com", "REDACTED", "Owner"))).Value!;
-        var maintainer = (await auth.RegisterAsync(new RegisterRequestDto("maint@company.com", "REDACTED", "Maintainer"))).Value!;
+        var owner = (await auth.RegisterAsync(new RegisterRequestDto("owner@company.com", TestSecrets.Get("user"), "Owner"))).Value!;
+        var maintainer = (await auth.RegisterAsync(new RegisterRequestDto("maint@company.com", TestSecrets.Get("user"), "Maintainer"))).Value!;
 
         var created = (await projects.CreateProjectAsync(
             owner.User.Id, owner.User.Email, owner.User.DisplayName,
@@ -249,21 +249,21 @@ public class ProjectServiceTests
     public async Task UpdateAzureDevOpsConfig_EncryptsPatAtRest_AndValidatorBlocksSsrfUrls()
     {
         var (projects, auth, _, projectsRepo) = CreateSut();
-        var owner = (await auth.RegisterAsync(new RegisterRequestDto("owner@company.com", "REDACTED", "Owner"))).Value!;
+        var owner = (await auth.RegisterAsync(new RegisterRequestDto("owner@company.com", TestSecrets.Get("user"), "Owner"))).Value!;
         var created = (await projects.CreateProjectAsync(
             owner.User.Id, owner.User.Email, owner.User.DisplayName,
             new CreateProjectRequestDto("Core", "core-api", null))).Value!;
 
         var saveResult = await projects.UpdateAzureDevOpsConfigAsync(
             created.Id, owner.User.Id, owner.User.Email, isGlobalAdmin: false,
-            new AzureDevOpsConfigRequestDto("https://dev.azure.com/myorg", "MyProj", "core-api", "REDACTED"));
+            new AzureDevOpsConfigRequestDto("https://dev.azure.com/myorg", "MyProj", "core-api", TestSecrets.Get("azure-pat")));
         Assert.True(saveResult.IsSuccess);
         Assert.True(saveResult.Value!.HasPat);
 
         var entity = await projectsRepo.GetByIdAsync(created.Id);
         Assert.NotNull(entity?.AzureDevOpsPat);
         Assert.StartsWith("v1:", entity!.AzureDevOpsPat);
-        Assert.DoesNotContain("REDACTED", entity.AzureDevOpsPat);
+        Assert.DoesNotContain(TestSecrets.Get("azure-pat"), entity.AzureDevOpsPat);
 
         var validator = new AzureDevOpsConfigRequestValidator();
         Assert.False((await validator.ValidateAsync(new AzureDevOpsConfigRequestDto("http://dev.azure.com/org", "P", "R", null))).IsValid);

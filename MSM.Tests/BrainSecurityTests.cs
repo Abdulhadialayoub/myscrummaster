@@ -190,7 +190,7 @@ public class BrainSecurityTests
             return Task.CompletedTask;
         });
 
-        var options = Options.Create(new BrainOptions { WebhookSecret = "REDACTED" });
+        var options = Options.Create(new BrainOptions { WebhookSecret = TestSecrets.Get("webhook") });
         var devEnv = new TestHostEnvironment { EnvironmentName = Environments.Development };
 
         // 1. Missing secret -> 401
@@ -204,7 +204,7 @@ public class BrainSecurityTests
         called = false;
         var headerCtx = new DefaultHttpContext();
         headerCtx.Request.Path = "/api/webhooks/azure-devops";
-        headerCtx.Request.Headers[BrainAuthMiddleware.WebhookSecretHeaderName] = "REDACTED";
+        headerCtx.Request.Headers[BrainAuthMiddleware.WebhookSecretHeaderName] = TestSecrets.Get("webhook");
         await middleware.InvokeAsync(headerCtx, options, devEnv);
         Assert.True(called);
 
@@ -212,7 +212,7 @@ public class BrainSecurityTests
         called = false;
         var basicCtx = new DefaultHttpContext();
         basicCtx.Request.Path = "/api/webhooks/azure-devops";
-        var encoded = Convert.ToBase64String(Encoding.UTF8.GetBytes("azure-devops:REDACTED"));
+        var encoded = Convert.ToBase64String(Encoding.UTF8.GetBytes($"azure-devops:{TestSecrets.Get("webhook")}"));
         basicCtx.Request.Headers.Authorization = $"Basic {encoded}";
         await middleware.InvokeAsync(basicCtx, options, devEnv);
         Assert.True(called);
@@ -234,19 +234,19 @@ public class BrainSecurityTests
         defaultKeyOptions.ValidateForEnvironment(isProduction: false);
         Assert.Throws<InvalidOperationException>(() => defaultKeyOptions.ValidateForEnvironment(isProduction: true));
 
-        var shortKeyOptions = new BrainOptions { JwtSigningKey = "REDACTED" };
+        var shortKeyOptions = new BrainOptions { JwtSigningKey = "short" };
         Assert.Throws<InvalidOperationException>(() => shortKeyOptions.ValidateForEnvironment(isProduction: true));
 
         var defaultAdminOptions = new BrainOptions
         {
-            JwtSigningKey = "REDACTED",
+            JwtSigningKey = TestSecrets.Get("production-signing-key"),
             SeedDefaultAdmin = true
         };
         Assert.Throws<InvalidOperationException>(() => defaultAdminOptions.ValidateForEnvironment(isProduction: true));
 
         var validProductionOptions = new BrainOptions
         {
-            JwtSigningKey = "REDACTED",
+            JwtSigningKey = TestSecrets.Get("production-signing-key"),
             SeedDefaultAdmin = false
         };
         validProductionOptions.ValidateForEnvironment(isProduction: true);
@@ -260,8 +260,8 @@ public class BrainSecurityTests
         var pats = new InMemoryPersonalAccessTokenRepository();
         var brainOpts = new BrainOptions
         {
-            JwtSigningKey = "REDACTED",
-            ApiKey = "REDACTED"
+            JwtSigningKey = TestSecrets.Get("signing-key"),
+            ApiKey = TestSecrets.Get("api-key")
         };
         var options = Options.Create(brainOpts);
         var auth = new AuthService(
@@ -273,7 +273,7 @@ public class BrainSecurityTests
             Options.Create(new SmtpOptions { AllowDevPreviewCode = true }),
             time);
 
-        var reg = (await auth.RegisterAsync(new RegisterRequestDto("pat@company.com", "REDACTED", "PAT User"))).Value!;
+        var reg = (await auth.RegisterAsync(new RegisterRequestDto("pat@company.com", TestSecrets.Get("user"), "PAT User"))).Value!;
         var createdPat = (await auth.CreatePatAsync(reg.User.Id, new CreatePatRequestDto("CLI", 30))).Value!;
 
         var scheme = new AuthenticationScheme(PersonalAccessTokenAuthHandler.SchemeName, null, typeof(PersonalAccessTokenAuthHandler));
@@ -299,7 +299,7 @@ public class BrainSecurityTests
         // 3. Valid shared API key succeeds with auth_method=shared_api_key
         var handler3 = new PersonalAccessTokenAuthHandler(monitor, NullLoggerFactory.Instance, UrlEncoder.Default, auth, options);
         var ctx3 = new DefaultHttpContext();
-        ctx3.Request.Headers[PersonalAccessTokenAuthHandler.ApiKeyHeaderName] = "REDACTED";
+        ctx3.Request.Headers[PersonalAccessTokenAuthHandler.ApiKeyHeaderName] = TestSecrets.Get("api-key");
         await handler3.InitializeAsync(scheme, ctx3);
         var res3 = await handler3.AuthenticateAsync();
         Assert.True(res3.Succeeded);

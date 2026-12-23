@@ -26,7 +26,7 @@ public class AuthServiceTests
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 15, 0, 0, TimeSpan.Zero));
         var options = Options.Create(new BrainOptions
         {
-            JwtSigningKey = "REDACTED"
+            JwtSigningKey = TestSecrets.Get("signing-key")
         });
         var smtpOptions = Options.Create(new SmtpOptions { AllowDevPreviewCode = !simulateSmtpConfigured });
         var service = new AuthService(devs, pats, resetRepo, emailSender, options, smtpOptions, time);
@@ -38,8 +38,8 @@ public class AuthServiceTests
     {
         var (service, _, _, _, _) = CreateSut();
 
-        var firstResult = await service.RegisterAsync(new RegisterRequestDto("first@company.com", "REDACTED", "First"));
-        var secondResult = await service.RegisterAsync(new RegisterRequestDto("second@company.com", "REDACTED", "Second"));
+        var firstResult = await service.RegisterAsync(new RegisterRequestDto("first@company.com", TestSecrets.Get("user"), "First"));
+        var secondResult = await service.RegisterAsync(new RegisterRequestDto("second@company.com", TestSecrets.Get("user"), "Second"));
 
         Assert.True(firstResult.IsSuccess);
         Assert.True(secondResult.IsSuccess);
@@ -50,7 +50,7 @@ public class AuthServiceTests
         Assert.Equal("Developer", second.User.Role);
         Assert.False(string.IsNullOrWhiteSpace(first.AccessToken));
 
-        var duplicateResult = await service.RegisterAsync(new RegisterRequestDto("first@company.com", "REDACTED", "Duplicate"));
+        var duplicateResult = await service.RegisterAsync(new RegisterRequestDto("first@company.com", TestSecrets.Get("user"), "Duplicate"));
         Assert.False(duplicateResult.IsSuccess);
         Assert.Equal(409, duplicateResult.Error?.StatusCode);
         Assert.Equal(ApiErrorCodes.AuthEmailAlreadyExists, duplicateResult.Error?.ErrorCode);
@@ -60,10 +60,10 @@ public class AuthServiceTests
     public async Task Login_SucceedsWithValidPassword_ReturnsInvalidCredentialsResultWithWrongPassword()
     {
         var (service, _, _, _, _) = CreateSut();
-        var reg = await service.RegisterAsync(new RegisterRequestDto("dev@company.com", "REDACTED", "Dev"));
+        var reg = await service.RegisterAsync(new RegisterRequestDto("dev@company.com", TestSecrets.Get("strong"), "Dev"));
         Assert.True(reg.IsSuccess);
 
-        var okResult = await service.LoginAsync(new LoginRequestDto("dev@company.com", "REDACTED"));
+        var okResult = await service.LoginAsync(new LoginRequestDto("dev@company.com", TestSecrets.Get("strong")));
         Assert.True(okResult.IsSuccess);
         Assert.Equal("dev@company.com", okResult.Value!.User.Email);
 
@@ -77,7 +77,7 @@ public class AuthServiceTests
     public async Task PersonalAccessToken_StoresOnlyHash_Validates_AndRespectsRevokeAndExpiry()
     {
         var (service, pats, _, _, time) = CreateSut();
-        var auth = (await service.RegisterAsync(new RegisterRequestDto("dev@company.com", "REDACTED", "Dev"))).Value!;
+        var auth = (await service.RegisterAsync(new RegisterRequestDto("dev@company.com", TestSecrets.Get("strong"), "Dev"))).Value!;
 
         var created = (await service.CreatePatAsync(auth.User.Id, new CreatePatRequestDto("Laptop", 10))).Value!;
         Assert.StartsWith(AuthService.PatPrefix, created.PlainTextToken);
@@ -130,7 +130,7 @@ public class AuthServiceTests
         {
             SeedDefaultAdmin = true,
             DefaultAdminPassword = $"Test-{Guid.NewGuid():N}",
-            JwtSigningKey = "REDACTED"
+            JwtSigningKey = TestSecrets.Get("signing-key")
         });
         var service = new AuthService(
             devs,
@@ -168,7 +168,7 @@ public class AuthServiceTests
         Assert.True(TotpHelper.VerifyCode(secret, code, utcNow.AddSeconds(30)));
         Assert.False(TotpHelper.VerifyCode(secret, code, utcNow.AddSeconds(90)));
 
-        const string masterKey = "REDACTED";
+        var masterKey = TestSecrets.Get("signing-key");
         var protectedSecret = TotpHelper.ProtectSecret(secret, masterKey);
         Assert.NotEqual(secret, protectedSecret);
         Assert.True(TotpHelper.TryUnprotectSecret(protectedSecret, masterKey, out var roundTripped));
@@ -180,7 +180,7 @@ public class AuthServiceTests
     public async Task TwoFactor_SetupEnableLoginChallenge_RecoveryCodes_AndDisable_WorksEndToEnd()
     {
         var (service, _, _, _, time) = CreateSut();
-        var reg = (await service.RegisterAsync(new RegisterRequestDto("sec@company.com", "REDACTED", "Sec"))).Value!;
+        var reg = (await service.RegisterAsync(new RegisterRequestDto("sec@company.com", TestSecrets.Get("strong"), "Sec"))).Value!;
 
         var setup = await service.BeginTwoFactorSetupAsync(reg.User.Id);
         Assert.True(setup.IsSuccess);
@@ -197,7 +197,7 @@ public class AuthServiceTests
         Assert.Equal(8, enabled.Value.RecoveryCodes.Count);
 
         // Login should now require 2FA and return empty AccessToken + challenge token
-        var loginChallenge = await service.LoginAsync(new LoginRequestDto("sec@company.com", "REDACTED"));
+        var loginChallenge = await service.LoginAsync(new LoginRequestDto("sec@company.com", TestSecrets.Get("strong")));
         Assert.True(loginChallenge.IsSuccess);
         Assert.True(loginChallenge.Value!.RequiresTwoFactor);
         Assert.Equal(string.Empty, loginChallenge.Value.AccessToken);
@@ -214,7 +214,7 @@ public class AuthServiceTests
 
         // Verify with recovery code succeeds once and consumes it
         var firstRecoveryCode = enabled.Value.RecoveryCodes[0];
-        var challenge2 = (await service.LoginAsync(new LoginRequestDto("sec@company.com", "REDACTED"))).Value!.TwoFactorChallengeToken!;
+        var challenge2 = (await service.LoginAsync(new LoginRequestDto("sec@company.com", TestSecrets.Get("strong")))).Value!.TwoFactorChallengeToken!;
         var verifyRecovery = await service.VerifyTwoFactorLoginAsync(
             new VerifyTwoFactorLoginRequestDto(challenge2, firstRecoveryCode));
         Assert.True(verifyRecovery.IsSuccess);
@@ -233,7 +233,7 @@ public class AuthServiceTests
         var regenCode = TotpHelper.ComputeCode(manualKey, time.GetUtcNow().UtcDateTime);
         var regenResult = await service.RegenerateRecoveryCodesAsync(
             reg.User.Id,
-            new RegenerateRecoveryCodesRequestDto("REDACTED", regenCode));
+            new RegenerateRecoveryCodesRequestDto(TestSecrets.Get("strong"), regenCode));
         Assert.True(regenResult.IsSuccess);
         Assert.Equal(8, regenResult.Value!.RecoveryCodes.Count);
 
@@ -242,17 +242,17 @@ public class AuthServiceTests
         var disableCode = TotpHelper.ComputeCode(manualKey, time.GetUtcNow().UtcDateTime);
         var disableBadPass = await service.DisableTwoFactorAsync(
             reg.User.Id,
-            new DisableTwoFactorRequestDto("REDACTED", disableCode));
+            new DisableTwoFactorRequestDto(TestSecrets.Get("wrong"), disableCode));
         Assert.False(disableBadPass.IsSuccess);
         Assert.Equal(ApiErrorCodes.AuthCurrentPasswordInvalid, disableBadPass.Error?.ErrorCode);
 
         // Valid password + TOTP disables 2FA
         var disableOk = await service.DisableTwoFactorAsync(
             reg.User.Id,
-            new DisableTwoFactorRequestDto("REDACTED", disableCode));
+            new DisableTwoFactorRequestDto(TestSecrets.Get("strong"), disableCode));
         Assert.True(disableOk.IsSuccess);
 
-        var normalLogin = await service.LoginAsync(new LoginRequestDto("sec@company.com", "REDACTED"));
+        var normalLogin = await service.LoginAsync(new LoginRequestDto("sec@company.com", TestSecrets.Get("strong")));
         Assert.True(normalLogin.IsSuccess);
         Assert.False(normalLogin.Value!.RequiresTwoFactor);
         Assert.False(string.IsNullOrWhiteSpace(normalLogin.Value.AccessToken));
@@ -262,7 +262,7 @@ public class AuthServiceTests
     public async Task ForgotAndResetPassword_SupportsDevPreview_Lockout_Expiry_AndChangePassword()
     {
         var (service, _, _, emailSender, time) = CreateSut();
-        var reg = (await service.RegisterAsync(new RegisterRequestDto("reset@company.com", "REDACTED", "Reset"))).Value!;
+        var reg = (await service.RegisterAsync(new RegisterRequestDto("reset@company.com", TestSecrets.Get("initial"), "Reset"))).Value!;
 
         // Anti-enumeration for unknown email
         var unknownRes = await service.RequestPasswordResetAsync(new ForgotPasswordRequestDto("missing@company.com"));
@@ -282,14 +282,14 @@ public class AuthServiceTests
         for (var i = 0; i < 5; i++)
         {
             var badAttempt = await service.ResetPasswordAsync(
-                new ResetPasswordRequestDto("reset@company.com", "999999", "REDACTED"));
+                new ResetPasswordRequestDto("reset@company.com", "999999", TestSecrets.Get("newstrong")));
             Assert.False(badAttempt.IsSuccess);
             Assert.Equal(ApiErrorCodes.AuthResetCodeInvalid, badAttempt.Error?.ErrorCode);
         }
 
         // Old code can no longer be used even if correct after lockout
         var lockedOutAttempt = await service.ResetPasswordAsync(
-            new ResetPasswordRequestDto("reset@company.com", code, "REDACTED"));
+            new ResetPasswordRequestDto("reset@company.com", code, TestSecrets.Get("newstrong")));
         Assert.False(lockedOutAttempt.IsSuccess);
         Assert.Equal(ApiErrorCodes.AuthResetCodeExpired, lockedOutAttempt.Error?.ErrorCode);
 
@@ -298,7 +298,7 @@ public class AuthServiceTests
         var freshCode = secondReq.Value!.DevPreviewCode!;
         time.Advance(TimeSpan.FromMinutes(16));
         var expiredAttempt = await service.ResetPasswordAsync(
-            new ResetPasswordRequestDto("reset@company.com", freshCode, "REDACTED"));
+            new ResetPasswordRequestDto("reset@company.com", freshCode, TestSecrets.Get("newstrong")));
         Assert.False(expiredAttempt.IsSuccess);
         Assert.Equal(ApiErrorCodes.AuthResetCodeExpired, expiredAttempt.Error?.ErrorCode);
 
@@ -306,34 +306,34 @@ public class AuthServiceTests
         var thirdReq = await service.RequestPasswordResetAsync(new ForgotPasswordRequestDto("reset@company.com"));
         var validCode = thirdReq.Value!.DevPreviewCode!;
         var resetOk = await service.ResetPasswordAsync(
-            new ResetPasswordRequestDto("reset@company.com", validCode, "REDACTED"));
+            new ResetPasswordRequestDto("reset@company.com", validCode, TestSecrets.Get("updated")));
         Assert.True(resetOk.IsSuccess);
 
         // Old password fails, new password succeeds
-        var oldPassLogin = await service.LoginAsync(new LoginRequestDto("reset@company.com", "REDACTED"));
+        var oldPassLogin = await service.LoginAsync(new LoginRequestDto("reset@company.com", TestSecrets.Get("initial")));
         Assert.False(oldPassLogin.IsSuccess);
-        var newPassLogin = await service.LoginAsync(new LoginRequestDto("reset@company.com", "REDACTED"));
+        var newPassLogin = await service.LoginAsync(new LoginRequestDto("reset@company.com", TestSecrets.Get("updated")));
         Assert.True(newPassLogin.IsSuccess);
 
         // ChangePassword rejects wrong current password, succeeds with valid current password
         var badChange = await service.ChangePasswordAsync(
             reg.User.Id,
-            new ChangePasswordRequestDto("REDACTED", "REDACTED"));
+            new ChangePasswordRequestDto(TestSecrets.Get("wrong-current"), TestSecrets.Get("final")));
         Assert.False(badChange.IsSuccess);
         Assert.Equal(ApiErrorCodes.AuthCurrentPasswordInvalid, badChange.Error?.ErrorCode);
 
         var goodChange = await service.ChangePasswordAsync(
             reg.User.Id,
-            new ChangePasswordRequestDto("REDACTED", "REDACTED"));
+            new ChangePasswordRequestDto(TestSecrets.Get("updated"), TestSecrets.Get("final")));
         Assert.True(goodChange.IsSuccess);
-        Assert.True((await service.LoginAsync(new LoginRequestDto("reset@company.com", "REDACTED"))).IsSuccess);
+        Assert.True((await service.LoginAsync(new LoginRequestDto("reset@company.com", TestSecrets.Get("final")))).IsSuccess);
     }
 
     [Fact]
     public async Task UpdateProfile_UpdatesDisplayNameAndAzureUniqueName_AndRejectsStaleUser()
     {
         var (service, _, _, _, time) = CreateSut();
-        var reg = (await service.RegisterAsync(new RegisterRequestDto("profile@company.com", "REDACTED", "Initial"))).Value!;
+        var reg = (await service.RegisterAsync(new RegisterRequestDto("profile@company.com", TestSecrets.Get("strong"), "Initial"))).Value!;
 
         time.Advance(TimeSpan.FromMinutes(10));
         var updated = await service.UpdateProfileAsync(
@@ -360,14 +360,14 @@ public class AuthServiceTests
     public async Task TwoFactor_RejectsReplayedTotpCodeWithinSameWindow()
     {
         var (service, _, _, _, time) = CreateSut();
-        var reg = (await service.RegisterAsync(new RegisterRequestDto("replay@company.com", "REDACTED", "Replay"))).Value!;
+        var reg = (await service.RegisterAsync(new RegisterRequestDto("replay@company.com", TestSecrets.Get("strong"), "Replay"))).Value!;
 
         var setup = (await service.BeginTwoFactorSetupAsync(reg.User.Id)).Value!;
         var enableCode = TotpHelper.ComputeCode(setup.ManualKey, time.GetUtcNow().UtcDateTime);
         Assert.True((await service.EnableTwoFactorAsync(reg.User.Id, new EnableTwoFactorRequestDto(enableCode))).IsSuccess);
 
         // Reusing the exact enable code for login in the same 30s window must fail
-        var challenge1 = (await service.LoginAsync(new LoginRequestDto("replay@company.com", "REDACTED"))).Value!.TwoFactorChallengeToken!;
+        var challenge1 = (await service.LoginAsync(new LoginRequestDto("replay@company.com", TestSecrets.Get("strong")))).Value!.TwoFactorChallengeToken!;
         var replayFromEnable = await service.VerifyTwoFactorLoginAsync(
             new VerifyTwoFactorLoginRequestDto(challenge1, enableCode));
         Assert.False(replayFromEnable.IsSuccess);
@@ -380,7 +380,7 @@ public class AuthServiceTests
             new VerifyTwoFactorLoginRequestDto(challenge1, step2Code));
         Assert.True(firstLogin.IsSuccess);
 
-        var challenge2 = (await service.LoginAsync(new LoginRequestDto("replay@company.com", "REDACTED"))).Value!.TwoFactorChallengeToken!;
+        var challenge2 = (await service.LoginAsync(new LoginRequestDto("replay@company.com", TestSecrets.Get("strong")))).Value!.TwoFactorChallengeToken!;
         var replayedLogin = await service.VerifyTwoFactorLoginAsync(
             new VerifyTwoFactorLoginRequestDto(challenge2, step2Code));
         Assert.False(replayedLogin.IsSuccess);
@@ -396,7 +396,7 @@ public class AuthServiceTests
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 15, 0, 0, TimeSpan.Zero));
         var options = Options.Create(new BrainOptions
         {
-            JwtSigningKey = "REDACTED"
+            JwtSigningKey = TestSecrets.Get("signing-key")
         });
         var service = new AuthService(
             devs,
@@ -407,7 +407,7 @@ public class AuthServiceTests
             Options.Create(new SmtpOptions { AllowDevPreviewCode = true }),
             time);
 
-        var reg = (await service.RegisterAsync(new RegisterRequestDto("revoke@company.com", "REDACTED", "Revoke"))).Value!;
+        var reg = (await service.RegisterAsync(new RegisterRequestDto("revoke@company.com", TestSecrets.Get("initial"), "Revoke"))).Value!;
         var jwt = new JwtSecurityTokenHandler().ReadJwtToken(reg.AccessToken);
         Assert.Contains(jwt.Claims, c => c.Type == JwtRegisteredClaimNames.Iat);
 
@@ -417,7 +417,7 @@ public class AuthServiceTests
         time.Advance(TimeSpan.FromMinutes(2));
         var changeResult = await service.ChangePasswordAsync(
             reg.User.Id,
-            new ChangePasswordRequestDto("REDACTED", "REDACTED"));
+            new ChangePasswordRequestDto(TestSecrets.Get("initial"), TestSecrets.Get("changed")));
         Assert.True(changeResult.IsSuccess);
 
         var devAfterChange = await devs.GetByIdAsync(reg.User.Id);
@@ -430,7 +430,7 @@ public class AuthServiceTests
         time.Advance(TimeSpan.FromMinutes(2));
         var resetReq = (await service.RequestPasswordResetAsync(new ForgotPasswordRequestDto("revoke@company.com"))).Value!;
         var resetResult = await service.ResetPasswordAsync(
-            new ResetPasswordRequestDto("revoke@company.com", resetReq.DevPreviewCode!, "REDACTED"));
+            new ResetPasswordRequestDto("revoke@company.com", resetReq.DevPreviewCode!, TestSecrets.Get("reset")));
         Assert.True(resetResult.IsSuccess);
 
         var devAfterReset = await devs.GetByIdAsync(reg.User.Id);
@@ -441,8 +441,8 @@ public class AuthServiceTests
     [Fact]
     public async Task TwoFactor_UsesSeparateDataProtectionKey_WithJwtSigningKeyFallback()
     {
-        const string jwtKey = "REDACTED";
-        const string dpKey = "REDACTED";
+        var jwtKey = TestSecrets.Get("jwt-key");
+        var dpKey = TestSecrets.Get("data-protection-key");
 
         var devs = new InMemoryDeveloperRepository();
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 15, 0, 0, TimeSpan.Zero));
@@ -460,7 +460,7 @@ public class AuthServiceTests
             Options.Create(new SmtpOptions { AllowDevPreviewCode = true }),
             time);
 
-        var reg = (await service.RegisterAsync(new RegisterRequestDto("dpkey@company.com", "REDACTED", "DP"))).Value!;
+        var reg = (await service.RegisterAsync(new RegisterRequestDto("dpkey@company.com", TestSecrets.Get("strong"), "DP"))).Value!;
         var setup = (await service.BeginTwoFactorSetupAsync(reg.User.Id)).Value!;
         var enableCode = TotpHelper.ComputeCode(setup.ManualKey, time.GetUtcNow().UtcDateTime);
         Assert.True((await service.EnableTwoFactorAsync(reg.User.Id, new EnableTwoFactorRequestDto(enableCode))).IsSuccess);
@@ -476,7 +476,7 @@ public class AuthServiceTests
         await devs.UpdateAsync(stored);
 
         time.Advance(TimeSpan.FromSeconds(30));
-        var challenge = (await service.LoginAsync(new LoginRequestDto("dpkey@company.com", "REDACTED"))).Value!.TwoFactorChallengeToken!;
+        var challenge = (await service.LoginAsync(new LoginRequestDto("dpkey@company.com", TestSecrets.Get("strong")))).Value!.TwoFactorChallengeToken!;
         var legacyCode = TotpHelper.ComputeCode(setup.ManualKey, time.GetUtcNow().UtcDateTime);
         var verifyLegacy = await service.VerifyTwoFactorLoginAsync(
             new VerifyTwoFactorLoginRequestDto(challenge, legacyCode));

@@ -18,7 +18,7 @@ public class AdminServiceTests
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 9, 10, 0, 0, TimeSpan.Zero));
         var options = Options.Create(new BrainOptions
         {
-            JwtSigningKey = "REDACTED"
+            JwtSigningKey = TestSecrets.Get("signing-key")
         });
 
         var workStore = new InMemoryActiveWorkStore(options, time);
@@ -40,8 +40,8 @@ public class AdminServiceTests
     {
         var (adminService, authService, projectService) = CreateSut();
 
-        var firstAdmin = (await authService.RegisterAsync(new RegisterRequestDto("admin@company.com", "REDACTED", "Admin"))).Value!;
-        var devUser = (await authService.RegisterAsync(new RegisterRequestDto("dev@company.com", "REDACTED", "Dev"))).Value!;
+        var firstAdmin = (await authService.RegisterAsync(new RegisterRequestDto("admin@company.com", TestSecrets.Get("user"), "Admin"))).Value!;
+        var devUser = (await authService.RegisterAsync(new RegisterRequestDto("dev@company.com", TestSecrets.Get("user"), "Dev"))).Value!;
         await projectService.CreateProjectAsync(
             firstAdmin.User.Id,
             firstAdmin.User.Email,
