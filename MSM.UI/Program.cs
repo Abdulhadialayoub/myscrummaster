@@ -228,30 +228,9 @@ public class Program
         builder.Services.AddScoped<ITaskClaimService, TaskClaimService>();
         builder.Services.AddScoped<IAzureDevOpsWebhookService, AzureDevOpsWebhookService>();
 
-        builder.Services.AddScoped<IValidator<DeveloperHeartbeatDto>, DeveloperHeartbeatValidator>();
-        builder.Services.AddScoped<IValidator<TaskClaimRequestDto>, TaskClaimRequestValidator>();
-        builder.Services.AddScoped<IValidator<OverlapCheckRequestDto>, OverlapCheckRequestValidator>();
-        builder.Services.AddScoped<IValidator<ContextRequestDto>, ContextRequestValidator>();
-        builder.Services.AddScoped<IValidator<RegisterRequestDto>, RegisterRequestValidator>();
-        builder.Services.AddScoped<IValidator<LoginRequestDto>, LoginRequestValidator>();
-        builder.Services.AddScoped<IValidator<CreatePatRequestDto>, CreatePatRequestValidator>();
-        builder.Services.AddScoped<IValidator<VerifyTwoFactorLoginRequestDto>, VerifyTwoFactorLoginRequestValidator>();
-        builder.Services.AddScoped<IValidator<EnableTwoFactorRequestDto>, EnableTwoFactorRequestValidator>();
-        builder.Services.AddScoped<IValidator<DisableTwoFactorRequestDto>, DisableTwoFactorRequestValidator>();
-        builder.Services.AddScoped<IValidator<RegenerateRecoveryCodesRequestDto>, RegenerateRecoveryCodesRequestValidator>();
-        builder.Services.AddScoped<IValidator<ForgotPasswordRequestDto>, ForgotPasswordRequestValidator>();
-        builder.Services.AddScoped<IValidator<ResetPasswordRequestDto>, ResetPasswordRequestValidator>();
-        builder.Services.AddScoped<IValidator<ChangePasswordRequestDto>, ChangePasswordRequestValidator>();
-        builder.Services.AddScoped<IValidator<UpdateProfileRequestDto>, UpdateProfileRequestValidator>();
-        builder.Services.AddScoped<IValidator<CreateProjectRequestDto>, CreateProjectRequestValidator>();
-        builder.Services.AddScoped<IValidator<AddProjectMemberRequestDto>, AddProjectMemberRequestValidator>();
-        builder.Services.AddScoped<IValidator<JoinProjectByCodeRequestDto>, JoinProjectByCodeRequestValidator>();
-        builder.Services.AddScoped<IValidator<CreatePlanItemRequestDto>, CreatePlanItemRequestValidator>();
-        builder.Services.AddScoped<IValidator<UpdatePlanItemRequestDto>, UpdatePlanItemRequestValidator>();
-        builder.Services.AddScoped<IValidator<ImportMarkdownPlanRequestDto>, ImportMarkdownPlanRequestValidator>();
-        builder.Services.AddScoped<IValidator<AzureDevOpsConfigRequestDto>, AzureDevOpsConfigRequestValidator>();
-        builder.Services.AddScoped<IValidator<UpdateUserRoleRequestDto>, UpdateUserRoleRequestValidator>();
-        builder.Services.AddScoped<IValidator<CreateUserRequestDto>, CreateUserRequestValidator>();
+        // Found by type, so a new validator cannot be forgotten here.
+        foreach (var validator in typeof(RegisterRequestValidator).Assembly.GetTypes().Where(t => !t.IsAbstract && t.IsAssignableTo(typeof(IValidator))))
+            builder.Services.AddScoped(validator.GetInterfaces().Single(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IValidator<>)), validator);
 
         var signingKey = AuthService.GetSigningKey(msmOptions.JwtSigningKey);
         builder.Services.AddAuthentication(options =>
@@ -302,10 +281,9 @@ public class Program
                     },
                     OnTokenValidated = async context =>
                     {
-                        var purpose = context.Principal?.FindFirst(AuthService.TokenPurposeClaim)?.Value;
-                        if (string.Equals(purpose, AuthService.TwoFactorChallengePurpose, StringComparison.Ordinal))
+                        if (context.Principal?.HasClaim(c => c.Type == AuthService.TokenPurposeClaim) == true)
                         {
-                            context.Fail("Two-factor challenge token cannot be used as an access token.");
+                            context.Fail("A single-purpose token cannot be used as an access token.");
                             return;
                         }
 

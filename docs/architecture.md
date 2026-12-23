@@ -50,6 +50,7 @@ MSM compares file paths, folders, branch names, and words in the task descriptio
 ## Access Rules
 
 - The dashboard signs in with a JWT. The CLI, tray app, and agents use a personal access token (`msm_pat_...`), stored only as a hash.
+- The tray app can sign in through the website: after you approve, the browser hands a two-minute code to the app on the same computer, and only that app can exchange it for a token.
 - The server takes the user's identity from the token, never from the request body.
 - A project is visible only to its **active members** and to Admins. An invited person becomes active after entering the invite code.
 - One repository name belongs to one project.

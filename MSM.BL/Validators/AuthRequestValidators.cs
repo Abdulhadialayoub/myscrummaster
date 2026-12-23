@@ -51,6 +51,34 @@ public class CreatePatRequestValidator : AbstractValidator<CreatePatRequestDto>
     }
 }
 
+public class ApproveDeviceRequestValidator : AbstractValidator<ApproveDeviceRequestDto>
+{
+    public ApproveDeviceRequestValidator()
+    {
+        RuleFor(x => x.CodeChallenge)
+            .NotEmpty()
+            .Matches("^[A-Za-z0-9_-]{43}$");
+
+        RuleFor(x => x.DeviceName)
+            .NotEmpty()
+            .MaximumLength(80);
+    }
+}
+
+public class ConnectDeviceRequestValidator : AbstractValidator<ConnectDeviceRequestDto>
+{
+    public ConnectDeviceRequestValidator()
+    {
+        RuleFor(x => x.Code)
+            .NotEmpty()
+            .MaximumLength(4000);
+
+        RuleFor(x => x.CodeVerifier)
+            .NotEmpty()
+            .Length(43, 128);
+    }
+}
+
 public class VerifyTwoFactorLoginRequestValidator : AbstractValidator<VerifyTwoFactorLoginRequestDto>
 {
     public VerifyTwoFactorLoginRequestValidator()

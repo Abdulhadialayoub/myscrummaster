@@ -28,6 +28,8 @@ public class AuthService(
 {
     public const string PatPrefix = "msm_pat_";
     public const string TwoFactorChallengePurpose = "2fa_challenge";
+    private const string DeviceSignInPurpose = "device_sign_in";
+    private const string CodeChallengeClaim = "code_challenge";
     public const string TokenPurposeClaim = "token_purpose";
     public static readonly Guid DefaultAdminId = Guid.Parse("00000000-0000-0000-0000-000000000001");
 
@@ -104,7 +106,8 @@ public class AuthService(
         var utcNow = timeProvider.GetUtcNow().UtcDateTime;
         if (developer.TwoFactorEnabled && !string.IsNullOrWhiteSpace(developer.TwoFactorSecretProtected))
         {
-            var (challengeToken, challengeExpiresAt) = IssueTwoFactorChallengeToken(developer, utcNow);
+            var (challengeToken, challengeExpiresAt) = IssuePurposeToken(
+                developer, utcNow, TimeSpan.FromMinutes(5), TwoFactorChallengePurpose);
             return ServiceResult<AuthResponseDto>.Ok(new AuthResponseDto(
                 AccessToken: string.Empty,
                 ExpiresAtUtc: challengeExpiresAt,
@@ -124,7 +127,7 @@ public class AuthService(
         CancellationToken cancellationToken = default)
     {
         var utcNow = timeProvider.GetUtcNow().UtcDateTime;
-        if (!TryValidateTwoFactorChallengeToken(request.ChallengeToken, utcNow, out var developerId))
+        if (ReadPurposeToken(request.ChallengeToken, utcNow, TwoFactorChallengePurpose, out var developerId) is null)
         {
             return ServiceResult<AuthResponseDto>.Unauthorized(
                 ApiErrorCodes.AuthTwoFactorChallengeExpired,
@@ -621,6 +624,51 @@ public class AuthService(
             entity.ExpiresAtUtc));
     }
 
+    public async Task<ServiceResult<ApproveDeviceResponseDto>> ApproveDeviceAsync(
+        Guid developerId,
+        ApproveDeviceRequestDto request,
+        CancellationToken cancellationToken = default)
+    {
+        var developer = await developerRepository.GetByIdAsync(developerId, cancellationToken);
+        if (developer is null)
+        {
+            return ServiceResult<ApproveDeviceResponseDto>.Unauthorized(
+                ApiErrorCodes.AuthSessionInvalid,
+                "Developer session is no longer valid. Please sign in again.");
+        }
+
+        var (code, expiresAt) = IssuePurposeToken(
+            developer,
+            timeProvider.GetUtcNow().UtcDateTime,
+            TimeSpan.FromMinutes(2),
+            DeviceSignInPurpose,
+            new Claim(CodeChallengeClaim, request.CodeChallenge),
+            new Claim(JwtRegisteredClaimNames.Name, request.DeviceName.Trim()));
+        return ServiceResult<ApproveDeviceResponseDto>.Ok(new ApproveDeviceResponseDto(code, expiresAt));
+    }
+
+    // shortcut: a code is not marked as used, but only the app holding the verifier can use it, for two minutes; store codes if that must be strict.
+    public async Task<ServiceResult<CreatedPatResponseDto>> ConnectDeviceAsync(
+        ConnectDeviceRequestDto request,
+        CancellationToken cancellationToken = default)
+    {
+        var utcNow = timeProvider.GetUtcNow().UtcDateTime;
+        var principal = ReadPurposeToken(request.Code, utcNow, DeviceSignInPurpose, out var developerId);
+        var challenge = WebEncodersBase64UrlEncode(SHA256.HashData(Encoding.UTF8.GetBytes(request.CodeVerifier)));
+        var developer = principal is not null && principal.FindFirst(CodeChallengeClaim)?.Value == challenge
+            ? await developerRepository.GetByIdAsync(developerId, cancellationToken)
+            : null;
+        if (developer is null || developer.DisabledAtUtc.HasValue)
+        {
+            return ServiceResult<CreatedPatResponseDto>.BadRequest(
+                ApiErrorCodes.BadRequest,
+                "This sign-in request is not valid or has expired. Start again from the app.");
+        }
+
+        var deviceName = principal!.FindFirst(JwtRegisteredClaimNames.Name)?.Value;
+        return await CreatePatAsync(developer.Id, new CreatePatRequestDto($"Tray on {deviceName}"), cancellationToken: cancellationToken);
+    }
+
     public async Task<List<PatSummaryDto>> ListPatsAsync(
         Guid developerId,
         string? fallbackEmail = null,
@@ -772,39 +820,39 @@ public class AuthService(
         }
     }
 
-    private (string Token, DateTime ExpiresAtUtc) IssueTwoFactorChallengeToken(DeveloperEntity developer, DateTime utcNow)
+    /// <summary>A short-lived signed token for one purpose. It is never accepted as a session.</summary>
+    private (string Token, DateTime ExpiresAtUtc) IssuePurposeToken(
+        DeveloperEntity developer,
+        DateTime utcNow,
+        TimeSpan lifetime,
+        string purpose,
+        params Claim[] extraClaims)
     {
-        var signingKey = GetSigningKey(_options.JwtSigningKey);
-        var expiresAt = utcNow.AddMinutes(5);
-
-        var claims = new List<Claim>
-        {
-            new(JwtRegisteredClaimNames.Sub, developer.Id.ToString()),
-            new(ClaimTypes.NameIdentifier, developer.Id.ToString()),
-            new(JwtRegisteredClaimNames.Email, developer.Email),
-            new(TokenPurposeClaim, TwoFactorChallengePurpose)
-        };
-
-        var credentials = new SigningCredentials(signingKey, SecurityAlgorithms.HmacSha256);
+        var expiresAt = utcNow.Add(lifetime);
         var descriptor = new JwtSecurityToken(
             issuer: _options.JwtIssuer,
             audience: _options.JwtAudience,
-            claims: claims,
+            claims:
+            [
+                new(JwtRegisteredClaimNames.Sub, developer.Id.ToString()),
+                new(ClaimTypes.NameIdentifier, developer.Id.ToString()),
+                new(JwtRegisteredClaimNames.Email, developer.Email),
+                new(TokenPurposeClaim, purpose),
+                .. extraClaims
+            ],
             notBefore: utcNow,
             expires: expiresAt,
-            signingCredentials: credentials);
+            signingCredentials: new SigningCredentials(GetSigningKey(_options.JwtSigningKey), SecurityAlgorithms.HmacSha256));
 
-        var token = new JwtSecurityTokenHandler().WriteToken(descriptor);
-        return (token, expiresAt);
+        return (new JwtSecurityTokenHandler().WriteToken(descriptor), expiresAt);
     }
 
-    private bool TryValidateTwoFactorChallengeToken(string challengeToken, DateTime utcNow, out Guid developerId)
+    private ClaimsPrincipal? ReadPurposeToken(string token, DateTime utcNow, string purpose, out Guid developerId)
     {
         developerId = Guid.Empty;
-        if (string.IsNullOrWhiteSpace(challengeToken))
-            return false;
+        if (string.IsNullOrWhiteSpace(token))
+            return null;
 
-        var handler = new JwtSecurityTokenHandler();
         var parameters = new TokenValidationParameters
         {
             ValidateIssuerSigningKey = true,
@@ -820,23 +868,22 @@ public class AuthService(
 
         try
         {
-            var principal = handler.ValidateToken(challengeToken, parameters, out _);
-            var purpose = principal.FindFirst(TokenPurposeClaim)?.Value;
-            if (!string.Equals(purpose, TwoFactorChallengePurpose, StringComparison.Ordinal))
-                return false;
+            var principal = new JwtSecurityTokenHandler().ValidateToken(token, parameters, out _);
+            if (!string.Equals(principal.FindFirst(TokenPurposeClaim)?.Value, purpose, StringComparison.Ordinal))
+                return null;
 
             var sub = principal.FindFirst(ClaimTypes.NameIdentifier)?.Value
                       ?? principal.FindFirst(JwtRegisteredClaimNames.Sub)?.Value;
 
-            return Guid.TryParse(sub, out developerId);
+            return Guid.TryParse(sub, out developerId) ? principal : null;
         }
         catch (SecurityTokenException)
         {
-            return false;
+            return null;
         }
         catch (ArgumentException)
         {
-            return false;
+            return null;
         }
     }
 

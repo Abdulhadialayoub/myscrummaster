@@ -21,4 +21,5 @@ public class ProjectPlanItemEntity
     public string TargetFilesJson { get; set; } = "[]";
     public DateTime CreatedAtUtc { get; set; }
     public DateTime UpdatedAtUtc { get; set; }
+    public string? UpdatedByEmail { get; set; }
 }

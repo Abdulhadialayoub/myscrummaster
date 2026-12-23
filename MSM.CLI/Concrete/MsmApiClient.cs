@@ -43,12 +43,14 @@ public class MsmApiClient : IMsmApiClient
                ?? throw new InvalidOperationException("Empty response from /api/auth/me.");
     }
 
-    public async Task<List<ProjectSummaryDto>> GetProjectsAsync(CancellationToken cancellationToken = default)
-    {
-        using var response = await _httpClient.GetAsync("api/projects", cancellationToken);
-        await EnsureSuccessAsync(response, cancellationToken);
-        return await response.Content.ReadFromJsonAsync<List<ProjectSummaryDto>>(JsonOptions, cancellationToken) ?? [];
-    }
+    public Task<List<PatSummaryDto>> GetTokensAsync(CancellationToken cancellationToken = default)
+        => GetListAsync<PatSummaryDto>("api/auth/tokens", cancellationToken);
+
+    public Task<CreatedPatResponseDto> ConnectDeviceAsync(ConnectDeviceRequestDto request, CancellationToken cancellationToken = default)
+        => PostAsync<ConnectDeviceRequestDto, CreatedPatResponseDto>("api/auth/device/token", request, cancellationToken);
+
+    public Task<List<ProjectSummaryDto>> GetProjectsAsync(CancellationToken cancellationToken = default)
+        => GetListAsync<ProjectSummaryDto>("api/projects", cancellationToken);
 
     public Task<DeveloperActivitySummaryDto> SendHeartbeatAsync(DeveloperHeartbeatDto heartbeat, CancellationToken cancellationToken = default)
         => PostAsync<DeveloperHeartbeatDto, DeveloperActivitySummaryDto>("api/team/heartbeat", heartbeat, cancellationToken);
@@ -78,12 +80,8 @@ public class MsmApiClient : IMsmApiClient
     public Task<ContextResponseDto> GetContextAsync(ContextRequestDto request, CancellationToken cancellationToken = default)
         => PostAsync<ContextRequestDto, ContextResponseDto>("api/team/context", request, cancellationToken);
 
-    public async Task<List<PlanItemDto>> GetProjectPlanAsync(string repository, CancellationToken cancellationToken = default)
-    {
-        using var response = await _httpClient.GetAsync($"api/team/plan?repository={Uri.EscapeDataString(repository)}", cancellationToken);
-        await EnsureSuccessAsync(response, cancellationToken);
-        return await response.Content.ReadFromJsonAsync<List<PlanItemDto>>(JsonOptions, cancellationToken) ?? [];
-    }
+    public Task<List<PlanItemDto>> GetProjectPlanAsync(string repository, CancellationToken cancellationToken = default)
+        => GetListAsync<PlanItemDto>($"api/team/plan?repository={Uri.EscapeDataString(repository)}", cancellationToken);
 
     public Task<List<PlanItemDto>> SyncProjectPlanAsync(string repository, string markdown, CancellationToken cancellationToken = default)
         => PostAsync<ImportMarkdownPlanRequestDto, List<PlanItemDto>>(
@@ -100,6 +98,13 @@ public class MsmApiClient : IMsmApiClient
         await EnsureSuccessAsync(response, cancellationToken);
         return await response.Content.ReadFromJsonAsync<PlanItemDto>(JsonOptions, cancellationToken)
                ?? throw new InvalidOperationException($"Empty response from /api/team/plan/{itemId}.");
+    }
+
+    private async Task<List<T>> GetListAsync<T>(string uri, CancellationToken cancellationToken)
+    {
+        using var response = await _httpClient.GetAsync(uri, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<List<T>>(JsonOptions, cancellationToken) ?? [];
     }
 
     private async Task<TResponse> PostAsync<TRequest, TResponse>(

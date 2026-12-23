@@ -5,6 +5,8 @@ namespace MSM.CLI.Abstract;
 public interface IMsmApiClient
 {
     Task<UserProfileDto> GetMeAsync(CancellationToken cancellationToken = default);
+    Task<List<PatSummaryDto>> GetTokensAsync(CancellationToken cancellationToken = default);
+    Task<CreatedPatResponseDto> ConnectDeviceAsync(ConnectDeviceRequestDto request, CancellationToken cancellationToken = default);
     Task<List<ProjectSummaryDto>> GetProjectsAsync(CancellationToken cancellationToken = default);
     Task<DeveloperActivitySummaryDto> SendHeartbeatAsync(DeveloperHeartbeatDto heartbeat, CancellationToken cancellationToken = default);
     Task<OverlapCheckResponseDto> CheckOverlapAsync(OverlapCheckRequestDto request, CancellationToken cancellationToken = default);

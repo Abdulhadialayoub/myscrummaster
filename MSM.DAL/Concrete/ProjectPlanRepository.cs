@@ -69,6 +69,7 @@ public class ProjectPlanRepository(MsmDbContext dbContext) : IProjectPlanReposit
         existing.LinkedPrUrl = entity.LinkedPrUrl;
         existing.TargetFilesJson = entity.TargetFilesJson;
         existing.UpdatedAtUtc = entity.UpdatedAtUtc;
+        existing.UpdatedByEmail = entity.UpdatedByEmail;
 
         await dbContext.SaveChangesAsync(cancellationToken);
         return existing;

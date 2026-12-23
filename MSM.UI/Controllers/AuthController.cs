@@ -18,6 +18,8 @@ public class AuthController(
     IValidator<RegisterRequestDto> registerValidator,
     IValidator<LoginRequestDto> loginValidator,
     IValidator<CreatePatRequestDto> createPatValidator,
+    IValidator<ApproveDeviceRequestDto> approveDeviceValidator,
+    IValidator<ConnectDeviceRequestDto> connectDeviceValidator,
     IValidator<VerifyTwoFactorLoginRequestDto> verifyTwoFactorValidator,
     IValidator<EnableTwoFactorRequestDto> enableTwoFactorValidator,
     IValidator<DisableTwoFactorRequestDto> disableTwoFactorValidator,
@@ -260,6 +262,38 @@ public class AuthController(
 
         var email = User.FindFirstValue(ClaimTypes.Email);
         return ToActionResult(await authService.CreatePatAsync(userId, request, email, cancellationToken));
+    }
+
+    [HttpPost("device/approve")]
+    [EndpointSummary("Approve a tray app that asks to sign in from the browser")]
+    [Authorize(Policy = "AuthenticatedUser")]
+    public async Task<ActionResult<ApproveDeviceResponseDto>> ApproveDevice(
+        [FromBody] ApproveDeviceRequestDto request,
+        CancellationToken cancellationToken)
+    {
+        var validationError = await ValidateRequestAsync(approveDeviceValidator, request, cancellationToken);
+        if (validationError is not null)
+            return validationError;
+
+        if (!TryGetAuthenticatedUserId(out var userId, out var authError))
+            return authError!;
+
+        return ToActionResult(await authService.ApproveDeviceAsync(userId, request, cancellationToken));
+    }
+
+    [HttpPost("device/token")]
+    [EndpointSummary("Exchange an approved sign-in for a personal access token")]
+    [AllowAnonymous]
+    [EnableRateLimiting("auth-strict")]
+    public async Task<ActionResult<CreatedPatResponseDto>> ConnectDevice(
+        [FromBody] ConnectDeviceRequestDto request,
+        CancellationToken cancellationToken)
+    {
+        var validationError = await ValidateRequestAsync(connectDeviceValidator, request, cancellationToken);
+        if (validationError is not null)
+            return validationError;
+
+        return ToActionResult(await authService.ConnectDeviceAsync(request, cancellationToken));
     }
 
     [HttpGet("tokens")]

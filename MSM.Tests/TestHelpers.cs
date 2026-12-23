@@ -50,6 +50,18 @@ internal sealed class FakeMsmApiClient : IMsmApiClient
             "Developer",
             "pat"));
 
+    public Task<List<PatSummaryDto>> GetTokensAsync(CancellationToken cancellationToken = default)
+        => Task.FromResult(new List<PatSummaryDto>());
+
+    public ConnectDeviceRequestDto? LastConnect { get; private set; }
+
+    public Task<CreatedPatResponseDto> ConnectDeviceAsync(ConnectDeviceRequestDto request, CancellationToken cancellationToken = default)
+    {
+        LastConnect = request;
+        return Task.FromResult(new CreatedPatResponseDto(
+            Guid.NewGuid(), "Tray", "msm_pat_test", TestSecrets.Get("pat"), DateTime.UnixEpoch, DateTime.UnixEpoch.AddDays(90)));
+    }
+
     public Task<List<ProjectSummaryDto>> GetProjectsAsync(CancellationToken cancellationToken = default)
         => Task.FromResult(new List<ProjectSummaryDto>());
 

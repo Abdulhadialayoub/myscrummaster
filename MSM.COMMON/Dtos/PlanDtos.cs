@@ -44,5 +44,6 @@ public record PlanItemDto(
     DateTime CreatedAtUtc,
     DateTime UpdatedAtUtc,
     string? Milestone = null,
-    string? Section = null
+    string? Section = null,
+    string? UpdatedByEmail = null
 );

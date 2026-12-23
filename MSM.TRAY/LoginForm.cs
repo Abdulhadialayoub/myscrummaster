@@ -9,8 +9,13 @@ internal sealed class LoginForm : Form
     private readonly TextBox _server = new() { Name = "server", AccessibleName = "Server address", Width = 380 };
     private readonly TextBox _token = new() { Name = "token", AccessibleName = "Access token", Width = 380, UseSystemPasswordChar = true };
     private readonly Label _error = new() { Name = "error", AutoSize = true, MaximumSize = new Size(380, 0), ForeColor = Color.Firebrick };
-    private readonly Button _signIn = new() { Text = "&Sign in", AutoSize = true };
+    private readonly Button _browser = new() { Text = BrowserText, Name = "browser", Width = 380, Height = 36, Margin = new Padding(3, 12, 3, 0) };
+    private readonly Button _signIn = new() { Text = TokenText, AutoSize = true };
     private readonly CancellationTokenSource _closed = new();
+
+    private const string BrowserText = "Sign in with &browser";
+    private const string TokenText = "&Sign in with token";
+    private static readonly TimeSpan BrowserTimeout = TimeSpan.FromMinutes(5);
 
     private readonly bool _addServer;
 
@@ -47,7 +52,9 @@ internal sealed class LoginForm : Form
                 TrayApplicationContext.OpenInBrowser(server);
         };
         var cancel = new Button { Text = "Cancel", AutoSize = true, DialogResult = DialogResult.Cancel };
-        _signIn.Click += async (_, _) => await SignInAsync();
+        _browser.Click += async (_, _) => await SignInAsync(useBrowser: true);
+        _signIn.Click += async (_, _) => await SignInAsync(useBrowser: false);
+        _token.TextChanged += (_, _) => AcceptButton = _token.TextLength > 0 ? _signIn : _browser;
 
         var buttons = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, Margin = new Padding(0, 12, 0, 0) };
         buttons.Controls.AddRange([_signIn, cancel]);
@@ -55,11 +62,12 @@ internal sealed class LoginForm : Form
         layout.Controls.AddRange(
         [
             new Label { Text = "Server a&ddress", AutoSize = true }, _server,
-            new Label { Text = "Access &token (msm_pat_...)", AutoSize = true, Margin = new Padding(3, 10, 3, 0) }, _token,
+            _browser,
+            new Label { Text = "Or paste an access &token (msm_pat_...)", AutoSize = true, Margin = new Padding(3, 16, 3, 0) }, _token,
             show, create, _error, buttons
         ]);
         Controls.Add(layout);
-        AcceptButton = _signIn;
+        AcceptButton = _browser;
         CancelButton = cancel;
         FormClosed += (_, _) => _closed.Cancel();
     }
@@ -74,7 +82,7 @@ internal sealed class LoginForm : Form
         return false;
     }
 
-    private async Task SignInAsync()
+    private async Task SignInAsync(bool useBrowser)
     {
         _error.Text = string.Empty;
         if (!TryGetServer(out var server))
@@ -96,16 +104,34 @@ internal sealed class LoginForm : Form
         // A saved token is only reused for its own server, never sent to a changed address.
         if (token.Length == 0 && config.IsServer(server))
             token = config.PersonalAccessToken ?? string.Empty;
-        if (token.Length == 0)
+        if (token.Length == 0 && !useBrowser)
         {
             _error.Text = "Paste your access token for this server.";
             return;
         }
 
-        _signIn.Enabled = false;
-        _signIn.Text = "Signing in...";
+        _signIn.Enabled = _browser.Enabled = _server.Enabled = false;
+        (useBrowser ? _browser : _signIn).Text = useBrowser ? "Waiting for your browser..." : "Signing in...";
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_closed.Token);
+        timeout.CancelAfter(BrowserTimeout);
         try
         {
+            if (useBrowser)
+            {
+                TopMost = false; // Otherwise this window covers the page.
+                using var browserClient = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+                var approved = await BrowserSignIn.RunAsync(
+                    new MsmApiClient(browserClient, new CliConfig { ServerUrl = server }),
+                    server, Environment.MachineName, TrayApplicationContext.OpenInBrowser, timeout.Token);
+                if (approved is null)
+                {
+                    _error.Text = "You cancelled the sign-in in the browser.";
+                    return;
+                }
+
+                token = approved;
+            }
+
             config.ServerUrl = server;
             config.PersonalAccessToken = token;
             config.ApiKey = null;
@@ -119,6 +145,14 @@ internal sealed class LoginForm : Form
         }
         catch (Exception) when (_closed.IsCancellationRequested)
         {
+        }
+        catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+        {
+            _error.Text = "The browser sign-in took too long. Try again.";
+        }
+        catch (HttpRequestException ex) when (useBrowser && ex.StatusCode == HttpStatusCode.BadRequest)
+        {
+            _error.Text = "The browser sign-in expired. Try again.";
         }
         catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
         {
@@ -136,8 +170,14 @@ internal sealed class LoginForm : Form
         {
             if (!IsDisposed)
             {
-                _signIn.Text = "&Sign in";
-                _signIn.Enabled = true;
+                _browser.Text = BrowserText;
+                _signIn.Text = TokenText;
+                _signIn.Enabled = _browser.Enabled = _server.Enabled = true;
+                if (useBrowser)
+                {
+                    TopMost = true;
+                    Activate();
+                }
             }
         }
     }

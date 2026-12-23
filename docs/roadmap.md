@@ -3,7 +3,7 @@
 ## Done
 
 - Live activity, overlap detection, and task claims
-- Shared plan with milestones and sections, `plan.md` sync, and Project Map
+- Shared plan with milestones and sections, `plan.md` sync, Project Map, and Mind Map
 - MCP tools and automatic setup for five AI tools
 - Windows tray app
 - Azure DevOps webhooks and manual sync

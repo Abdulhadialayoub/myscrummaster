@@ -103,6 +103,7 @@ public class MsmDbContext(DbContextOptions<MsmDbContext> options) : DbContext(op
             entity.Property(e => e.AssigneeName).HasMaxLength(200);
             entity.Property(e => e.LinkedBranch).HasMaxLength(300);
             entity.Property(e => e.LinkedPrUrl).HasMaxLength(1000);
+            entity.Property(e => e.UpdatedByEmail).HasMaxLength(320);
             entity.Property(e => e.TargetFilesJson).IsRequired();
             entity.HasIndex(e => new { e.ProjectId, e.Status });
             entity.HasIndex(e => e.RepositoryName);

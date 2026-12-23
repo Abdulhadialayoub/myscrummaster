@@ -18,6 +18,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private const int MaxMenuItems = 15;
     private static readonly TimeSpan LiveInterval = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan SummaryInterval = TimeSpan.FromMinutes(10);
 
     private readonly NotifyIcon _notifyIcon;
     private readonly ContextMenuStrip _contextMenu = new();
@@ -28,10 +29,11 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private readonly ToolStripMenuItem _serversItem = new("Servers");
     private readonly ToolStripMenuItem _signInItem = new("Sign In...");
     private readonly ToolStripMenuItem _soundItem = new("Sound Alerts") { Checked = true, CheckOnClick = true };
+    private readonly ToolStripMenuItem _summaryItem = new("Team Summary Every 10 Minutes");
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = (int)PollInterval.TotalMilliseconds };
+    private readonly System.Windows.Forms.Timer _summaryTimer = new() { Interval = (int)SummaryInterval.TotalMilliseconds };
     private readonly SynchronizationContext _uiContext;
     private readonly CancellationTokenSource _shutdown = new();
-    private readonly HashSet<string> _knownActiveDevelopers = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _knownConflicts = [];
 
     private Icon? _currentIcon;
@@ -42,7 +44,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private List<PlanItemDto> _myTasks = [];
     private List<FileConflict> _conflicts = [];
     private bool _planChanged = true;
-    private bool _hasLoadedActivity;
+    private string? _rejectedSessionKey;
+    private Action? _notificationClick;
     private bool _isRefreshing;
     private bool _refreshAgain;
     private bool _liveRefreshQueued;
@@ -57,9 +60,11 @@ internal sealed class TrayApplicationContext : ApplicationContext
     }
 
     /// <summary>Everything tied to one signed-in account, replaced as a whole when the account changes.</summary>
-    private sealed record Session(string Key, HttpClient Http, MsmApiClient Api, LiveUpdatesClient Live, RepositoryWatchers Watchers)
+    private sealed record Session(string Key, HttpClient Http, MsmApiClient Api, LiveUpdatesClient Live, RepositoryWatchers Watchers, TeamDigest Digest)
     {
         public List<string> Projects { get; set; } = [];
+        public DateTime? TokenExpiresAtUtc { get; set; }
+        public int LastExpiryWarningDays { get; set; } = int.MaxValue;
 
         public void Close()
         {
@@ -72,6 +77,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     public TrayApplicationContext()
     {
         _signInItem.Click += (_, _) => SignIn();
+        _summaryItem.Click += (_, _) => UpdateConfig(config => config.TeamSummary = !config.TeamSummary);
         _contextMenu.Items.AddRange(
         [
             _statusItem,
@@ -85,6 +91,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             new ToolStripMenuItem("Refresh Now", null, (_, _) => RefreshAll()),
             _signInItem,
             _soundItem,
+            _summaryItem,
             new ToolStripSeparator(),
             new ToolStripMenuItem("Exit", null, (_, _) => ExitApplication())
         ]);
@@ -101,11 +108,13 @@ internal sealed class TrayApplicationContext : ApplicationContext
             Visible = true
         };
         _notifyIcon.DoubleClick += (_, _) => OpenInBrowser(_config.ServerUrl);
-        _notifyIcon.BalloonTipClicked += (_, _) => OpenInBrowser(_config.ServerUrl);
+        _notifyIcon.BalloonTipClicked += (_, _) => _notificationClick?.Invoke();
         UpdateTrayIcon(TrayHealthState.Disconnected);
 
         _timer.Tick += (_, _) => RefreshAll();
         _timer.Start();
+        _summaryTimer.Tick += (_, _) => ShowTeamSummary();
+        _summaryTimer.Start();
         RefreshAll();
 
         if (!CliConfigStore.Load().HasCredentials())
@@ -153,7 +162,13 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
         {
-            SetStatus(TrayHealthState.Disconnected, "Your sign-in expired. Sign in again");
+            SetStatus(TrayHealthState.Disconnected, "Signed out. Sign in again");
+            // Once per token: the timer keeps trying, because a disabled account can be enabled again.
+            if (_session is not null && _rejectedSessionKey != _session.Key)
+            {
+                _rejectedSessionKey = _session.Key;
+                Notify("You were signed out", "Your access token expired or was removed. Click here to sign in again.", ToolTipIcon.Warning, () => SignIn());
+            }
         }
         catch (HttpRequestException ex) when (ex.StatusCode is not null)
         {
@@ -190,7 +205,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
         var activity = await session.Api.GetTeamActivityAsync(null, null, _shutdown.Token);
         if (session != _session)
             return;
-        ShowActivity(activity.ActiveDevelopers);
+        _rejectedSessionKey = null;
+        ShowActivity(session, activity.ActiveDevelopers);
 
         if (_planChanged)
         {
@@ -206,6 +222,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
             }
         }
 
+        await WarnBeforeTokenExpiresAsync(session);
+
         try
         {
             await session.Live.EnsureJoinedAsync(session.Projects, _shutdown.Token);
@@ -214,6 +232,31 @@ internal sealed class TrayApplicationContext : ApplicationContext
         {
             // Without the live connection the timer keeps reloading every 15 seconds.
         }
+    }
+
+    private async Task WarnBeforeTokenExpiresAsync(Session session)
+    {
+        if (string.IsNullOrWhiteSpace(_config.PersonalAccessToken))
+            return;
+
+        if (session.TokenExpiresAtUtc is null)
+        {
+            var tokens = await session.Api.GetTokensAsync(_shutdown.Token);
+            session.TokenExpiresAtUtc = tokens
+                .Find(t => _config.PersonalAccessToken.StartsWith(t.TokenPrefix, StringComparison.Ordinal))?.ExpiresAtUtc ?? DateTime.MaxValue;
+        }
+
+        var daysLeft = (session.TokenExpiresAtUtc.Value - DateTime.UtcNow).TotalDays;
+        var warning = daysLeft <= 1 ? 1 : daysLeft <= 3 ? 3 : int.MaxValue;
+        if (warning >= session.LastExpiryWarningDays || session != _session)
+            return;
+
+        session.LastExpiryWarningDays = warning;
+        Notify(
+            daysLeft <= 1 ? "Your sign-in ends within a day" : "Your sign-in ends in less than 3 days",
+            "Click here to sign in again and keep getting team alerts.",
+            ToolTipIcon.Warning,
+            () => SignIn());
     }
 
     private async Task LoadPlanAsync(Session session)
@@ -230,21 +273,19 @@ internal sealed class TrayApplicationContext : ApplicationContext
         if (session != _session)
             return;
 
-        _myTasks = [.. plans.SelectMany(plan => plan)
+        var tasks = plans.SelectMany(plan => plan).ToList();
+        session.Digest.ObservePlan(session.Projects, tasks);
+        _myTasks = [.. tasks
             .Where(t => t.Status != PlanItemStatus.Done
                         && string.Equals(t.AssigneeEmail, _config.DeveloperEmail, StringComparison.OrdinalIgnoreCase))
             .OrderByDescending(t => t.Status)
             .ThenBy(t => t.Title)];
     }
 
-    private void ShowActivity(List<DeveloperActivitySummaryDto> developers)
+    private void ShowActivity(Session session, List<DeveloperActivitySummaryDto> developers)
     {
         var active = developers.Where(d => d.Status == ActivityStatus.Active).ToList();
-        var activeKeys = active.Select(d => $"{d.DeveloperEmail}|{d.RepositoryName}").ToList();
-        var someoneJoined = _hasLoadedActivity && activeKeys.Any(k => !_knownActiveDevelopers.Contains(k));
-        _knownActiveDevelopers.Clear();
-        _knownActiveDevelopers.UnionWith(activeKeys);
-        _hasLoadedActivity = true;
+        session.Digest.ObserveActivity(developers);
 
         _conflicts = ConflictDetector.Detect(developers);
         // Only conflicts with my own files interrupt me; the menu lists the others too.
@@ -259,11 +300,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 SystemSounds.Exclamation.Play();
             var lines = fresh.Take(3).Select(c => $"{Shorten(c.NamesExcept(_config.DeveloperEmail), 40)}: {ShortenPath(c.File, 40)}");
             var more = fresh.Count > 3 ? $"\nand {fresh.Count - 3} more" : string.Empty;
-            _notifyIcon.ShowBalloonTip(5000, "Someone is editing the same file as you", string.Join('\n', lines) + more, ToolTipIcon.Warning);
-        }
-        else if (someoneJoined && _soundItem.Checked)
-        {
-            SystemSounds.Asterisk.Play();
+            Notify("Someone is editing the same file as you", string.Join('\n', lines) + more, ToolTipIcon.Warning, () => OpenInBrowser(_config.ServerUrl));
         }
 
         var people = active.Select(d => d.DeveloperEmail).Distinct(StringComparer.OrdinalIgnoreCase).Count();
@@ -271,6 +308,21 @@ internal sealed class TrayApplicationContext : ApplicationContext
             SetStatus(TrayHealthState.Conflict, $"{mine.Count} {(mine.Count == 1 ? "conflict" : "conflicts")} with your files");
         else
             SetStatus(TrayHealthState.Connected, $"Connected · {people} active {(people == 1 ? "developer" : "developers")}");
+    }
+
+    private void ShowTeamSummary()
+    {
+        // Taken even when turned off, so turning it on later does not report old changes.
+        var summary = _session?.Digest.TakeSummary();
+        if (summary is not null && _config.TeamSummary)
+            Notify("Your team in the last 10 minutes", Shorten(summary, 250), ToolTipIcon.Info, () => OpenInBrowser(_config.ServerUrl));
+    }
+
+    /// <summary>Windows shows the newest notification, so a click always belongs to the last one.</summary>
+    private void Notify(string title, string text, ToolTipIcon icon, Action onClick)
+    {
+        _notificationClick = onClick;
+        _notifyIcon.ShowBalloonTip(5000, title, text, icon);
     }
 
     private bool IsMine(FileConflict conflict)
@@ -286,7 +338,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
         var api = new MsmApiClient(http, _config);
         _planChanged = true;
-        return _session = new Session(key, http, api, new LiveUpdatesClient(_config, OnLiveChange), new RepositoryWatchers(_config, api));
+        return _session = new Session(key, http, api, new LiveUpdatesClient(_config, OnLiveChange), new RepositoryWatchers(_config, api), new TeamDigest(_config.DeveloperEmail));
     }
 
     private void CloseSession()
@@ -296,8 +348,6 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _myTasks = [];
         _conflicts = [];
         _knownConflicts.Clear();
-        _knownActiveDevelopers.Clear();
-        _hasLoadedActivity = false;
     }
 
     private void SetStatus(TrayHealthState state, string statusText)
@@ -312,7 +362,10 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
     private void BuildMenu()
     {
-        _signInItem.Visible = !_config.HasCredentials();
+        var rejected = _session is not null && _rejectedSessionKey == _session.Key;
+        _signInItem.Visible = rejected || !_config.HasCredentials();
+        _signInItem.Text = rejected ? "Sign In Again..." : "Sign In...";
+        _summaryItem.Checked = _config.TeamSummary;
 
         _tasksItem.Text = $"My Tasks ({_myTasks.Count})";
         FillMenu(_tasksItem, "No open tasks assigned to you", _myTasks.Select(task =>
@@ -430,8 +483,11 @@ internal sealed class TrayApplicationContext : ApplicationContext
         => ShowDialogOnce(() =>
         {
             using var form = new LoginForm(addServer);
-            if (form.ShowDialog() == DialogResult.OK)
-                RefreshAll();
+            if (form.ShowDialog() != DialogResult.OK)
+                return;
+
+            RefreshAll();
+            Notify("You are signed in", "Alerts from your team will appear here.", ToolTipIcon.Info, () => OpenInBrowser(_config.ServerUrl));
         });
 
     private async Task AddRepositoryAsync()
@@ -567,6 +623,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             _isDisposed = true;
             _shutdown.Cancel();
             _timer.Dispose();
+            _summaryTimer.Dispose();
             CloseSession();
             _notifyIcon.Dispose();
             _contextMenu.Dispose();

@@ -37,6 +37,9 @@ public class CliConfig : ServerProfile
 {
     public List<ServerProfile> OtherServers { get; set; } = [];
 
+    /// <summary>Whether the tray shows a summary of the team's work every 10 minutes.</summary>
+    public bool TeamSummary { get; set; } = true;
+
     /// <summary>Makes a server the one in use and keeps the previous one. An unknown address starts without an account.</summary>
     public void UseServer(string serverUrl)
     {

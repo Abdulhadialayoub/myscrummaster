@@ -108,6 +108,22 @@ public record CreatedPatResponseDto(
     DateTime ExpiresAtUtc
 );
 
+/// <param name="CodeChallenge">Base64url SHA-256 of a secret that never leaves the app that asks to connect.</param>
+public record ApproveDeviceRequestDto(
+    string CodeChallenge,
+    string DeviceName
+);
+
+public record ApproveDeviceResponseDto(
+    string Code,
+    DateTime ExpiresAtUtc
+);
+
+public record ConnectDeviceRequestDto(
+    string Code,
+    string CodeVerifier
+);
+
 public record PatSummaryDto(
     Guid Id,
     string Name,

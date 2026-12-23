@@ -97,7 +97,8 @@ public partial class ProjectPlanService(
             LinkedBranch = string.IsNullOrWhiteSpace(request.LinkedBranch) ? null : request.LinkedBranch.Trim(),
             TargetFilesJson = JsonSerializer.Serialize(normalizedFiles),
             CreatedAtUtc = utcNow,
-            UpdatedAtUtc = utcNow
+            UpdatedAtUtc = utcNow,
+            UpdatedByEmail = requesterEmail
         };
 
         await planRepository.AddAsync(entity, cancellationToken);
@@ -215,7 +216,8 @@ public partial class ProjectPlanService(
                 Priority = priority,
                 TargetFilesJson = JsonSerializer.Serialize(targetFiles),
                 CreatedAtUtc = utcNow,
-                UpdatedAtUtc = utcNow
+                UpdatedAtUtc = utcNow,
+                UpdatedByEmail = requesterEmail
             });
         }
 
@@ -245,6 +247,7 @@ public partial class ProjectPlanService(
                 }
 
                 item.UpdatedAtUtc = utcNow;
+                item.UpdatedByEmail = requesterEmail;
                 await planRepository.UpdateAsync(item, cancellationToken);
             }
 
@@ -385,6 +388,7 @@ public partial class ProjectPlanService(
         }
 
         existing.UpdatedAtUtc = timeProvider.GetUtcNow().UtcDateTime;
+        existing.UpdatedByEmail = actorEmail;
         var updated = await planRepository.UpdateAsync(existing, cancellationToken);
         if (updated is null)
             return ServiceResult<PlanItemDto>.NotFound(ApiErrorCodes.PlanItemNotFound, "Plan item not found.");
@@ -559,7 +563,8 @@ public partial class ProjectPlanService(
             e.CreatedAtUtc,
             e.UpdatedAtUtc,
             e.Milestone,
-            e.Section);
+            e.Section,
+            e.UpdatedByEmail);
     }
 
     [GeneratedRegex(@"^[-*]\s*\[([ xX/~])\]\s+(.+)$")]

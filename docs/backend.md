@@ -43,7 +43,7 @@ In Development, the server applies database migrations when it starts. Do not po
 | An endpoint | `MSM.UI/Controllers/`: validate, call one service, return `ToActionResult` |
 | A table or column | `MSM.DAL/Entities/`, then an EF Core migration |
 
-Register new services in `MSM.UI/Program.cs`.
+Register new services in `MSM.UI/Program.cs`. Validators are registered automatically.
 
 ## Reuse Before You Write
 

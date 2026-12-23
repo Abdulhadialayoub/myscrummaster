@@ -76,7 +76,18 @@ Only needed if you do not use `msm setup`. Claude, Cursor, and Antigravity forma
 
 ## Tray App
 
-The one-line installer on the **CLI & Tray** page saves the server address and adds **MyScrumMaster Tray** to the Start menu. If you downloaded `msm-tray.exe` by itself, type the address in its sign-in window. Open it, paste a token, then choose **Repositories > Add Repository**. It alerts you when a conflict touches your files. Connecting AI tools from its menu needs `msm.exe` in the same folder.
+The one-line installer on the **CLI & Tray** page saves the server address and adds **MyScrumMaster Tray** to the Start menu. If you downloaded `msm-tray.exe` by itself, type the address in its sign-in window. Open it, click **Sign in with browser**, and approve on the website; you can also paste a token. Then choose **Repositories > Add Repository**. Connecting AI tools from its menu needs `msm.exe` in the same folder.
+
+### Notifications
+
+| Windows notification | When |
+| :--- | :--- |
+| Someone is editing the same file as you | At once |
+| Teammates who started working, new tasks, and tasks that changed status | One summary every 10 minutes, only if something happened. Your own changes are left out |
+| Your sign-in is about to end | 3 days and 1 day before the token expires |
+| You were signed out: the token expired or was removed, or the account was disabled | Within about a minute |
+
+Click a sign-in notification to sign in again. Turn the summary off with **Team Summary Every 10 Minutes** in the menu. Windows can hide notifications while Do Not Disturb is on.
 
 ### More Than One Server
 

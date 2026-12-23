@@ -1,4 +1,6 @@
 using System.IdentityModel.Tokens.Jwt;
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.Extensions.Options;
 using MSM.BL.Concrete;
 using MSM.BL.Helpers;
@@ -526,5 +528,24 @@ public class AuthServiceTests
         var verifyLegacy = await service.VerifyTwoFactorLoginAsync(
             new VerifyTwoFactorLoginRequestDto(challenge, legacyCode));
         Assert.True(verifyLegacy.IsSuccess);
+    }
+
+    [Fact]
+    public async Task ConnectDevice_NeedsTheVerifier_AndExpires()
+    {
+        var (service, _, _, _, time) = CreateSut();
+        var user = (await service.RegisterAsync(new RegisterRequestDto("dev@company.com", TestSecrets.Get("user"), "Dev"))).Value!.User;
+        var verifier = TestSecrets.Get("a-long-verifier-for-this-test");
+        var challenge = Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(verifier))).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        var approval = (await service.ApproveDeviceAsync(user.Id, new ApproveDeviceRequestDto(challenge, "My PC"))).Value!;
+
+        Assert.False((await service.ConnectDeviceAsync(new ConnectDeviceRequestDto(approval.Code, verifier + "x"))).IsSuccess);
+
+        var created = (await service.ConnectDeviceAsync(new ConnectDeviceRequestDto(approval.Code, verifier))).Value!;
+        Assert.Equal("Tray on My PC", created.Name);
+        Assert.Equal(user.Id, (await service.ValidatePatAsync(created.PlainTextToken))?.Id);
+
+        time.Advance(TimeSpan.FromMinutes(3));
+        Assert.False((await service.ConnectDeviceAsync(new ConnectDeviceRequestDto(approval.Code, verifier))).IsSuccess);
     }
 }

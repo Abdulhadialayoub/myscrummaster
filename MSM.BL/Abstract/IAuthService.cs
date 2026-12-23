@@ -12,6 +12,8 @@ public interface IAuthService
     Task<UserProfileDto?> GetProfileAsync(Guid developerId, string? email, string authMethod, CancellationToken cancellationToken = default);
     Task<ServiceResult<UserProfileDto>> UpdateProfileAsync(Guid developerId, UpdateProfileRequestDto request, string? fallbackEmail = null, string authMethod = "jwt", CancellationToken cancellationToken = default);
     Task<ServiceResult<CreatedPatResponseDto>> CreatePatAsync(Guid developerId, CreatePatRequestDto request, string? fallbackEmail = null, CancellationToken cancellationToken = default);
+    Task<ServiceResult<ApproveDeviceResponseDto>> ApproveDeviceAsync(Guid developerId, ApproveDeviceRequestDto request, CancellationToken cancellationToken = default);
+    Task<ServiceResult<CreatedPatResponseDto>> ConnectDeviceAsync(ConnectDeviceRequestDto request, CancellationToken cancellationToken = default);
     Task<List<PatSummaryDto>> ListPatsAsync(Guid developerId, string? fallbackEmail = null, CancellationToken cancellationToken = default);
     Task<bool> RevokePatAsync(Guid requesterDeveloperId, Guid tokenId, bool isAdmin, CancellationToken cancellationToken = default);
     Task<DeveloperEntity?> ValidatePatAsync(string rawToken, CancellationToken cancellationToken = default);
