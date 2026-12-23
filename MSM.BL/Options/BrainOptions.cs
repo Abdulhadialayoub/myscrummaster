@@ -23,7 +23,7 @@ public class BrainOptions
 
     public bool SeedDefaultAdmin { get; set; }
     public string DefaultAdminEmail { get; set; } = "admin@msm.local";
-    public string DefaultAdminPassword { get; set; } = "REDACTED";
+    public string DefaultAdminPassword { get; set; } = string.Empty;
 
     public bool AutoMigrate { get; set; }
     public bool TrustForwardedHeaders { get; set; }
@@ -51,10 +51,10 @@ public class BrainOptions
                 "Production requires Brain:JwtSigningKey to be a unique secret of at least 32 UTF-8 bytes (default dev key is not allowed).");
         }
 
-        if (SeedDefaultAdmin && string.Equals(DefaultAdminPassword, "REDACTED", StringComparison.Ordinal))
+        if (SeedDefaultAdmin && DefaultAdminPassword.Trim().Length < 12)
         {
             throw new InvalidOperationException(
-                "Production cannot enable Brain:SeedDefaultAdmin with the default development password.");
+                "Production requires Brain:DefaultAdminPassword to have at least 12 characters when Brain:SeedDefaultAdmin is enabled.");
         }
     }
 }

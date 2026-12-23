@@ -480,7 +480,8 @@ public class AuthService(
 
     public async Task EnsureDefaultAdminAsync(CancellationToken cancellationToken = default)
     {
-        if (!_options.SeedDefaultAdmin)
+        // Without a configured password there is no seeded account; the first registered user becomes Admin instead.
+        if (!_options.SeedDefaultAdmin || string.IsNullOrWhiteSpace(_options.DefaultAdminPassword))
             return;
 
         var count = await developerRepository.CountAsync(cancellationToken);

@@ -6,7 +6,7 @@ namespace MSM.DAL.Concrete;
 public sealed class MsmDbContextFactory : IDesignTimeDbContextFactory<MsmDbContext>
 {
     private const string DefaultDesignTimeConnection =
-        "Host=localhost;Port=5432;Database=msm_brain;Username=msm;Password=REDACTED";
+        "Host=localhost;Port=5432;Database=msm_brain;Username=msm";
 
     public MsmDbContext CreateDbContext(string[] args)
     {

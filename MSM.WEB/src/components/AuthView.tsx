@@ -522,27 +522,7 @@ export function AuthView({
             <div className="mt-5 rounded-lg border border-white/[0.06] bg-[#09090B] px-3 py-2.5 text-[11px] text-zinc-500">
               <div>
                 The first registered account automatically receives the <span className="text-zinc-300">Admin</span> role.
-                {Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV) && (
-                  <>
-                    {' '}
-                    Dev test account: <code className="font-mono text-zinc-300">admin@msm.local</code> /{' '}
-                    <code className="font-mono text-zinc-300">REDACTED</code>
-                  </>
-                )}
               </div>
-              {Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV) && mode === 'login' && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEmail('admin@msm.local');
-                    setPassword('REDACTED');
-                    setError(null);
-                  }}
-                  className="mt-2 inline-flex items-center rounded-md border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-white/[0.15] hover:bg-white/[0.07] hover:text-white"
-                >
-                  Fill demo credentials
-                </button>
-              )}
             </div>
           )}
         </SpotlightCard>

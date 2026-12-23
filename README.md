@@ -124,7 +124,7 @@ The platform uses a **"Lightweight Local CLI/Watcher + Central .NET 10 Backend (
 * **Developer Mapping:** Maps webhook payload fields (`pushedBy.uniqueName` / `createdBy.uniqueName`) to local developer sessions.
 
 ### 4.3. Security & Authentication (JWT + Personal PAT + RBAC)
-* **Web Dashboard (JWT):** `/api/auth/register` and `/api/auth/login` issue HS256-signed JWTs; the first registered user receives the `Admin` role and subsequent users receive `Developer` (optional dev-only `admin@msm.local` seed when enabled).
+* **Web Dashboard (JWT):** `/api/auth/register` and `/api/auth/login` issue HS256-signed JWTs; the first registered user receives the `Admin` role and subsequent users receive `Developer` (optional dev-only `admin@msm.local` seed when `Brain:DefaultAdminPassword` is set in User Secrets).
 * **CLI & MCP (Personal PAT):** Generate `msm_pat_...` tokens from the Dashboard **CLI & Tokens (PAT)** tab or `/api/auth/tokens`. Only the **`SHA-256` hash** is stored in the database; the raw token is shown once upon creation.
 * **Anti-Spoofing:** When `/api/brain/*` endpoints authenticate via JWT or PAT, developer identity is extracted strictly from verified token claims rather than the request body.
 * **SignalR & API Hardening:** `/hubs/project-brain` requires `[Authorize]`; `FluentValidation`, RFC 7807 `ProblemDetails` (`X-Correlation-Id`), constant-time webhook secret validation, `AllowedOrigins` CORS, and Rate Limiting are enforced.
@@ -244,22 +244,15 @@ public record ActiveFileDto(
 When `ConnectionStrings:Postgres` and `ConnectionStrings:Redis` are left empty, `MSM.UI` runs out of the box **in-memory with zero external infrastructure**. To run with persistent PostgreSQL (`pgvector`) and Redis:
 
 ```bash
+# Set POSTGRES_PASSWORD in .env first (see .env.example)
 docker compose up -d
 ```
 
-Then configure connection strings in `MSM.UI/appsettings.Development.json` (or `.NET User Secrets`):
+Then store the connection strings in `.NET User Secrets`, never in a tracked file:
 
-```json
-{
-  "ConnectionStrings": {
-    "Postgres": "Host=localhost;Port=5432;Database=msm_brain;Username=msm;Password=REDACTED",
-    "Redis": "localhost:6379"
-  },
-  "Brain": {
-    "ApiKey": "REDACTED",
-    "WebhookSecret": "REDACTED"
-  }
-}
+```bash
+dotnet user-secrets set "ConnectionStrings:Postgres" "Host=localhost;Port=5432;Database=msm_brain;Username=msm;Password=<your-password>" --project MSM.UI
+dotnet user-secrets set "ConnectionStrings:Redis" "localhost:6379" --project MSM.UI
 ```
 
 ### 2. Run the Central Server (`MSM.UI`)

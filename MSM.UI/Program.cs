@@ -320,7 +320,7 @@ public class Program
                 app.Logger.LogInformation("PostgreSQL EF Core migrations applied successfully.");
             }
 
-            if (brainOptions.SeedDefaultAdmin)
+            if (brainOptions.SeedDefaultAdmin && !string.IsNullOrWhiteSpace(brainOptions.DefaultAdminPassword))
             {
                 var authService = scope.ServiceProvider.GetRequiredService<IAuthService>();
                 await authService.EnsureDefaultAdminAsync();

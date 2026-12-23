@@ -30,7 +30,7 @@ Open `.env` and replace at least the following values with strong secrets:
 * `BRAIN_PUBLIC_URL`: Public browser URL (e.g., `https://brain.company.com` or `http://localhost:8080`)
 
 > [!IMPORTANT]
-> In `Production`, `MSM.UI` **fails fast** on startup if the default development key (`MSM_DEV_ONLY_...`) is used or if `JwtSigningKey` is shorter than 32 bytes. `SeedDefaultAdmin` is also disabled—no demo data or default `REDACTED` account is created.
+> In `Production`, `MSM.UI` **fails fast** on startup if the default development key (`MSM_DEV_ONLY_...`) is used or if `JwtSigningKey` is shorter than 32 bytes. `SeedDefaultAdmin` is also disabled—no demo data or default admin account is created.
 
 ### 1.2. Build and Start Services
 

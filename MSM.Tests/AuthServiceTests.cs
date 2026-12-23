@@ -102,6 +102,24 @@ public class AuthServiceTests
     }
 
     [Fact]
+    public async Task EnsureDefaultAdmin_CreatesNoAccount_WhenPasswordIsNotConfigured()
+    {
+        var devs = new InMemoryDeveloperRepository();
+        var service = new AuthService(
+            devs,
+            new InMemoryPersonalAccessTokenRepository(),
+            new InMemoryPasswordResetRepository(),
+            new FakeEmailSender(),
+            Options.Create(new BrainOptions { SeedDefaultAdmin = true }),
+            Options.Create(new SmtpOptions()),
+            new FakeTimeProvider(DateTimeOffset.UnixEpoch));
+
+        await service.EnsureDefaultAdminAsync();
+
+        Assert.Equal(0, await devs.CountAsync());
+    }
+
+    [Fact]
     public async Task EnsureDefaultAdmin_UsesDeterministicId_AndStaleAccountReturnsSessionInvalid()
     {
         var devs = new InMemoryDeveloperRepository();
@@ -111,6 +129,7 @@ public class AuthServiceTests
         var options = Options.Create(new BrainOptions
         {
             SeedDefaultAdmin = true,
+            DefaultAdminPassword = $"Test-{Guid.NewGuid():N}",
             JwtSigningKey = "REDACTED"
         });
         var service = new AuthService(

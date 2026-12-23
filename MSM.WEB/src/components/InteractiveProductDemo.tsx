@@ -1210,14 +1210,14 @@ export function InteractiveProductDemo() {
                     <div className="px-2.5 py-1.5 text-[11px] text-zinc-500">
                       {trayConflictMode
                         ? 'MSM · 1 file conflict (AuthService.cs)'
-                        : 'MSM · Connected (3 members · Watcher: MyScrumMasterApi)'}
+                        : 'MSM · Connected (3 members · Watcher: myscrummaster)'}
                     </div>
                     <div className="my-1 h-px bg-white/[0.06]" />
                     <div className="rounded-lg bg-white/[0.05] px-2.5 py-1.5 text-zinc-100">
                       Open Dashboard
                     </div>
                     <div className="px-2.5 py-1.5 text-zinc-300">
-                      Watcher Active (MyScrumMasterApi)
+                      Watcher Active (myscrummaster)
                     </div>
                     <div className="flex items-center justify-between px-2.5 py-1.5 text-zinc-300">
                       <span>Sound Alerts</span>
