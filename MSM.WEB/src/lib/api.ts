@@ -21,6 +21,7 @@ import type {
   TwoFactorStatusDto,
   UserProfileDto,
 } from './types';
+import { apiBase } from './serverUrl';
 
 export class ApiError extends Error {
   status: number;
@@ -107,7 +108,7 @@ async function requestJson<T>(
 
   let response: Response;
   try {
-    response = await fetch(url, { ...options, headers });
+    response = await fetch(apiBase + url, { ...options, headers });
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') {
       throw err;

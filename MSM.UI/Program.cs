@@ -85,7 +85,8 @@ public class Program
         builder.Services.AddSignalR();
 
         var allowedOrigins = msmOptions.AllowedOrigins is { Length: > 0 }
-            ? msmOptions.AllowedOrigins
+            // Browsers send the origin without a trailing slash.
+            ? msmOptions.AllowedOrigins.Select(origin => origin.Trim().TrimEnd('/')).ToArray()
             : builder.Environment.IsDevelopment()
                 ? ["http://localhost:5173", "http://localhost:3000"]
                 : [];

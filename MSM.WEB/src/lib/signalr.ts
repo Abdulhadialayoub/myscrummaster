@@ -7,6 +7,7 @@ import type {
   ProjectMemberEventDto,
   TaskClaimResponseDto,
 } from './types';
+import { apiBase } from './serverUrl';
 
 export interface TeamHubCallbacks {
   onStateChange: (state: HubState) => void;
@@ -23,7 +24,7 @@ export function createTeamHubConnection(
   callbacks: TeamHubCallbacks
 ): signalR.HubConnection {
   const connection = new signalR.HubConnectionBuilder()
-    .withUrl('/hubs/team', {
+    .withUrl(`${apiBase}/hubs/team`, {
       accessTokenFactory: () => token,
     })
     .withAutomaticReconnect()

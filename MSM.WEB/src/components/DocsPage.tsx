@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { AGENTS, AgentIcon } from './AgentIcon';
 import { SpotlightCard } from './reactbits/SpotlightCard';
+import { serverOrigin } from '../lib/serverUrl';
 
 type DocSectionKey = 'quickstart' | 'privacy' | 'mcp' | 'cli' | 'production';
 
@@ -32,13 +33,6 @@ const SECTIONS: { key: DocSectionKey; label: string; icon: typeof Rocket }[] = [
 export function DocsContent({ onOpenDownloads, onOpenHelp }: DocsContentProps) {
   const [activeSection, setActiveSection] = useState<DocSectionKey>('quickstart');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
-
-  const serverOrigin =
-    typeof window !== 'undefined'
-      ? window.location.port === '5173'
-        ? 'http://localhost:5126'
-        : window.location.origin
-      : 'http://localhost:5126';
 
   async function copy(key: string, text: string) {
     try {

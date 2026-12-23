@@ -16,6 +16,7 @@ import { formatDate } from '../lib/format';
 import { api, ApiError } from '../lib/api';
 import type { CreatedPatResponseDto, NotifyFn, PatSummaryDto } from '../lib/types';
 import { SpotlightCard } from './reactbits/SpotlightCard';
+import { serverOrigin } from '../lib/serverUrl';
 
 interface TokensPanelProps {
   token: string;
@@ -131,9 +132,6 @@ export function TokensPanel({
       onNotify?.('Clipboard copy was blocked by the browser.', 'error');
     }
   }
-
-  const serverOrigin =
-    window.location.port === '5173' ? 'http://localhost:5126' : window.location.origin;
 
   return (
     <div className="grid gap-5 xl:grid-cols-12">

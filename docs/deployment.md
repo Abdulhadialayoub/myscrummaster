@@ -178,3 +178,25 @@ If the site shows `HTTP Error 500.30`, the app stopped while starting. Usual cau
 Password reset needs an external mail service (`Smtp__Host`, `Smtp__Port`, `Smtp__Username`, `Smtp__Password`, `Smtp__FromAddress`). Without it, the reset page says that email is not configured.
 
 If removing a member or saving Azure DevOps settings returns `405`, the host has the IIS WebDAV module turned on; ask its support to turn it off for the site.
+
+---
+
+## 9. Website on Vercel, API on Another Host
+
+By default the API also serves the website, and nothing here is needed. To host the website on Vercel instead:
+
+1. In Vercel, import the repository and set **Root Directory** to `MSM.WEB`. `vercel.json` holds the rest.
+2. Add one environment variable in Vercel, then deploy:
+
+   | Name | Value |
+   |---|---|
+   | `VITE_API_URL` | The API address, e.g. `https://msm-api.example.com` |
+
+   It is built into the website and public, so never put a secret in it. Deploy again after you change it.
+3. On the API host, allow the website and restart the API:
+
+   | Name | Value |
+   |---|---|
+   | `Msm__AllowedOrigins__0` | The website address, e.g. `https://msm.vercel.app` |
+
+Keep `Msm__PublicUrl` set to the **API** address: `msm`, the tray app, and the installer connect there. Preview deployments have other addresses, so the API refuses them unless you add each one as `Msm__AllowedOrigins__1` and so on.

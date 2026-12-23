@@ -72,6 +72,7 @@ Target: **0 Warnings, 0 Errors** and all tests (`MSM.Tests`) passing.
   - `src/hooks/`: Custom React hooks (`useLiveUpdates.ts`, `useTeamAlerts.ts`, `useSmoothScroll.ts`).
   - `src/lib/api.ts`: Centralizes all HTTP requests through `requestJson` and `ApiError`; avoid scattered `fetch` calls in components.
   - `src/lib/format.ts`: Shared date and initials formatting.
+  - `src/lib/serverUrl.ts`: Address of the API (`VITE_API_URL`, or the same site).
   - `src/lib/navigation.ts`: Page paths, tab names, and browser storage keys.
   - `src/lib/signalr.ts`: Live SignalR connection management.
   - `src/lib/types.ts`: TypeScript mirrors of backend DTOs and enum normalizer functions (`normalizeActivityStatus`, `normalizeOverlapStatus`).

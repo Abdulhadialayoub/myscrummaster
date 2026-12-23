@@ -6,6 +6,7 @@ import { ThemeToggleButton } from './ThemeToggleButton';
 import { AuroraBackground } from './reactbits/AuroraBackground';
 import { ShinyText } from './reactbits/ShinyText';
 import { useSmoothScroll } from '../hooks/useSmoothScroll';
+import { serverOrigin } from '../lib/serverUrl';
 
 export type PublicPageKey = 'home' | 'download' | 'docs' | 'help';
 
@@ -419,7 +420,7 @@ export function PublicLayout({
                 <a href="/downloads/msm-tray-win-x64.exe" download="msm-tray.exe" className="transition hover:text-zinc-200">
                   msm-tray.exe (System Tray)
                 </a>
-                <a href="/install.ps1" target="_blank" rel="noreferrer" className="transition hover:text-zinc-200">
+                <a href={`${serverOrigin}/install.ps1`} target="_blank" rel="noreferrer" className="transition hover:text-zinc-200">
                   install.ps1 (PowerShell)
                 </a>
               </div>

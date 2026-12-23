@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { BookOpen, Download, HelpCircle, Search } from 'lucide-react';
 import { SpotlightCard } from './reactbits/SpotlightCard';
+import { serverOrigin } from '../lib/serverUrl';
 
 type HelpCategory =
   | 'All'
@@ -62,7 +63,7 @@ const FAQ_ITEMS: FaqItem[] = [
     question: 'How do I verify that PostgreSQL is connected?',
     answer:
       'Once the backend is running, call the /health/ready endpoint. If storageMode reports "PostgreSQL+pgvector" and status is "ready", the database connection is healthy.',
-    tip: 'GET http://localhost:5126/health/ready',
+    tip: `GET ${serverOrigin}/health/ready`,
   },
   {
     category: 'Server & DB',

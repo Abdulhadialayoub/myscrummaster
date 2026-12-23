@@ -4,6 +4,7 @@ import { copyText as writeToClipboard } from '../lib/clipboard';
 import { api, ApiError } from '../lib/api';
 import type { DownloadInfoDto } from '../lib/types';
 import { SpotlightCard } from './reactbits/SpotlightCard';
+import { serverOrigin } from '../lib/serverUrl';
 
 type IdeKey = 'antigravity' | 'cursor' | 'claude' | 'codex' | 'opencode' | 'all';
 type OutputTab = 'quick' | 'steps' | 'config';
@@ -75,13 +76,6 @@ export function DownloadsAndSetupPanel({
       setCreatingPat(false);
     }
   }
-
-  const serverOrigin =
-    typeof window !== 'undefined'
-      ? window.location.port === '5173'
-        ? 'http://localhost:5126'
-        : window.location.origin
-      : 'http://localhost:5126';
 
   const normalizedExe = msmExePath.trim() || 'msm';
   const normalizedRepo = repoPath.trim() || '.';

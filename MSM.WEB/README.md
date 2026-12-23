@@ -36,6 +36,7 @@ When a page grows past a few hundred lines, move its parts into a folder like `p
 | Need | Use |
 | :--- | :--- |
 | Call the API | A function in `lib/api.ts`; never `fetch` in a component |
+| Show or use the server address | `lib/serverUrl.ts`; never `window.location.origin` |
 | Types for API data | `lib/types.ts` |
 | Format a date or a user's initials | `lib/format.ts` |
 | AI agent names and logos | `components/AgentIcon.tsx` |
@@ -66,3 +67,7 @@ npm.cmd test
 ```
 
 Tests use Vitest and Testing Library and live next to the file they cover (`*.test.ts`, `*.test.tsx`). Use `mockApi()` and the sample data in `src/test/helpers.ts`; no server is needed. Tests do not check layout, drag feel, or real browsers, so also try your change in the browser.
+
+## Hosting It Apart From the API
+
+Requests go to the same address as the website unless `VITE_API_URL` is set at build time. See the [deployment guide](../docs/deployment.md), section 9.
