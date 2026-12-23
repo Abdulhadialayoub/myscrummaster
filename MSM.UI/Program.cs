@@ -383,8 +383,13 @@ public class Program
             app.UseHttpsRedirection();
         }
 
-        app.UseDefaultFiles();
-        app.UseStaticFiles();
+        var websiteUrl = msmOptions.WebsiteUrl?.Trim().TrimEnd('/');
+        var servesWebsite = string.IsNullOrEmpty(websiteUrl);
+        if (servesWebsite)
+        {
+            app.UseDefaultFiles();
+            app.UseStaticFiles();
+        }
 
         app.UseCors();
         app.UseMiddleware<WebhookAuthMiddleware>();
@@ -397,7 +402,11 @@ public class Program
         app.MapFallback("/api/{**path}", () => Results.Problem(statusCode: StatusCodes.Status404NotFound));
 
         var webRoot = app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot");
-        if (File.Exists(Path.Combine(webRoot, "index.html")))
+        if (!servesWebsite)
+        {
+            app.MapFallback((HttpRequest request) => Results.Redirect($"{websiteUrl}{request.Path.ToUriComponent()}{request.QueryString}"));
+        }
+        else if (File.Exists(Path.Combine(webRoot, "index.html")))
         {
             app.MapFallbackToFile("index.html");
         }

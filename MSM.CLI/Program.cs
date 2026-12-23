@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Text;
 using MSM.CLI.Concrete;
 using MSM.CLI.Config;
@@ -14,6 +16,8 @@ public static class Program
         if (args.Length == 0 || args[0] is "--help" or "-h" or "help")
         {
             PrintHelp();
+            if (args.Length == 0 && OwnsConsoleWindow())
+                OpenTrayOrExplain();
             return 0;
         }
 
@@ -278,6 +282,28 @@ public static class Program
             }
         }
         return result;
+    }
+
+    /// <summary>True when msm.exe was opened with a double-click, so its window closes as soon as it ends.</summary>
+    private static bool OwnsConsoleWindow()
+        => OperatingSystem.IsWindows() && !Console.IsInputRedirected && GetConsoleProcessList(new uint[2], 2) == 1;
+
+    [DllImport("kernel32.dll")]
+    private static extern uint GetConsoleProcessList(uint[] processIds, uint count);
+
+    private static void OpenTrayOrExplain()
+    {
+        var trayPath = Path.Combine(AppContext.BaseDirectory, "msm-tray.exe");
+        if (File.Exists(trayPath))
+        {
+            Process.Start(new ProcessStartInfo(trayPath) { UseShellExecute = true });
+            return;
+        }
+
+        Console.WriteLine();
+        Console.WriteLine("msm.exe runs from a terminal and is used by your AI tools. For an app with a window, download msm-tray.exe.");
+        Console.WriteLine("Press any key to close.");
+        Console.ReadKey(intercept: true);
     }
 
     private static int UnknownCommand(string command)

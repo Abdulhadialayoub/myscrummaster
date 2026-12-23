@@ -19,6 +19,9 @@ public class MsmOptions
 
     public string[] AllowedOrigins { get; set; } = [];
     public string? PublicUrl { get; set; }
+
+    /// <summary>Set only when the website is hosted apart from the API. Page visits here are then sent there.</summary>
+    public string? WebsiteUrl { get; set; }
     public string[] KnownProxies { get; set; } = [];
 
     public bool SeedDefaultAdmin { get; set; }
@@ -55,6 +58,15 @@ public class MsmOptions
         {
             throw new InvalidOperationException(
                 "Production requires Msm__DefaultAdminPassword to have at least 12 characters when Msm__SeedDefaultAdmin is enabled.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(WebsiteUrl)
+            && (!Uri.TryCreate(WebsiteUrl, UriKind.Absolute, out var website)
+                || website.Scheme is not ("http" or "https")
+                || (Uri.TryCreate(PublicUrl, UriKind.Absolute, out var api) && api.Authority == website.Authority)))
+        {
+            throw new InvalidOperationException(
+                "Msm__WebsiteUrl must be a full http(s) address on a different host than Msm__PublicUrl.");
         }
     }
 }

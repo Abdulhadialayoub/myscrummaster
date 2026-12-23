@@ -269,48 +269,11 @@ args = ["mcp-serve", "--repo", ${JSON.stringify(normalizedRepo)}]`,
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/[0.08] bg-[#09090B] text-zinc-200">
-                  <Terminal className="h-4 w-4" />
-                </div>
-                <div>
-                  <h2 className="text-sm font-semibold text-zinc-100">MSM CLI (`msm.exe`)</h2>
-                  <p className="text-xs text-zinc-500">Read-only Git Watcher + MCP stdio Server</p>
-                </div>
-              </div>
-              <span className="rounded-md border border-white/[0.08] bg-[#09090B] px-2 py-0.5 font-mono text-[11px] text-zinc-400">
-                {downloadInfo?.cliAvailable ? formatBytesToMb(downloadInfo.cliSizeBytes) : 'win-x64'}
-              </span>
-            </div>
-
-            <p className="mt-3 text-xs leading-relaxed text-zinc-400">
-              Runs standalone even on machines without the .NET SDK installed. Sends only local{' '}
-              <code className="font-mono text-zinc-300">.git/HEAD</code> and{' '}
-              <code className="font-mono text-zinc-300">git diff --numstat</code> metadata to the
-              server and exposes 8 MCP tools to your AI agent.
-            </p>
-          </div>
-
-          <div className="mt-5">
-            <a
-              href={`${serverOrigin}/downloads/msm-win-x64.exe`}
-              download="msm.exe"
-              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-zinc-100 px-4 py-2 text-xs font-medium text-zinc-950 transition hover:bg-white"
-            >
-              <Download className="h-3.5 w-3.5" />
-              Download msm.exe
-            </a>
-          </div>
-        </SpotlightCard>
-
-        <SpotlightCard className="flex flex-col justify-between p-5">
-          <div>
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/[0.08] bg-[#09090B] text-zinc-200">
                   <AppWindow className="h-4 w-4" />
                 </div>
                 <div>
                   <h2 className="text-sm font-semibold text-zinc-100">Windows System Tray (`msm-tray.exe`)</h2>
-                  <p className="text-xs text-zinc-500">System Tray Live Status &amp; Conflict Alerts</p>
+                  <p className="text-xs text-zinc-500">The app to open: live status and conflict alerts</p>
                 </div>
               </div>
               <span className="rounded-md border border-white/[0.08] bg-[#09090B] px-2 py-0.5 font-mono text-[11px] text-zinc-400">
@@ -343,10 +306,47 @@ args = ["mcp-serve", "--repo", ${JSON.stringify(normalizedRepo)}]`,
             <a
               href={`${serverOrigin}/downloads/msm-tray-win-x64.exe`}
               download="msm-tray.exe"
-              className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-white/[0.10] bg-white/[0.03] px-4 py-2 text-xs font-medium text-zinc-200 transition hover:border-white/[0.16] hover:bg-white/[0.07]"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-zinc-100 px-4 py-2 text-xs font-medium text-zinc-950 transition hover:bg-white"
             >
               <Download className="h-3.5 w-3.5" />
               Download msm-tray.exe
+            </a>
+          </div>
+        </SpotlightCard>
+
+        <SpotlightCard className="flex flex-col justify-between p-5">
+          <div>
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/[0.08] bg-[#09090B] text-zinc-200">
+                  <Terminal className="h-4 w-4" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-semibold text-zinc-100">MSM CLI (`msm.exe`)</h2>
+                  <p className="text-xs text-zinc-500">For the terminal and your AI tools, no window</p>
+                </div>
+              </div>
+              <span className="rounded-md border border-white/[0.08] bg-[#09090B] px-2 py-0.5 font-mono text-[11px] text-zinc-400">
+                {downloadInfo?.cliAvailable ? formatBytesToMb(downloadInfo.cliSizeBytes) : 'win-x64'}
+              </span>
+            </div>
+
+            <p className="mt-3 text-xs leading-relaxed text-zinc-400">
+              Runs standalone even on machines without the .NET SDK installed. Sends only local{' '}
+              <code className="font-mono text-zinc-300">.git/HEAD</code> and{' '}
+              <code className="font-mono text-zinc-300">git diff --numstat</code> metadata to the
+              server and exposes 8 MCP tools to your AI agent.
+            </p>
+          </div>
+
+          <div className="mt-5">
+            <a
+              href={`${serverOrigin}/downloads/msm-win-x64.exe`}
+              download="msm.exe"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-white/[0.10] bg-white/[0.03] px-4 py-2 text-xs font-medium text-zinc-200 transition hover:border-white/[0.16] hover:bg-white/[0.07]"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Download msm.exe
             </a>
           </div>
         </SpotlightCard>

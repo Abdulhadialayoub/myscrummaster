@@ -208,5 +208,6 @@ By default the API also serves the website, and nothing here is needed. To host 
    | Name | Value |
    |---|---|
    | `Msm__AllowedOrigins__0` | The website address, e.g. `https://msm.vercel.app` |
+   | `Msm__WebsiteUrl` | The same website address. Visitors who open the API address are sent there, so only one website is in use |
 
 Keep `Msm__PublicUrl` set to the **API** address: `msm`, the tray app, and the installer connect there. Preview deployments have other addresses, so the API refuses them unless you add each one as `Msm__AllowedOrigins__1` and so on.

@@ -244,6 +244,14 @@ public class ApiSecurityTests
             SeedDefaultAdmin = false
         };
         validProductionOptions.ValidateForEnvironment(isProduction: true);
+
+        validProductionOptions.PublicUrl = "https://api.example.com";
+        validProductionOptions.WebsiteUrl = "https://www.example.com";
+        validProductionOptions.ValidateForEnvironment(isProduction: true);
+
+        // The API address itself would redirect visitors in a loop.
+        validProductionOptions.WebsiteUrl = "https://api.example.com/";
+        Assert.Throws<InvalidOperationException>(() => validProductionOptions.ValidateForEnvironment(isProduction: true));
     }
 
     [Fact]
