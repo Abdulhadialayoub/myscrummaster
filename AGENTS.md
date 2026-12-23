@@ -67,10 +67,12 @@ Target: **0 Warnings, 0 Errors** and all tests (`MSM.Tests`) passing.
 - **Code Format**: 2-space indentation, functional components, and explicit TypeScript interfaces/types.
 - **Folders**:
   - `src/components/`: Page and panel components (`LandingPage.tsx`, `DownloadsAndSetupPanel.tsx`, `DocsPage.tsx`, `HelpPage.tsx`, `LiveRadarPanel.tsx`, etc.).
+  - `src/components/dashboard/`, `plan/`, `demo/`: Parts of one large page (sidebar and header, plan board and drawers, landing demo). Split a page that grows past a few hundred lines the same way.
   - `src/components/reactbits/`: Reusable visual effect and UI components (`AuroraBackground.tsx`, `SpotlightCard.tsx`, `SlideOverDrawer.tsx`, etc.).
-  - `src/hooks/`: Custom React hooks (`useSmoothScroll.ts`).
+  - `src/hooks/`: Custom React hooks (`useLiveUpdates.ts`, `useTeamAlerts.ts`, `useSmoothScroll.ts`).
   - `src/lib/api.ts`: Centralizes all HTTP requests through `requestJson` and `ApiError`; avoid scattered `fetch` calls in components.
   - `src/lib/format.ts`: Shared date and initials formatting.
+  - `src/lib/navigation.ts`: Page paths, tab names, and browser storage keys.
   - `src/lib/signalr.ts`: Live SignalR connection management.
   - `src/lib/types.ts`: TypeScript mirrors of backend DTOs and enum normalizer functions (`normalizeActivityStatus`, `normalizeOverlapStatus`).
 
@@ -87,7 +89,7 @@ Target: **0 Warnings, 0 Errors** and all tests (`MSM.Tests`) passing.
 
 ### 3.3 Routing & Responsive Rules
 - **Public Pages**: `/`, `/download`, `/docs`, `/help` routes are managed via `history.pushState` in `PublicLayout.tsx`.
-- **Dashboard**: `App.tsx` uses a fluid full-width layout and categorized sidebar (`WORKSPACE`, `MANAGEMENT`, `TOOLS & SUPPORT`).
+- **Dashboard**: `App.tsx` uses a fluid full-width layout; `components/dashboard/` holds the categorized sidebar (`WORKSPACE`, `MANAGEMENT`, `TOOLS & SUPPORT`).
 - **Mobile Compatibility (`375px+`)**:
   - Strictly prevent horizontal page overflow (`overflow-x`).
   - Apply `min-w-0` on grid and flex children to prevent blowout.

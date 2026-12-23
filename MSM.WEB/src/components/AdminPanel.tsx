@@ -15,7 +15,7 @@ import {
 import { copyText } from '../lib/clipboard';
 import { formatDate, getInitials } from '../lib/format';
 import { api, ApiError } from '../lib/api';
-import type { AdminOverviewDto } from '../lib/types';
+import type { AdminOverviewDto, NotifyFn } from '../lib/types';
 import { CountUp } from './reactbits/CountUp';
 import { CustomSelect } from './reactbits/CustomSelect';
 import { SpotlightCard } from './reactbits/SpotlightCard';
@@ -23,7 +23,7 @@ import { SpotlightCard } from './reactbits/SpotlightCard';
 interface AdminPanelProps {
   token: string;
   currentUserId: string;
-  onNotify?: (message: string, tone?: 'success' | 'error' | 'info') => void;
+  onNotify?: NotifyFn;
 }
 
 export function AdminPanel({ token, currentUserId, onNotify }: AdminPanelProps) {

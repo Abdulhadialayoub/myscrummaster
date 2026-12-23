@@ -292,3 +292,7 @@ export function toSafeHttpUrl(raw?: string | null): string | null {
     return null;
   }
 }
+
+export type HubState = 'connected' | 'reconnecting' | 'disconnected';
+
+export type NotifyFn = (message: string, tone?: 'success' | 'error' | 'info') => void;

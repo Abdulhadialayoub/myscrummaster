@@ -35,7 +35,7 @@ import {
   playSuccessSound,
   type NotificationPreferenceKey,
 } from '../lib/sound';
-import type { UserProfileDto } from '../lib/types';
+import type { NotifyFn, UserProfileDto } from '../lib/types';
 import { SecurityPanel } from './SecurityPanel';
 import { SpotlightCard } from './reactbits/SpotlightCard';
 
@@ -48,7 +48,7 @@ interface ProfilePanelProps {
   activePatCount: number;
   onUserUpdated: (updated: UserProfileDto) => void;
   onOpenTokens: () => void;
-  onNotify?: (message: string, tone?: 'success' | 'error' | 'info') => void;
+  onNotify?: NotifyFn;
 }
 
 export function ProfilePanel({

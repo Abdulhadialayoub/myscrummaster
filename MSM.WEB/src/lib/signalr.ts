@@ -2,13 +2,14 @@ import * as signalR from '@microsoft/signalr';
 import type {
   ContextItemDto,
   DeveloperActivitySummaryDto,
+  HubState,
   PlanItemDto,
   ProjectMemberEventDto,
   TaskClaimResponseDto,
 } from './types';
 
 export interface BrainHubCallbacks {
-  onStateChange: (state: 'connected' | 'reconnecting' | 'disconnected') => void;
+  onStateChange: (state: HubState) => void;
   onActivityUpdated: (activity: DeveloperActivitySummaryDto) => void;
   onTaskClaimed: (claim: TaskClaimResponseDto) => void;
   onDevOpsEvent: (item: ContextItemDto) => void;

@@ -1,0 +1,155 @@
+import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
+import { createBrainHubConnection } from '../lib/signalr';
+import {
+  playActivitySound,
+  playMemberJoinedSound,
+  playNotificationSound,
+  playSuccessSound,
+} from '../lib/sound';
+import type {
+  ContextItemDto,
+  DeveloperActivitySummaryDto,
+  HubState,
+  NotifyFn,
+  PlanItemDto,
+  UserProfileDto,
+} from '../lib/types';
+
+interface LiveUpdatesOptions {
+  token: string | null;
+  user: UserProfileDto | null;
+  repositoryName: string;
+  enabled: boolean;
+  selectedProjectIdRef: RefObject<string | null>;
+  setDevelopers: Dispatch<SetStateAction<DeveloperActivitySummaryDto[]>>;
+  setEvents: Dispatch<SetStateAction<ContextItemDto[]>>;
+  setPlanItems: Dispatch<SetStateAction<PlanItemDto[]>>;
+  reloadDashboard: () => Promise<void>;
+  reloadProjects: (preferredId?: string) => Promise<void>;
+  notify: NotifyFn;
+}
+
+/** Keeps one SignalR connection open for the active repository and applies its events. */
+export function useLiveUpdates({
+  token,
+  user,
+  repositoryName,
+  enabled,
+  selectedProjectIdRef,
+  setDevelopers,
+  setEvents,
+  setPlanItems,
+  reloadDashboard,
+  reloadProjects,
+  notify,
+}: LiveUpdatesOptions): HubState {
+  const [hubState, setHubState] = useState<HubState>('disconnected');
+  const lastPlanSoundAtRef = useRef(0);
+
+  // Refs keep the connection open when these values change.
+  const userRef = useRef(user);
+  userRef.current = user;
+  const reloadDashboardRef = useRef(reloadDashboard);
+  reloadDashboardRef.current = reloadDashboard;
+  const reloadProjectsRef = useRef(reloadProjects);
+  reloadProjectsRef.current = reloadProjects;
+  const notifyRef = useRef(notify);
+  notifyRef.current = notify;
+
+  useEffect(() => {
+    const repo = repositoryName.trim();
+    if (!token || !user?.id || !repo || !enabled) {
+      setHubState('disconnected');
+      return;
+    }
+
+    let disposed = false;
+    const connection = createBrainHubConnection(token, repo, {
+      onStateChange: (nextState) => {
+        if (!disposed) setHubState(nextState);
+      },
+      onActivityUpdated: (updated) => {
+        if (disposed) return;
+        setDevelopers((prev) => {
+          const idx = prev.findIndex(
+            (d) =>
+              d.developerEmail.toLowerCase() === updated.developerEmail.toLowerCase() &&
+              d.repositoryName.toLowerCase() === updated.repositoryName.toLowerCase()
+          );
+          if (idx === -1) return [updated, ...prev];
+          const next = [...prev];
+          next[idx] = updated;
+          return next;
+        });
+      },
+      onTaskClaimed: (claim) => {
+        if (disposed) return;
+        const currentUser = userRef.current;
+        const isOther =
+          !currentUser || claim.developerEmail.toLowerCase() !== currentUser.email.toLowerCase();
+        if (isOther) {
+          playActivitySound();
+          notifyRef.current(
+            `${claim.developerName || claim.developerEmail} claimed a new task: ${claim.summary}`,
+            'info'
+          );
+        }
+        void reloadDashboardRef.current();
+      },
+      onDevOpsEvent: (item) => {
+        if (disposed) return;
+        playNotificationSound();
+        notifyRef.current(`DevOps event: ${item.title}`, 'info');
+        setEvents((prev) => [item, ...prev].slice(0, 30));
+      },
+      onPlanItemUpdated: (updatedItem) => {
+        if (disposed) return;
+        if (selectedProjectIdRef.current && updatedItem.projectId !== selectedProjectIdRef.current) {
+          return;
+        }
+        const now = Date.now();
+        if (now - lastPlanSoundAtRef.current >= 800) {
+          lastPlanSoundAtRef.current = now;
+          playSuccessSound();
+        }
+        setPlanItems((prev) => {
+          const idx = prev.findIndex((p) => p.id === updatedItem.id);
+          if (idx === -1) return [updatedItem, ...prev];
+          const next = [...prev];
+          next[idx] = updatedItem;
+          return next;
+        });
+      },
+      onMemberJoined: (memberEvent) => {
+        if (disposed) return;
+        const currentUser = userRef.current;
+        const actor = memberEvent.member.displayName || memberEvent.member.email;
+        const isSelf =
+          currentUser && memberEvent.member.email.toLowerCase() === currentUser.email.toLowerCase();
+        if (!isSelf) {
+          playMemberJoinedSound();
+          notifyRef.current(`${actor} joined "${memberEvent.projectName}".`, 'success');
+        }
+        void reloadProjectsRef.current(selectedProjectIdRef.current ?? undefined);
+      },
+    });
+
+    connection
+      .start()
+      .then(async () => {
+        if (disposed) return;
+        setHubState('connected');
+        await connection.invoke('JoinRepository', repo);
+      })
+      .catch(() => {
+        if (!disposed) setHubState('disconnected');
+      });
+
+    return () => {
+      disposed = true;
+      void connection.stop();
+    };
+  }, [token, user?.id, repositoryName, enabled]);
+
+  return hubState;
+}

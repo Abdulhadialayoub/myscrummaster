@@ -17,11 +17,16 @@ Open `http://localhost:5173`. Vite forwards `/api`, `/hubs`, `/health`, and the 
 
 | Path | Contents |
 | :--- | :--- |
-| `src/App.tsx` | Dashboard shell: sign-in state, sidebar, active tab, live connection |
+| `src/App.tsx` | Session, project data, and which page or tab is shown |
 | `src/components/` | One file per page or panel |
+| `src/components/dashboard/` | Dashboard frame: sidebar, header, tab list, loading and connection-error screens |
+| `src/components/plan/` | Parts of the Project Plan: board, filters, and the create, import, and detail drawers |
+| `src/components/demo/` | Parts of the landing page demo, with its sample data in `demoData.ts` |
 | `src/components/reactbits/` | Reusable UI: cards, drawer, select, toasts, text effects |
-| `src/hooks/` | Theme, sound settings, smooth scrolling |
-| `src/lib/` | Everything without UI: API, live updates, types, formatting |
+| `src/hooks/` | Live updates, team alerts, theme, sound settings, smooth scrolling |
+| `src/lib/` | Everything without UI: API, SignalR connection, page and tab names, types, formatting |
+
+When a page grows past a few hundred lines, move its parts into a folder like `plan/`. Keep parts that only one page uses in that page's folder.
 
 ## Reuse Before You Write
 
@@ -31,14 +36,16 @@ Open `http://localhost:5173`. Vite forwards `/api`, `/hubs`, `/health`, and the 
 | Types for API data | `lib/types.ts` |
 | Format a date or a user's initials | `lib/format.ts` |
 | Copy to the clipboard | `lib/clipboard.ts` |
-| Live updates | `lib/signalr.ts` |
+| React to a live event | `hooks/useLiveUpdates.ts` |
+| Page paths, tab names, and storage keys | `lib/navigation.ts` |
+| Plan columns, priority colors, member options | `components/plan/planShared.ts` |
 | Card, side drawer, dropdown, toast | `SpotlightCard`, `SlideOverDrawer`, `CustomSelect`, `ToastStack` |
 
 ## Add a Dashboard Page
 
 1. Add the API call to `lib/api.ts` and its types to `lib/types.ts`.
 2. Create `src/components/<Name>Panel.tsx`.
-3. Add the tab and its sidebar entry in `App.tsx`.
+3. Add the tab name to `lib/navigation.ts`, its sidebar entry to `components/dashboard/dashboardTabs.ts`, and the panel to `App.tsx`.
 4. Handle loading (skeleton), error (message and **Retry**), and empty states.
 5. Check it at 375px and desktop width, and with the keyboard only.
 

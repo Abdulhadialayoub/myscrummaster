@@ -23,6 +23,8 @@ import {
   normalizePlanStatus,
   type ContextItemDto,
   type DeveloperActivitySummaryDto,
+  type HubState,
+  type NotifyFn,
   type PlanItemDto,
 } from '../lib/types';
 import { CountUp } from './reactbits/CountUp';
@@ -33,7 +35,7 @@ interface LiveRadarPanelProps {
   projectName?: string;
   memberCount?: number;
   repositoryName: string;
-  hubState: 'connected' | 'reconnecting' | 'disconnected';
+  hubState: HubState;
   developers: DeveloperActivitySummaryDto[];
   planItems: PlanItemDto[];
   events: ContextItemDto[];
@@ -41,7 +43,7 @@ interface LiveRadarPanelProps {
   onNavigateTab: (
     tab: 'plan' | 'overlap' | 'devops' | 'projects' | 'tokens' | 'downloads'
   ) => void;
-  onNotify?: (message: string, tone?: 'success' | 'error' | 'info') => void;
+  onNotify?: NotifyFn;
 }
 
 interface FileConflict {

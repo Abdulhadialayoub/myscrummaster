@@ -16,7 +16,7 @@ import {
 import { copyText } from '../lib/clipboard';
 import { api, ApiError } from '../lib/api';
 import { formatDate } from '../lib/format';
-import type { TwoFactorSetupResponseDto, TwoFactorStatusDto } from '../lib/types';
+import type { NotifyFn, TwoFactorSetupResponseDto, TwoFactorStatusDto } from '../lib/types';
 import { SpotlightCard } from './reactbits/SpotlightCard';
 
 interface SecurityPanelProps {
@@ -24,7 +24,7 @@ interface SecurityPanelProps {
   userEmail: string;
   section?: 'all' | 'twofactor' | 'password';
   onProfileUpdated: () => Promise<void> | void;
-  onNotify?: (message: string, tone?: 'success' | 'error' | 'info') => void;
+  onNotify?: NotifyFn;
 }
 
 export function SecurityPanel({

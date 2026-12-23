@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { ChevronDown, FileCode2, GitBranch, Layers, Map as MapIcon, Users } from 'lucide-react';
 import { buildProjectMap, countDone, findWorkers, NO_SECTION } from '../lib/projectMap';
 import { normalizePlanStatus, type DeveloperActivitySummaryDto, type PlanItemDto } from '../lib/types';
-import { PLAN_COLUMNS } from './ProjectPlanPanel';
+import { PLAN_COLUMNS } from './plan/planShared';
 import { SlideOverDrawer } from './reactbits/SlideOverDrawer';
 import { SpotlightCard } from './reactbits/SpotlightCard';
 

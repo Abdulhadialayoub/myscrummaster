@@ -1,0 +1,139 @@
+import {
+  Activity,
+  BookOpen,
+  Download,
+  FolderKanban,
+  GitPullRequest,
+  HelpCircle,
+  KeyRound,
+  ListTodo,
+  Map as MapIcon,
+  Settings,
+  ShieldAlert,
+  ShieldCheck,
+} from 'lucide-react';
+import type { TabKey } from '../../lib/navigation';
+
+export interface SidebarTabDef {
+  key: TabKey;
+  label: string;
+  subtitle: string;
+  icon: typeof Activity;
+  badge?: number | string;
+}
+
+export interface SidebarTabGroup {
+  title: string;
+  items: SidebarTabDef[];
+}
+
+interface TabCounts {
+  developers: number;
+  planItems: number;
+  events: number;
+  projects: number;
+  tokens: number;
+}
+
+/** Opened from the account button, so it is not in the sidebar groups. */
+export const PROFILE_TAB: SidebarTabDef = {
+  key: 'profile',
+  label: 'Profile & Security',
+  subtitle: 'Account details, Authenticator 2FA, and password management',
+  icon: Settings,
+};
+
+export function buildTabGroups(counts: TabCounts, isAdmin: boolean): SidebarTabGroup[] {
+  return [
+    {
+      title: 'WORKSPACE',
+      items: [
+        {
+          key: 'radar',
+          label: 'Live Team Radar',
+          subtitle: 'Active branches, touched files, and conflict status across your team',
+          icon: Activity,
+          badge: counts.developers || undefined,
+        },
+        {
+          key: 'plan',
+          label: 'Project Plan',
+          subtitle: 'Shared sprint board — read directly by AI agents over MCP',
+          icon: ListTodo,
+          badge: counts.planItems || undefined,
+        },
+        {
+          key: 'map',
+          label: 'Project Map',
+          subtitle: 'Milestones, sections, and who is working on each task right now',
+          icon: MapIcon,
+        },
+        {
+          key: 'overlap',
+          label: 'Overlap & Tasks',
+          subtitle: 'Parallel work analysis and task claiming (msm_claim_task)',
+          icon: ShieldAlert,
+        },
+        {
+          key: 'devops',
+          label: 'Azure DevOps Stream',
+          subtitle: 'Repository push and Pull Request activity timeline',
+          icon: GitPullRequest,
+          badge: counts.events || undefined,
+        },
+      ],
+    },
+    {
+      title: 'MANAGEMENT',
+      items: [
+        {
+          key: 'projects',
+          label: 'Projects & Team',
+          subtitle: 'Workspaces for your repositories, team members, and invite codes',
+          icon: FolderKanban,
+          badge: counts.projects || undefined,
+        },
+        {
+          key: 'tokens',
+          label: 'Tokens (PAT)',
+          subtitle: 'Create and manage personal access tokens for CLI and MCP',
+          icon: KeyRound,
+          badge: counts.tokens || undefined,
+        },
+        ...(isAdmin
+          ? [
+              {
+                key: 'admin' as TabKey,
+                label: 'System Admin',
+                subtitle: 'All users, global roles, and platform projects',
+                icon: ShieldCheck,
+              },
+            ]
+          : []),
+      ],
+    },
+    {
+      title: 'TOOLS & SUPPORT',
+      items: [
+        {
+          key: 'downloads',
+          label: 'CLI & Tray',
+          subtitle: 'msm.exe, Windows System Tray, and multi-IDE MCP setup',
+          icon: Download,
+        },
+        {
+          key: 'docs',
+          label: 'Documentation',
+          subtitle: 'MCP tool reference, CLI commands, and privacy guarantee',
+          icon: BookOpen,
+        },
+        {
+          key: 'help',
+          label: 'Help & FAQ',
+          subtitle: 'Troubleshooting, network/DB checks, and frequently asked questions',
+          icon: HelpCircle,
+        },
+      ],
+    },
+  ];
+}

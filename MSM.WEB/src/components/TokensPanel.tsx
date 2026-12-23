@@ -14,7 +14,7 @@ import {
 import { copyText as writeToClipboard } from '../lib/clipboard';
 import { formatDate } from '../lib/format';
 import { api, ApiError } from '../lib/api';
-import type { CreatedPatResponseDto, PatSummaryDto } from '../lib/types';
+import type { CreatedPatResponseDto, NotifyFn, PatSummaryDto } from '../lib/types';
 import { SpotlightCard } from './reactbits/SpotlightCard';
 
 interface TokensPanelProps {
@@ -23,7 +23,7 @@ interface TokensPanelProps {
   loadingList?: boolean;
   onRefresh: () => void;
   onOpenDownloads?: () => void;
-  onNotify?: (message: string, tone?: 'success' | 'error' | 'info') => void;
+  onNotify?: NotifyFn;
 }
 
 const EXPIRY_PRESETS = [

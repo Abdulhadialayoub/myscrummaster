@@ -20,7 +20,7 @@ import {
 import { copyText } from '../lib/clipboard';
 import { getInitials } from '../lib/format';
 import { api, ApiError } from '../lib/api';
-import type { ProjectDetailDto, ProjectSummaryDto } from '../lib/types';
+import type { NotifyFn, ProjectDetailDto, ProjectSummaryDto } from '../lib/types';
 import { CustomSelect } from './reactbits/CustomSelect';
 import { SlideOverDrawer } from './reactbits/SlideOverDrawer';
 import { SpotlightCard } from './reactbits/SpotlightCard';
@@ -34,7 +34,7 @@ interface ProjectsPanelProps {
   onSelectProject: (project: ProjectSummaryDto) => void;
   onProjectsChanged: (preferredProjectId?: string) => void;
   onNavigateTab?: (tab: 'radar' | 'plan' | 'devops') => void;
-  onNotify?: (message: string, tone?: 'success' | 'error' | 'info') => void;
+  onNotify?: NotifyFn;
 }
 
 type DrawerKind = 'create' | 'join' | 'invite' | null;

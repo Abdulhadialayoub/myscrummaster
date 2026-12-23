@@ -95,7 +95,7 @@ React Bits-inspired primitives live under `MSM.WEB/src/components/reactbits/`, t
 | **`SlideOverDrawer`** | [SlideOverDrawer.tsx](MSM.WEB/src/components/reactbits/SlideOverDrawer.tsx) | Right-aligned GSAP slide-over drawer (closes on `Escape` and backdrop click; used for creating projects, joining via invite code, and adding members). |
 
 ### Application Shell (Collapsible Left Sidebar)
-* [App.tsx](MSM.WEB/src/App.tsx) provides a collapsible desktop sidebar (`w-64` ↔ `w-[76px]`) and a full-screen mobile navigation drawer, keeping the primary workspace clean and uncluttered.
+* [DashboardSidebar.tsx](MSM.WEB/src/components/dashboard/DashboardSidebar.tsx), shown by `App.tsx`, provides a collapsible desktop sidebar (`w-60` ↔ `w-[68px]`) and a full-screen mobile navigation drawer, keeping the primary workspace clean and uncluttered.
 
 ---
 
