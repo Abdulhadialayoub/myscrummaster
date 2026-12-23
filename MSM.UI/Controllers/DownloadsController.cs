@@ -1,0 +1,156 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
+using MSM.BL.Options;
+
+namespace MSM.UI.Controllers;
+
+[ApiController]
+[AllowAnonymous]
+public class DownloadsController(
+    IWebHostEnvironment environment,
+    IOptions<BrainOptions> options) : ControllerBase
+{
+    private readonly BrainOptions _options = options.Value;
+
+    [HttpGet("/api/downloads/info")]
+    public IActionResult GetInfo()
+    {
+        var origin = $"{Request.Scheme}://{Request.Host}";
+        var cliPath = ResolveArtifactPath("msm-cli", "msm.exe");
+        var trayPath = ResolveArtifactPath("msm-tray", "msm-tray.exe");
+
+        var cliInfo = cliPath is not null ? new FileInfo(cliPath) : null;
+        var trayInfo = trayPath is not null ? new FileInfo(trayPath) : null;
+
+        return Ok(new
+        {
+            cliAvailable = cliInfo is { Exists: true },
+            cliSizeBytes = cliInfo is { Exists: true } ? cliInfo.Length : 0L,
+            trayAvailable = trayInfo is { Exists: true },
+            traySizeBytes = trayInfo is { Exists: true } ? trayInfo.Length : 0L,
+            installScriptUrl = $"{origin}/install.ps1",
+            cliDownloadUrl = $"{origin}/downloads/msm-win-x64.exe",
+            trayDownloadUrl = $"{origin}/downloads/msm-tray-win-x64.exe"
+        });
+    }
+
+    [HttpGet("/downloads/msm-win-x64.exe")]
+    public IActionResult DownloadCliWindows()
+    {
+        var path = ResolveArtifactPath("msm-cli", "msm.exe");
+        if (path is null)
+        {
+            return NotFound(new
+            {
+                error = "msm.exe binary is not packaged yet. Run 'dotnet publish MSM.CLI -c Release -r win-x64 --self-contained -o artifacts/msm-cli'."
+            });
+        }
+
+        return PhysicalFile(path, "application/octet-stream", "msm.exe");
+    }
+
+    [HttpGet("/downloads/msm-tray-win-x64.exe")]
+    public IActionResult DownloadTrayWindows()
+    {
+        var path = ResolveArtifactPath("msm-tray", "msm-tray.exe");
+        if (path is null)
+        {
+            return NotFound(new
+            {
+                error = "msm-tray.exe binary is not packaged yet. Run 'dotnet publish MSM.TRAY -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o artifacts/msm-tray'."
+            });
+        }
+
+        return PhysicalFile(path, "application/octet-stream", "msm-tray.exe");
+    }
+
+    [HttpGet("/install.ps1")]
+    [Produces("text/plain")]
+    public IActionResult GetInstallScript()
+    {
+        var origin = ResolveSafePublicOrigin();
+        var script = $$"""
+$ErrorActionPreference = 'Stop'
+$InstallDir = Join-Path $env:LOCALAPPDATA 'MSM\bin'
+New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
+
+$CliTarget = Join-Path $InstallDir 'msm.exe'
+$TrayTarget = Join-Path $InstallDir 'msm-tray.exe'
+
+Write-Host '[MSM] Downloading msm.exe...' -ForegroundColor Cyan
+Invoke-WebRequest -Uri '{{origin}}/downloads/msm-win-x64.exe' -OutFile $CliTarget -UseBasicParsing
+
+try {
+    Invoke-WebRequest -Uri '{{origin}}/downloads/msm-tray-win-x64.exe' -OutFile $TrayTarget -UseBasicParsing -ErrorAction Stop
+    Write-Host '[MSM] Downloaded msm-tray.exe (Windows System Tray)' -ForegroundColor Cyan
+} catch {
+    # Tray binary is optional on headless/server builds
+}
+
+$UserPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+$Segments = @()
+if ($UserPath) { $Segments = $UserPath -split ';' | Where-Object { $_ -ne '' } }
+if ($Segments -notcontains $InstallDir) {
+    $NewPath = (($Segments + $InstallDir) -join ';')
+    [Environment]::SetEnvironmentVariable('Path', $NewPath, 'User')
+}
+if (($env:Path -split ';') -notcontains $InstallDir) {
+    $env:Path = "$env:Path;$InstallDir"
+}
+
+Write-Host "[MSM] Installed to $InstallDir" -ForegroundColor Green
+Write-Host ''
+Write-Host 'Next steps:' -ForegroundColor White
+Write-Host "  1. msm login --server {{origin}} --token <YOUR_PAT>"
+Write-Host '  2. msm setup --ide all --repo C:\path\to\your-repo'
+""";
+
+        return Content(script, "text/plain; charset=utf-8");
+    }
+
+    private string ResolveSafePublicOrigin()
+    {
+        var configured = !string.IsNullOrWhiteSpace(_options.PublicUrl)
+            ? _options.PublicUrl
+            : _options.AllowedOrigins.FirstOrDefault(o => !string.IsNullOrWhiteSpace(o));
+
+        if (!string.IsNullOrWhiteSpace(configured)
+            && Uri.TryCreate(configured.Trim(), UriKind.Absolute, out var configuredUri)
+            && (configuredUri.Scheme == Uri.UriSchemeHttp || configuredUri.Scheme == Uri.UriSchemeHttps))
+        {
+            return configuredUri.GetLeftPart(UriPartial.Authority);
+        }
+
+        var candidate = $"{Request.Scheme}://{Request.Host}";
+        if (Uri.TryCreate(candidate, UriKind.Absolute, out var requestUri)
+            && (requestUri.Scheme == Uri.UriSchemeHttp || requestUri.Scheme == Uri.UriSchemeHttps)
+            && !candidate.AsSpan().ContainsAny("'\"`$; \r\n\t"))
+        {
+            return requestUri.GetLeftPart(UriPartial.Authority);
+        }
+
+        return "http://localhost:8080";
+    }
+
+    private string? ResolveArtifactPath(string artifactFolder, string fileName)
+    {
+        if (!string.IsNullOrWhiteSpace(_options.CliDownloadsPath))
+        {
+            var configured = Path.Combine(_options.CliDownloadsPath, fileName);
+            if (System.IO.File.Exists(configured))
+                return Path.GetFullPath(configured);
+        }
+
+        var localDownloads = Path.Combine(environment.ContentRootPath, "downloads", fileName);
+        if (System.IO.File.Exists(localDownloads))
+            return Path.GetFullPath(localDownloads);
+
+        var repoArtifacts = Path.GetFullPath(
+            Path.Combine(environment.ContentRootPath, "..", "artifacts", artifactFolder, fileName));
+        if (System.IO.File.Exists(repoArtifacts))
+            return repoArtifacts;
+
+        return null;
+    }
+}

@@ -1,0 +1,117 @@
+using MSM.BL.Abstract;
+using MSM.CLI.Abstract;
+using MSM.CLI.Git;
+using MSM.COMMON.Dtos;
+using MSM.COMMON.Results;
+
+namespace MSM.Tests;
+
+internal sealed class FakeTimeProvider(DateTimeOffset initialUtc) : TimeProvider
+{
+    private DateTimeOffset _utcNow = initialUtc;
+
+    public void Advance(TimeSpan delta) => _utcNow = _utcNow.Add(delta);
+
+    public override DateTimeOffset GetUtcNow() => _utcNow;
+}
+
+internal sealed class FakeGitInspector(RepoContext context) : IGitInspector
+{
+    public Task<RepoContext> InspectAsync(string repoPath, CancellationToken cancellationToken = default)
+        => Task.FromResult(context);
+
+    public Task<RepoContext> InspectIdentityAsync(string repoPath, CancellationToken cancellationToken = default)
+        => Task.FromResult(context with { ModifiedFiles = [] });
+}
+
+internal sealed class FakeBrainApiClient : IBrainApiClient
+{
+    public OverlapCheckRequestDto? LastOverlapRequest { get; private set; }
+
+    public OverlapCheckResponseDto OverlapResponse { get; set; } = new(
+        false,
+        MSM.COMMON.Enums.OverlapStatus.Clear,
+        [],
+        "Clear");
+
+    public Task<UserProfileDto> GetMeAsync(CancellationToken cancellationToken = default)
+        => Task.FromResult(new UserProfileDto(
+            Guid.NewGuid(),
+            "mehmet@company.com",
+            "Mehmet",
+            "Developer",
+            "pat"));
+
+    public Task<DeveloperActivitySummaryDto> SendHeartbeatAsync(DeveloperHeartbeatDto heartbeat, CancellationToken cancellationToken = default)
+        => Task.FromResult(new DeveloperActivitySummaryDto(
+            heartbeat.DeveloperEmail,
+            heartbeat.DeveloperName,
+            heartbeat.RepositoryName,
+            heartbeat.ActiveBranch,
+            MSM.COMMON.Enums.ActivityStatus.Active,
+            heartbeat.ModifiedFiles,
+            null,
+            [],
+            heartbeat.TimestampUtc));
+
+    public Task<OverlapCheckResponseDto> CheckOverlapAsync(OverlapCheckRequestDto request, CancellationToken cancellationToken = default)
+    {
+        LastOverlapRequest = request;
+        return Task.FromResult(OverlapResponse);
+    }
+
+    public Task<TaskClaimResponseDto> ClaimTaskAsync(TaskClaimRequestDto request, CancellationToken cancellationToken = default)
+        => Task.FromResult(new TaskClaimResponseDto(
+            Guid.NewGuid(),
+            request.DeveloperEmail,
+            request.DeveloperName,
+            request.RepositoryName,
+            request.ActiveBranch,
+            request.Summary,
+            request.PlannedFiles,
+            DateTime.UtcNow,
+            DateTime.UtcNow.AddHours(8)));
+
+    public Task<TeamActivityResponseDto> GetTeamActivityAsync(string? repository, string? branch, CancellationToken cancellationToken = default)
+        => Task.FromResult(new TeamActivityResponseDto(repository, DateTime.UtcNow, []));
+
+    public Task<ContextResponseDto> GetContextAsync(ContextRequestDto request, CancellationToken cancellationToken = default)
+        => Task.FromResult(new ContextResponseDto(request.RepositoryName, request.Query, [], []));
+
+    public Task<List<PlanItemDto>> GetProjectPlanAsync(string repository, CancellationToken cancellationToken = default)
+        => Task.FromResult(new List<PlanItemDto>());
+
+    public Task<PlanItemDto> UpdatePlanItemAsync(Guid itemId, UpdatePlanItemRequestDto request, CancellationToken cancellationToken = default)
+        => Task.FromResult(new PlanItemDto(
+            itemId,
+            Guid.Empty,
+            "MyScrumMasterApi",
+            "Test",
+            null,
+            null,
+            request.Status ?? MSM.COMMON.Enums.PlanItemStatus.InProgress,
+            "Medium",
+            null,
+            null,
+            request.LinkedBranch,
+            request.LinkedPrUrl,
+            [],
+            DateTime.UtcNow,
+            DateTime.UtcNow));
+}
+
+internal sealed class FakeEmailSender(bool simulateSmtpConfigured = false) : IEmailSender
+{
+    public List<(string Email, string Code, DateTime ExpiresAtUtc)> SentCodes { get; } = [];
+
+    public Task<ServiceResult<bool>> SendPasswordResetCodeAsync(
+        string toEmail,
+        string? displayName,
+        string code,
+        DateTime expiresAtUtc,
+        CancellationToken cancellationToken = default)
+    {
+        SentCodes.Add((toEmail, code, expiresAtUtc));
+        return Task.FromResult(ServiceResult<bool>.Ok(simulateSmtpConfigured));
+    }
+}

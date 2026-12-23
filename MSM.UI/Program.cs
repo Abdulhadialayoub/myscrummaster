@@ -1,34 +1,391 @@
+using System.Net;
+using System.Security.Claims;
+using System.Threading.RateLimiting;
+using FluentValidation;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using MSM.BL.Abstract;
+using MSM.BL.Concrete;
+using MSM.BL.Options;
+using MSM.BL.Validators;
+using MSM.COMMON.Dtos;
+using MSM.COMMON.Errors;
+using MSM.DAL.Abstract;
+using MSM.DAL.Concrete;
+using MSM.DAL.Concrete.InMemory;
+using MSM.UI.Concrete;
+using MSM.UI.Hubs;
+using MSM.UI.Middleware;
+using MSM.UI.Security;
 
-namespace MSM.UI
+namespace MSM.UI;
+
+public class Program
 {
-    public class Program
+    public static async Task Main(string[] args)
     {
-        public static void Main(string[] args)
+        var builder = WebApplication.CreateBuilder(args);
+
+        builder.Services.AddSingleton(TimeProvider.System);
+        var brainSection = builder.Configuration.GetSection(BrainOptions.SectionName);
+        builder.Services.Configure<BrainOptions>(brainSection);
+        var brainOptions = brainSection.Get<BrainOptions>() ?? new BrainOptions();
+        brainOptions.ValidateForEnvironment(builder.Environment.IsProduction());
+
+        builder.Services.Configure<SmtpOptions>(builder.Configuration.GetSection(SmtpOptions.SectionName));
+        builder.Services.PostConfigure<SmtpOptions>(opts =>
         {
-            var builder = WebApplication.CreateBuilder(args);
-
-            // Add services to the container.
-
-            builder.Services.AddControllers();
-            // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-            builder.Services.AddOpenApi();
-
-            var app = builder.Build();
-
-            // Configure the HTTP request pipeline.
-            if (app.Environment.IsDevelopment())
+            if (builder.Environment.IsDevelopment() && !opts.IsConfigured)
             {
-                app.MapOpenApi();
+                opts.AllowDevPreviewCode = true;
+            }
+            else if (!builder.Environment.IsDevelopment())
+            {
+                opts.AllowDevPreviewCode = false;
+            }
+        });
+
+        if (brainOptions.TrustForwardedHeaders)
+        {
+            builder.Services.Configure<ForwardedHeadersOptions>(options =>
+            {
+                options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+                options.KnownIPNetworks.Clear();
+                options.KnownProxies.Clear();
+
+                if (brainOptions.KnownProxies is { Length: > 0 })
+                {
+                    foreach (var proxy in brainOptions.KnownProxies)
+                    {
+                        if (IPAddress.TryParse(proxy, out var ip))
+                            options.KnownProxies.Add(ip);
+                    }
+                }
+                else
+                {
+                    // Trust only loopback and RFC1918 private networks (e.g. local/Docker reverse proxies), not public internet IPs.
+                    options.KnownIPNetworks.Add(new System.Net.IPNetwork(IPAddress.Parse("127.0.0.0"), 8));
+                    options.KnownIPNetworks.Add(new System.Net.IPNetwork(IPAddress.IPv6Loopback, 128));
+                    options.KnownIPNetworks.Add(new System.Net.IPNetwork(IPAddress.Parse("10.0.0.0"), 8));
+                    options.KnownIPNetworks.Add(new System.Net.IPNetwork(IPAddress.Parse("172.16.0.0"), 12));
+                    options.KnownIPNetworks.Add(new System.Net.IPNetwork(IPAddress.Parse("192.168.0.0"), 16));
+                }
+            });
+        }
+
+        builder.Services.AddProblemDetails();
+        builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+
+        builder.Services.AddControllers();
+        builder.Services.AddOpenApi();
+        builder.Services.AddSignalR();
+
+        var allowedOrigins = brainOptions.AllowedOrigins is { Length: > 0 }
+            ? brainOptions.AllowedOrigins
+            : builder.Environment.IsDevelopment()
+                ? ["http://localhost:5173", "http://localhost:3000"]
+                : [];
+
+        builder.Services.AddCors(options =>
+        {
+            options.AddDefaultPolicy(policy =>
+                policy.WithOrigins(allowedOrigins)
+                    .AllowAnyHeader()
+                    .AllowAnyMethod()
+                    .AllowCredentials());
+        });
+
+        builder.Services.AddRateLimiter(options =>
+        {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.OnRejected = async (context, cancellationToken) =>
+            {
+                var problem = new ProblemDetails
+                {
+                    Status = StatusCodes.Status429TooManyRequests,
+                    Title = "Too Many Requests",
+                    Detail = "Too many requests. Please try again shortly.",
+                    Instance = context.HttpContext.Request.Path
+                };
+                problem.Extensions["errorCode"] = ApiErrorCodes.RateLimited;
+                problem.Extensions["correlationId"] = context.HttpContext.TraceIdentifier;
+
+                context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+                await context.HttpContext.Response.WriteAsJsonAsync(problem, cancellationToken);
+            };
+
+            options.AddPolicy("brain-api", httpContext =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    partitionKey: httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                                  ?? httpContext.User.FindFirstValue(ClaimTypes.Email)
+                                  ?? httpContext.Connection.RemoteIpAddress?.ToString()
+                                  ?? "anonymous",
+                    factory: _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 120,
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueLimit = 0
+                    }));
+
+            options.AddPolicy("auth-strict", httpContext =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+                    factory: _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 20,
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueLimit = 0
+                    }));
+        });
+
+        var postgresConnection = builder.Configuration.GetConnectionString("Postgres");
+        if (!string.IsNullOrWhiteSpace(postgresConnection))
+        {
+            builder.Services.AddDbContext<MsmDbContext>(options =>
+                options.UseNpgsql(postgresConnection, npgsql => npgsql.UseVector()));
+            builder.Services.AddScoped<IDeveloperRepository, DeveloperRepository>();
+            builder.Services.AddScoped<IPersonalAccessTokenRepository, PersonalAccessTokenRepository>();
+            builder.Services.AddScoped<IPasswordResetRepository, PasswordResetRepository>();
+            builder.Services.AddScoped<IProjectRepository, ProjectRepository>();
+            builder.Services.AddScoped<IProjectPlanRepository, ProjectPlanRepository>();
+            builder.Services.AddScoped<IRepositoryEventRepository, RepositoryEventRepository>();
+            builder.Services.AddScoped<ITaskClaimRepository, TaskClaimRepository>();
+        }
+        else
+        {
+            builder.Services.AddSingleton<IDeveloperRepository, InMemoryDeveloperRepository>();
+            builder.Services.AddSingleton<IPersonalAccessTokenRepository, InMemoryPersonalAccessTokenRepository>();
+            builder.Services.AddSingleton<IPasswordResetRepository, InMemoryPasswordResetRepository>();
+            builder.Services.AddSingleton<IProjectRepository, InMemoryProjectRepository>();
+            builder.Services.AddSingleton<IProjectPlanRepository, InMemoryProjectPlanRepository>();
+            builder.Services.AddSingleton<IRepositoryEventRepository, InMemoryRepositoryEventRepository>();
+            builder.Services.AddSingleton<ITaskClaimRepository, InMemoryTaskClaimRepository>();
+        }
+
+        var redisConnection = builder.Configuration.GetConnectionString("Redis");
+        if (!string.IsNullOrWhiteSpace(redisConnection))
+        {
+            builder.Services.AddStackExchangeRedisCache(options => options.Configuration = redisConnection);
+            builder.Services.AddSingleton<IActiveWorkStore, DistributedActiveWorkStore>();
+        }
+        else
+        {
+            builder.Services.AddSingleton<IActiveWorkStore, InMemoryActiveWorkStore>();
+        }
+
+        builder.Services.AddSingleton<IBrainNotificationPublisher, SignalRNotificationPublisher>();
+        builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
+        builder.Services.AddScoped<IAuthService, AuthService>();
+        builder.Services.AddScoped<IAdminService, AdminService>();
+        builder.Services.AddScoped<IProjectService, ProjectService>();
+        builder.Services.AddScoped<IProjectPlanService, ProjectPlanService>();
+        builder.Services.AddHttpClient<IAzureDevOpsSyncService, AzureDevOpsSyncService>(client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(15);
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+            {
+                AllowAutoRedirect = false
+            });
+        builder.Services.AddScoped<IOverlapEngine, OverlapEngine>();
+        builder.Services.AddScoped<IContextService, ContextService>();
+        builder.Services.AddScoped<IAzureDevOpsWebhookService, AzureDevOpsWebhookService>();
+
+        builder.Services.AddScoped<IValidator<DeveloperHeartbeatDto>, DeveloperHeartbeatValidator>();
+        builder.Services.AddScoped<IValidator<TaskClaimRequestDto>, TaskClaimRequestValidator>();
+        builder.Services.AddScoped<IValidator<OverlapCheckRequestDto>, OverlapCheckRequestValidator>();
+        builder.Services.AddScoped<IValidator<ContextRequestDto>, ContextRequestValidator>();
+        builder.Services.AddScoped<IValidator<RegisterRequestDto>, RegisterRequestValidator>();
+        builder.Services.AddScoped<IValidator<LoginRequestDto>, LoginRequestValidator>();
+        builder.Services.AddScoped<IValidator<CreatePatRequestDto>, CreatePatRequestValidator>();
+        builder.Services.AddScoped<IValidator<VerifyTwoFactorLoginRequestDto>, VerifyTwoFactorLoginRequestValidator>();
+        builder.Services.AddScoped<IValidator<EnableTwoFactorRequestDto>, EnableTwoFactorRequestValidator>();
+        builder.Services.AddScoped<IValidator<DisableTwoFactorRequestDto>, DisableTwoFactorRequestValidator>();
+        builder.Services.AddScoped<IValidator<RegenerateRecoveryCodesRequestDto>, RegenerateRecoveryCodesRequestValidator>();
+        builder.Services.AddScoped<IValidator<ForgotPasswordRequestDto>, ForgotPasswordRequestValidator>();
+        builder.Services.AddScoped<IValidator<ResetPasswordRequestDto>, ResetPasswordRequestValidator>();
+        builder.Services.AddScoped<IValidator<ChangePasswordRequestDto>, ChangePasswordRequestValidator>();
+        builder.Services.AddScoped<IValidator<UpdateProfileRequestDto>, UpdateProfileRequestValidator>();
+        builder.Services.AddScoped<IValidator<CreateProjectRequestDto>, CreateProjectRequestValidator>();
+        builder.Services.AddScoped<IValidator<AddProjectMemberRequestDto>, AddProjectMemberRequestValidator>();
+        builder.Services.AddScoped<IValidator<JoinProjectByCodeRequestDto>, JoinProjectByCodeRequestValidator>();
+        builder.Services.AddScoped<IValidator<CreatePlanItemRequestDto>, CreatePlanItemRequestValidator>();
+        builder.Services.AddScoped<IValidator<UpdatePlanItemRequestDto>, UpdatePlanItemRequestValidator>();
+        builder.Services.AddScoped<IValidator<ImportMarkdownPlanRequestDto>, ImportMarkdownPlanRequestValidator>();
+        builder.Services.AddScoped<IValidator<AzureDevOpsConfigRequestDto>, AzureDevOpsConfigRequestValidator>();
+        builder.Services.AddScoped<IValidator<UpdateUserRoleRequestDto>, UpdateUserRoleRequestValidator>();
+
+        var signingKey = AuthService.GetSigningKey(brainOptions.JwtSigningKey);
+        builder.Services.AddAuthentication(options =>
+            {
+                options.DefaultScheme = "MsmSmartAuth";
+                options.DefaultChallengeScheme = "MsmSmartAuth";
+            })
+            .AddPolicyScheme("MsmSmartAuth", "JWT or PAT", options =>
+            {
+                options.ForwardDefaultSelector = context =>
+                {
+                    if (context.Request.Headers.ContainsKey(PersonalAccessTokenAuthHandler.ApiKeyHeaderName))
+                        return PersonalAccessTokenAuthHandler.SchemeName;
+
+                    var authHeader = context.Request.Headers.Authorization.ToString();
+                    if (authHeader.StartsWith($"Bearer {AuthService.PatPrefix}", StringComparison.Ordinal))
+                        return PersonalAccessTokenAuthHandler.SchemeName;
+
+                    return JwtBearerDefaults.AuthenticationScheme;
+                };
+            })
+            .AddJwtBearer(options =>
+            {
+                options.TokenValidationParameters = new TokenValidationParameters
+                {
+                    ValidateIssuerSigningKey = true,
+                    IssuerSigningKey = signingKey,
+                    ValidateIssuer = true,
+                    ValidIssuer = brainOptions.JwtIssuer,
+                    ValidateAudience = true,
+                    ValidAudience = brainOptions.JwtAudience,
+                    ValidateLifetime = true,
+                    ClockSkew = TimeSpan.FromMinutes(1)
+                };
+
+                options.Events = new JwtBearerEvents
+                {
+                    OnMessageReceived = context =>
+                    {
+                        var accessToken = context.Request.Query["access_token"];
+                        var path = context.HttpContext.Request.Path;
+                        if (!string.IsNullOrEmpty(accessToken)
+                            && path.StartsWithSegments("/hubs/project-brain"))
+                        {
+                            context.Token = accessToken;
+                        }
+                        return Task.CompletedTask;
+                    },
+                    OnTokenValidated = async context =>
+                    {
+                        var purpose = context.Principal?.FindFirst(AuthService.TokenPurposeClaim)?.Value;
+                        if (string.Equals(purpose, AuthService.TwoFactorChallengePurpose, StringComparison.Ordinal))
+                        {
+                            context.Fail("Two-factor challenge token cannot be used as an access token.");
+                            return;
+                        }
+
+                        var sub = context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+                        if (!Guid.TryParse(sub, out var developerId))
+                        {
+                            context.Fail("Session has been revoked.");
+                            return;
+                        }
+
+                        var developerRepository = context.HttpContext.RequestServices.GetRequiredService<IDeveloperRepository>();
+                        var developer = await developerRepository.GetByIdAsync(developerId, context.HttpContext.RequestAborted);
+                        if (developer is null
+                            || (developer.TokensValidAfterUtc.HasValue
+                                && context.SecurityToken.ValidFrom < developer.TokensValidAfterUtc.Value.AddSeconds(-1)))
+                        {
+                            context.Fail("Session has been revoked.");
+                        }
+                    }
+                };
+            })
+            .AddScheme<AuthenticationSchemeOptions, PersonalAccessTokenAuthHandler>(
+                PersonalAccessTokenAuthHandler.SchemeName,
+                null);
+
+        builder.Services.AddAuthorizationBuilder()
+            .AddPolicy("AuthenticatedUser", policy => policy.RequireAuthenticatedUser())
+            .AddPolicy("AdminOnly", policy => policy.RequireRole("Admin"))
+            .AddPolicy("BrainAccess", policy =>
+            {
+                if (brainOptions.RequireAuth)
+                    policy.RequireAuthenticatedUser();
+                else
+                    policy.RequireAssertion(_ => true);
+            });
+
+        var app = builder.Build();
+
+        using (var scope = app.Services.CreateScope())
+        {
+            if (!string.IsNullOrWhiteSpace(postgresConnection) && brainOptions.AutoMigrate)
+            {
+                app.Logger.LogInformation("Applying pending PostgreSQL EF Core migrations...");
+                var dbContext = scope.ServiceProvider.GetRequiredService<MsmDbContext>();
+                await dbContext.Database.MigrateAsync();
+                app.Logger.LogInformation("PostgreSQL EF Core migrations applied successfully.");
             }
 
-            app.UseHttpsRedirection();
+            if (brainOptions.SeedDefaultAdmin)
+            {
+                var authService = scope.ServiceProvider.GetRequiredService<IAuthService>();
+                await authService.EnsureDefaultAdminAsync();
 
-            app.UseAuthorization();
+                var projectService = scope.ServiceProvider.GetRequiredService<IProjectService>();
+                await projectService.EnsureDefaultProjectForAdminAsync();
 
-
-            app.MapControllers();
-
-            app.Run();
+                var planService = scope.ServiceProvider.GetRequiredService<IProjectPlanService>();
+                await planService.EnsureDefaultPlanItemsAsync(ProjectService.DefaultProjectId, "MyScrumMasterApi");
+            }
         }
+
+        if (string.IsNullOrWhiteSpace(postgresConnection) || string.IsNullOrWhiteSpace(redisConnection))
+        {
+            app.Logger.LogInformation(
+                "MSM Project Brain running with fallback mode (Storage: {Storage}, Cache: {Cache}, RequireAuth: {RequireAuth}).",
+                string.IsNullOrWhiteSpace(postgresConnection) ? "InMemory" : "PostgreSQL",
+                string.IsNullOrWhiteSpace(redisConnection) ? "InMemory" : "Redis",
+                brainOptions.RequireAuth);
+        }
+
+        if (brainOptions.TrustForwardedHeaders)
+        {
+            app.UseForwardedHeaders();
+        }
+
+        app.Use(async (context, next) =>
+        {
+            context.Response.Headers.TryAdd("X-Content-Type-Options", "nosniff");
+            context.Response.Headers.TryAdd("X-Frame-Options", "DENY");
+            context.Response.Headers.TryAdd("Referrer-Policy", "no-referrer");
+            context.Response.Headers.TryAdd("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+            await next();
+        });
+
+        app.UseMiddleware<CorrelationIdMiddleware>();
+        app.UseExceptionHandler();
+
+        if (app.Environment.IsDevelopment())
+        {
+            app.MapOpenApi();
+        }
+        else if (brainOptions.ForceHttpsRedirection)
+        {
+            app.UseHttpsRedirection();
+        }
+
+        app.UseDefaultFiles();
+        app.UseStaticFiles();
+
+        app.UseCors();
+        app.UseMiddleware<BrainAuthMiddleware>();
+        app.UseAuthentication();
+        app.UseAuthorization();
+        app.UseRateLimiter();
+
+        app.MapControllers();
+        app.MapHub<ProjectBrainHub>("/hubs/project-brain");
+
+        var webRoot = app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot");
+        if (File.Exists(Path.Combine(webRoot, "index.html")))
+        {
+            app.MapFallbackToFile("index.html");
+        }
+
+        await app.RunAsync();
     }
 }

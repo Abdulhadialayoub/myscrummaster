@@ -1,0 +1,15 @@
+**/bin/
+**/obj/
+.vs/
+.git/
+.gitignore
+.env
+.env.*
+!.env.example
+artifacts/
+MSM.WEB/node_modules/
+MSM.WEB/dist/
+MSM.Tests/
+*.user
+*.suo
+*.log

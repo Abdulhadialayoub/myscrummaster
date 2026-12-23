@@ -284,6 +284,7 @@ FakesAssemblies/
 # Node.js Tools for Visual Studio
 .ntvs_analysis.dat
 node_modules/
+MSM.WEB/dist/
 
 # Visual Studio 6 build log
 *.plg
@@ -361,3 +362,8 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+# Environment secrets (keep .env.example tracked)
+.env
+.env.local
+.env.production

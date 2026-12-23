@@ -1,0 +1,132 @@
+using System.Text.Json;
+using MSM.CLI.Config;
+using MSM.CLI.Git;
+using MSM.CLI.Mcp;
+using MSM.COMMON.Dtos;
+using MSM.COMMON.Enums;
+using Xunit;
+
+namespace MSM.Tests;
+
+public class McpStdioServerTests
+{
+    [Fact]
+    public async Task InitializeToolsListAndToolCall_ReturnsValidJsonRpcResponses()
+    {
+        var inputLines = string.Join('\n',
+        [
+            """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05"}}""",
+            """{"jsonrpc":"2.0","method":"notifications/initialized"}""",
+            """{"jsonrpc":"2.0","id":2,"method":"tools/list"}""",
+            """{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"brain_check_overlap","arguments":{"task_description":"Auth service","planned_files":["Services/AuthService.cs"]}}}"""
+        ]) + "\n";
+
+        var input = new StringReader(inputLines);
+        var output = new StringWriter();
+        var error = new StringWriter();
+
+        var fakeClient = new FakeBrainApiClient
+        {
+            OverlapResponse = new OverlapCheckResponseDto(
+                true,
+                OverlapStatus.InProgress,
+                [
+                    new OverlapMatchDto(
+                        "abdulhadi@company.com",
+                        "Abdulhadi",
+                        "feature/auth",
+                        ActivityStatus.Active,
+                        OverlapStatus.InProgress,
+                        0.85,
+                        ["Services/AuthService.cs"],
+                        "JWT auth",
+                        DateTime.UtcNow)
+                ],
+                "Coordinate with Abdulhadi.")
+        };
+
+        var server = new McpStdioServer(
+            ".",
+            new CliConfig { DeveloperEmail = "mehmet@company.com" },
+            new FakeGitInspector(new RepoContext("C:/repo", "MyScrumMasterApi", "main", [])),
+            fakeClient,
+            input,
+            output,
+            error);
+
+        await server.RunAsync();
+
+        var lines = output.ToString()
+            .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
+
+        // notifications/initialized produces no response -> 3 responses expected
+        Assert.Equal(3, lines.Length);
+
+        using var initDoc = JsonDocument.Parse(lines[0]);
+        Assert.Equal("msm-project-brain", initDoc.RootElement.GetProperty("result").GetProperty("serverInfo").GetProperty("name").GetString());
+
+        using var toolsDoc = JsonDocument.Parse(lines[1]);
+        var toolNames = toolsDoc.RootElement
+            .GetProperty("result")
+            .GetProperty("tools")
+            .EnumerateArray()
+            .Select(t => t.GetProperty("name").GetString())
+            .ToList();
+        Assert.Equal(
+            [
+                "brain_check_overlap",
+                "brain_claim_task",
+                "brain_get_team_activity",
+                "brain_get_context",
+                "brain_get_project_plan",
+                "brain_update_plan_item"
+            ],
+            toolNames);
+
+        using var callDoc = JsonDocument.Parse(lines[2]);
+        Assert.False(callDoc.RootElement.GetProperty("result").GetProperty("isError").GetBoolean());
+        var textPayload = callDoc.RootElement.GetProperty("result").GetProperty("content")[0].GetProperty("text").GetString();
+        Assert.Contains("abdulhadi@company.com", textPayload);
+        Assert.Equal("mehmet@company.com", fakeClient.LastOverlapRequest?.RequesterEmail);
+        Assert.Equal("MyScrumMasterApi", fakeClient.LastOverlapRequest?.RepositoryName);
+    }
+
+    [Fact]
+    public async Task MalformedJsonNonObjectAndInvalidEnum_FollowJsonRpc20Spec()
+    {
+        var inputLines = string.Join('\n',
+        [
+            "{invalid json",
+            "[1, 2, 3]",
+            """{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"brain_update_plan_item","arguments":{"item_id":"11111111-1111-1111-1111-111111111111","status":"999"}}}"""
+        ]) + "\n";
+
+        var output = new StringWriter();
+        var server = new McpStdioServer(
+            ".",
+            new CliConfig { DeveloperEmail = "dev@company.com" },
+            new FakeGitInspector(new RepoContext("C:/repo", "MyScrumMasterApi", "main", [])),
+            new FakeBrainApiClient(),
+            new StringReader(inputLines),
+            output,
+            new StringWriter());
+
+        await server.RunAsync();
+
+        var lines = output.ToString().Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(3, lines.Length);
+
+        using var parseErr = JsonDocument.Parse(lines[0]);
+        Assert.True(parseErr.RootElement.TryGetProperty("id", out var parseId));
+        Assert.Equal(JsonValueKind.Null, parseId.ValueKind);
+        Assert.Equal(-32700, parseErr.RootElement.GetProperty("error").GetProperty("code").GetInt32());
+
+        using var invalidReq = JsonDocument.Parse(lines[1]);
+        Assert.True(invalidReq.RootElement.TryGetProperty("id", out var reqId));
+        Assert.Equal(JsonValueKind.Null, reqId.ValueKind);
+        Assert.Equal(-32600, invalidReq.RootElement.GetProperty("error").GetProperty("code").GetInt32());
+
+        using var badStatus = JsonDocument.Parse(lines[2]);
+        Assert.True(badStatus.RootElement.GetProperty("result").GetProperty("isError").GetBoolean());
+    }
+}

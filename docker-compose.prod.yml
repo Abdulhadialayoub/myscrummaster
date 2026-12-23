@@ -1,0 +1,60 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    container_name: msm-postgres-prod
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-msm_brain}
+      POSTGRES_USER: ${POSTGRES_USER:-msm}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+    volumes:
+      - msm_pg_prod_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-msm} -d ${POSTGRES_DB:-msm_brain}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  redis:
+    image: redis:7-alpine
+    container_name: msm-redis-prod
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - msm_redis_prod_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  msm-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: msm-app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "${APP_BIND_HOST:-127.0.0.1}:${APP_PORT:-8080}:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=${POSTGRES_DB:-msm_brain};Username=${POSTGRES_USER:-msm};Password=${POSTGRES_PASSWORD}
+      ConnectionStrings__Redis: redis:6379
+      Brain__RequireAuth: "true"
+      Brain__AutoMigrate: "true"
+      Brain__TrustForwardedHeaders: "true"
+      Brain__ForceHttpsRedirection: "false"
+      Brain__SeedDefaultAdmin: "false"
+      Brain__JwtSigningKey: ${BRAIN_JWT_SIGNING_KEY:?BRAIN_JWT_SIGNING_KEY is required}
+      Brain__WebhookSecret: ${BRAIN_WEBHOOK_SECRET:-}
+      Brain__PublicUrl: ${BRAIN_PUBLIC_URL:-http://localhost:8080}
+      Brain__AllowedOrigins__0: ${BRAIN_PUBLIC_URL:-http://localhost:8080}
+
+volumes:
+  msm_pg_prod_data:
+  msm_redis_prod_data:

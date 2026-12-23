@@ -1,0 +1,18 @@
+# Security Policy
+
+## Reporting a Vulnerability
+
+Please **do not** report security vulnerabilities through public GitHub issues.
+
+Use [GitHub Private Vulnerability Reporting](https://github.com/Muratcany001/MyScrumMasterApi/security/advisories/new) to submit a confidential report with steps to reproduce and potential impact. We will acknowledge reports promptly and coordinate a fix before public disclosure.
+
+## Security Architecture
+
+MyScrumMaster is built with privacy-first defaults for engineering teams:
+
+- **Read-Only Git Metadata:** `MSM.CLI` only inspects local branch names, file paths, `+/-` line counts, and diff hunk symbol headers. Source code contents are never uploaded to the server.
+- **Hashed Personal Access Tokens:** CLI/MCP tokens (`msm_pat_...`) are shown once at creation and stored strictly as **SHA-256** hashes.
+- **Encrypted Secrets at Rest:** 2FA TOTP secrets and per-project Azure DevOps PATs are encrypted with **AES-256-GCM**.
+- **TOTP Replay Protection:** Used 2FA codes are rejected within their validity window to prevent replay attacks.
+- **SSRF Protection:** Outbound Azure DevOps and integration URLs are validated against private/loopback IP ranges and non-HTTP(S) schemes.
+- **Per-Project RBAC & Anti-Spoofing:** User identity is always resolved server-side from verified `ClaimsPrincipal` claims (JWT or PAT), with project-scoped role enforcement and constant-time webhook secret verification.

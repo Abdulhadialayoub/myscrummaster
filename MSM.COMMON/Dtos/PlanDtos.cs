@@ -1,0 +1,44 @@
+using MSM.COMMON.Enums;
+
+namespace MSM.COMMON.Dtos;
+
+public record CreatePlanItemRequestDto(
+    string Title,
+    string? Description,
+    string? AcceptanceCriteria,
+    string Priority = "Medium",
+    string? AssigneeEmail = null,
+    string? LinkedBranch = null,
+    List<string>? TargetFiles = null
+);
+
+public record UpdatePlanItemRequestDto(
+    PlanItemStatus? Status,
+    string? AssigneeEmail,
+    string? LinkedBranch,
+    string? LinkedPrUrl,
+    string? Title = null,
+    string? Description = null
+);
+
+public record ImportMarkdownPlanRequestDto(
+    string Markdown
+);
+
+public record PlanItemDto(
+    Guid Id,
+    Guid ProjectId,
+    string RepositoryName,
+    string Title,
+    string? Description,
+    string? AcceptanceCriteria,
+    PlanItemStatus Status,
+    string Priority,
+    string? AssigneeEmail,
+    string? AssigneeName,
+    string? LinkedBranch,
+    string? LinkedPrUrl,
+    List<string> TargetFiles,
+    DateTime CreatedAtUtc,
+    DateTime UpdatedAtUtc
+);
