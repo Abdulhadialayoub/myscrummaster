@@ -3,6 +3,7 @@ import { ArrowLeft, ChevronsDownUp, ChevronsUpDown, Maximize, Minus, Plus } from
 import { layoutMindMap, milestoneId, sectionId, type MindMapLayout, type MindMapNode } from '../lib/mindMapLayout';
 import { buildProjectMap, countDone, findWorkers } from '../lib/projectMap';
 import { normalizePlanStatus, type DeveloperActivitySummaryDto, type PlanItemDto } from '../lib/types';
+import { ProjectPlanDrawer } from './map/ProjectPlanDrawer';
 import { displayName, Progress, TaskDetailsDrawer } from './map/TaskDetailsDrawer';
 import { PLAN_COLUMNS } from './plan/planShared';
 
@@ -62,6 +63,7 @@ export function MindMapPage({
   const [view, setView] = useState<View>({ x: 0, y: 0, scale: 1 });
   const [closedChoice, setClosedChoice] = useState<ReadonlySet<string> | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [planOpen, setPlanOpen] = useState(false);
 
   const milestones = useMemo(() => buildProjectMap(items), [items]);
   const allSections = useMemo(
@@ -256,10 +258,16 @@ export function MindMapPage({
                   }}
                 >
                   {node.kind === 'project' && (
-                    <div className="h-full rounded-2xl border border-white/25 bg-[#161618] px-4 py-3">
+                    <button
+                      type="button"
+                      onClick={() => setPlanOpen(true)}
+                      title="Read the whole plan"
+                      className="block h-full w-full rounded-2xl border border-white/25 bg-[#161618] px-4 py-2.5 text-left transition hover:border-white/50"
+                    >
                       <div className="truncate text-sm font-semibold">{projectName}</div>
                       <Progress done={countDone(items)} total={items.length} label="Project progress" />
-                    </div>
+                      <div className="text-[11px] text-zinc-400 underline underline-offset-2">Read the whole plan</div>
+                    </button>
                   )}
                   {node.kind === 'milestone' && (
                     <GroupNode
@@ -309,6 +317,17 @@ export function MindMapPage({
           </div>
         </div>
       )}
+
+      <ProjectPlanDrawer
+        open={planOpen}
+        projectName={projectName}
+        milestones={milestones}
+        onClose={() => setPlanOpen(false)}
+        onSelectTask={(task) => {
+          setPlanOpen(false);
+          setSelectedId(task.id);
+        }}
+      />
 
       <TaskDetailsDrawer
         item={selected}
