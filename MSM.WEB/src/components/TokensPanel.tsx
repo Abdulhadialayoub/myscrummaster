@@ -11,6 +11,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { copyText as writeToClipboard } from '../lib/clipboard';
 import { api, ApiError } from '../lib/api';
 import type { CreatedPatResponseDto, PatSummaryDto } from '../lib/types';
 import { SpotlightCard } from './reactbits/SpotlightCard';
@@ -121,7 +122,7 @@ export function TokensPanel({
 
   async function copyText(key: string, value: string) {
     try {
-      await navigator.clipboard.writeText(value);
+      await writeToClipboard(value);
       setCopiedField(key);
       onNotify?.('Copied to clipboard.', 'success');
       setTimeout(() => setCopiedField(null), 2000);

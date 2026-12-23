@@ -17,6 +17,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { copyText } from '../lib/clipboard';
 import { api, ApiError } from '../lib/api';
 import type { ProjectDetailDto, ProjectSummaryDto } from '../lib/types';
 import { CustomSelect } from './reactbits/CustomSelect';
@@ -239,7 +240,7 @@ export function ProjectsPanel({
 
   async function handleCopyCode(code: string) {
     try {
-      await navigator.clipboard.writeText(code);
+      await copyText(code);
       setCopiedCode(true);
       onNotify?.('Invite code copied.', 'success');
       setTimeout(() => setCopiedCode(false), 1800);

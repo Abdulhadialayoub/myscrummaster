@@ -1,3 +1,4 @@
+import { copyText } from '../lib/clipboard';
 import { useState } from 'react';
 import {
   BookOpen,
@@ -40,7 +41,7 @@ export function DocsContent({ onOpenDownloads, onOpenHelp }: DocsContentProps) {
 
   async function copy(key: string, text: string) {
     try {
-      await navigator.clipboard.writeText(text);
+      await copyText(text);
       setCopiedKey(key);
       setTimeout(() => setCopiedKey(null), 1800);
     } catch {

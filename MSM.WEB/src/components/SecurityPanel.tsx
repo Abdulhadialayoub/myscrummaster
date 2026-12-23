@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   ShieldOff,
 } from 'lucide-react';
+import { copyText } from '../lib/clipboard';
 import { api, ApiError } from '../lib/api';
 import type { TwoFactorSetupResponseDto, TwoFactorStatusDto } from '../lib/types';
 import { SpotlightCard } from './reactbits/SpotlightCard';
@@ -168,7 +169,7 @@ export function SecurityPanel({
 
   async function handleCopyText(text: string, type: 'key' | 'recovery') {
     try {
-      await navigator.clipboard.writeText(text);
+      await copyText(text);
       if (type === 'key') {
         setCopiedKey(true);
         window.setTimeout(() => setCopiedKey(false), 1800);

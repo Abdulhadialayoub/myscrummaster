@@ -12,6 +12,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { copyText } from '../lib/clipboard';
 import { api, ApiError } from '../lib/api';
 import type { AdminOverviewDto } from '../lib/types';
 import { CountUp } from './reactbits/CountUp';
@@ -76,7 +77,7 @@ export function AdminPanel({ token, currentUserId, onNotify }: AdminPanelProps) 
 
   async function handleCopyInvite(code: string) {
     try {
-      await navigator.clipboard.writeText(code);
+      await copyText(code);
       setCopiedCode(code);
       onNotify?.('Invite code copied.', 'success');
       setTimeout(() => setCopiedCode(null), 1800);

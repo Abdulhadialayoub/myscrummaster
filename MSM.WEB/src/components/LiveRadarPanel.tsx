@@ -16,6 +16,7 @@ import {
   ShieldAlert,
   Terminal,
 } from 'lucide-react';
+import { copyText } from '../lib/clipboard';
 import {
   normalizeActivityStatus,
   normalizePlanStatus,
@@ -173,7 +174,7 @@ export function LiveRadarPanel({
     }
 
     try {
-      await navigator.clipboard.writeText(`git fetch origin && git checkout -- ${trimmed}`);
+      await copyText(`git fetch origin && git checkout -- ${trimmed}`);
       setCopiedBranch(true);
       onNotify?.('Branch command copied.', 'success');
       setTimeout(() => setCopiedBranch(false), 1800);

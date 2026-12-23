@@ -328,7 +328,7 @@ Run `msm setup --repo <path>` to write it for you. To do it by hand (Antigravity
 
 ### 7. Production Deployment
 
-For a single-container `.NET 10 API + React SPA + PostgreSQL (pgvector) + Redis` production setup, security hardening, Reverse Proxy (Caddy/Nginx), and backup instructions, see **[DEPLOYMENT.md](DEPLOYMENT.md)**:
+For a single-container `.NET 10 API + React SPA + PostgreSQL (pgvector) + Redis` production setup, security hardening, Reverse Proxy (Caddy/Nginx), and backup instructions, see **[DEPLOYMENT.md](DEPLOYMENT.md)** (for a one-week test with 2-3 developers, see [docs/trial.md](docs/trial.md)):
 
 ```powershell
 Copy-Item .env.example .env

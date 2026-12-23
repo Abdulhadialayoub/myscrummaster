@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AppWindow, Check, Copy, Cpu, Download, Eye, EyeOff, KeyRound, Plus, Terminal } from 'lucide-react';
+import { copyText as writeToClipboard } from '../lib/clipboard';
 import { api, ApiError } from '../lib/api';
 import type { DownloadInfoDto } from '../lib/types';
 import { SpotlightCard } from './reactbits/SpotlightCard';
@@ -50,7 +51,7 @@ export function DownloadsAndSetupPanel({
 
   async function copyText(key: string, value: string) {
     try {
-      await navigator.clipboard.writeText(value);
+      await writeToClipboard(value);
       setCopiedField(key);
       setTimeout(() => setCopiedField(null), 1800);
     } catch {
