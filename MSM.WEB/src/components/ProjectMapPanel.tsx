@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
-import { ChevronDown, FileCode2, GitBranch, Layers, Map as MapIcon, Users } from 'lucide-react';
+import { ChevronDown, FileCode2, GitBranch, Layers, Maximize2, Map as MapIcon, Users } from 'lucide-react';
 import { buildProjectMap, countDone, findWorkers, NO_SECTION } from '../lib/projectMap';
 import { normalizePlanStatus, type DeveloperActivitySummaryDto, type PlanItemDto } from '../lib/types';
+import { displayName, Progress, TaskDetailsDrawer } from './map/TaskDetailsDrawer';
 import { PLAN_COLUMNS } from './plan/planShared';
-import { SlideOverDrawer } from './reactbits/SlideOverDrawer';
 import { SpotlightCard } from './reactbits/SpotlightCard';
 
 interface ProjectMapPanelProps {
@@ -13,31 +13,6 @@ interface ProjectMapPanelProps {
   developers: DeveloperActivitySummaryDto[];
   loading?: boolean;
   onOpenPlan: () => void;
-}
-
-function displayName(dev: DeveloperActivitySummaryDto): string {
-  return dev.developerName || dev.developerEmail;
-}
-
-function Progress({ done, total, label }: { done: number; total: number; label: string }) {
-  const percent = total === 0 ? 0 : Math.round((done / total) * 100);
-  return (
-    <div className="mt-2">
-      <div
-        role="progressbar"
-        aria-label={label}
-        aria-valuenow={percent}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        className="h-1 overflow-hidden rounded-full bg-white/[0.08]"
-      >
-        <div className="h-full rounded-full bg-emerald-400" style={{ width: `${percent}%` }} />
-      </div>
-      <div className="mt-1.5 text-[11px] tabular-nums text-zinc-400">
-        {done} of {total} done · {percent}%
-      </div>
-    </div>
-  );
 }
 
 // Each branch draws its own piece of the vertical line, so the line ends exactly at the last branch.
@@ -131,9 +106,20 @@ export function ProjectMapPanel({
             <h2 className="text-sm font-semibold break-words text-zinc-100">{projectName || 'Project'}</h2>
             <Progress done={countDone(visible)} total={visible.length} label="Project progress" />
           </div>
-          <div className="flex items-center gap-2 text-xs text-zinc-400">
-            <Users className="h-3.5 w-3.5" />
-            {workingNow === 0 ? 'No one on these tasks right now' : `${workingNow} working on these tasks now`}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-zinc-400">
+            <span className="flex items-center gap-2">
+              <Users className="h-3.5 w-3.5" />
+              {workingNow === 0 ? 'No one on these tasks right now' : `${workingNow} working on these tasks now`}
+            </span>
+            <a
+              href={`/map?project=${projectId}`}
+              target="_blank"
+              rel="noopener"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-100 px-3 py-1.5 font-medium text-zinc-950 transition hover:bg-white"
+            >
+              <Maximize2 className="h-3.5 w-3.5" />
+              Open Mind Map
+            </a>
           </div>
         </div>
 
@@ -224,39 +210,12 @@ export function ProjectMapPanel({
         })}
       </ul>
 
-      <SlideOverDrawer
-        open={selected !== null}
-        title={selected?.title ?? ''}
-        subtitle={selected ? [selected.milestone, selected.section].filter(Boolean).join(' / ') || undefined : undefined}
+      <TaskDetailsDrawer
+        item={selected}
+        workers={selectedWorkers}
         onClose={() => setSelectedId(null)}
-      >
-        {selected && (
-          <div className="space-y-4 text-xs">
-            <dl className="space-y-2 rounded-xl border border-white/[0.07] bg-[#09090B] p-4">
-              <Detail
-                term="Status"
-                value={PLAN_COLUMNS.find((c) => c.key === normalizePlanStatus(selected.status))?.label}
-              />
-              <Detail term="Priority" value={selected.priority} />
-              <Detail term="Assignee" value={selected.assigneeName || selected.assigneeEmail || 'Unassigned'} />
-              <Detail term="Working now" value={selectedWorkers.map(displayName).join(', ') || 'No one'} />
-              <Detail term="Branch" value={selected.linkedBranch} mono />
-              <Detail term="Files" value={selected.targetFiles.join(', ')} mono />
-            </dl>
-            {selected.description && <TextBlock title="Description" text={selected.description} />}
-            {selected.acceptanceCriteria && (
-              <TextBlock title="Acceptance Criteria" text={selected.acceptanceCriteria} />
-            )}
-            <button
-              type="button"
-              onClick={onOpenPlan}
-              className="w-full rounded-lg bg-zinc-100 px-4 py-2 font-medium text-zinc-950 transition hover:bg-white"
-            >
-              Edit in Project Plan
-            </button>
-          </div>
-        )}
-      </SlideOverDrawer>
+        onOpenPlan={onOpenPlan}
+      />
     </div>
   );
 }
@@ -309,24 +268,5 @@ function TaskNode({
         </span>
       )}
     </button>
-  );
-}
-
-function Detail({ term, value, mono = false }: { term: string; value?: string | null; mono?: boolean }) {
-  if (!value) return null;
-  return (
-    <div className="flex gap-3">
-      <dt className="w-24 shrink-0 text-zinc-500">{term}</dt>
-      <dd className={`min-w-0 break-words text-zinc-200 ${mono ? 'font-mono' : ''}`}>{value}</dd>
-    </div>
-  );
-}
-
-function TextBlock({ title, text }: { title: string; text: string }) {
-  return (
-    <div className="rounded-xl border border-white/[0.07] bg-[#09090B] p-4">
-      <div className="font-medium text-zinc-100">{title}</div>
-      <p className="mt-1.5 leading-relaxed whitespace-pre-wrap text-zinc-400">{text}</p>
-    </div>
   );
 }

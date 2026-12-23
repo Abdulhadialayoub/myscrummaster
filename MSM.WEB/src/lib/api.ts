@@ -263,6 +263,13 @@ export const api = {
     });
   },
 
+  approveDevice(token: string, codeChallenge: string, deviceName: string) {
+    return requestJson<{ code: string; expiresAtUtc: string }>('/api/auth/device/approve', token, {
+      method: 'POST',
+      body: JSON.stringify({ codeChallenge, deviceName }),
+    });
+  },
+
   listTokens(token: string) {
     return requestJson<PatSummaryDto[]>('/api/auth/tokens', token);
   },

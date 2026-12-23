@@ -20,6 +20,7 @@ interface LiveUpdatesOptions {
   user: UserProfileDto | null;
   repositoryName: string;
   enabled: boolean;
+  silent: boolean;
   selectedProjectIdRef: RefObject<string | null>;
   setDevelopers: Dispatch<SetStateAction<DeveloperActivitySummaryDto[]>>;
   setEvents: Dispatch<SetStateAction<ContextItemDto[]>>;
@@ -35,6 +36,7 @@ export function useLiveUpdates({
   user,
   repositoryName,
   enabled,
+  silent,
   selectedProjectIdRef,
   setDevelopers,
   setEvents,
@@ -53,6 +55,8 @@ export function useLiveUpdates({
   reloadDashboardRef.current = reloadDashboard;
   const reloadProjectsRef = useRef(reloadProjects);
   reloadProjectsRef.current = reloadProjects;
+  const silentRef = useRef(silent);
+  silentRef.current = silent;
   const notifyRef = useRef(notify);
   notifyRef.current = notify;
 
@@ -88,7 +92,7 @@ export function useLiveUpdates({
         const isOther =
           !currentUser || claim.developerEmail.toLowerCase() !== currentUser.email.toLowerCase();
         if (isOther) {
-          playActivitySound();
+          if (!silentRef.current) playActivitySound();
           notifyRef.current(
             `${claim.developerName || claim.developerEmail} claimed a new task: ${claim.summary}`,
             'info'
@@ -98,7 +102,7 @@ export function useLiveUpdates({
       },
       onDevOpsEvent: (item) => {
         if (disposed) return;
-        playNotificationSound();
+        if (!silentRef.current) playNotificationSound();
         notifyRef.current(`DevOps event: ${item.title}`, 'info');
         setEvents((prev) => [item, ...prev].slice(0, 30));
       },
@@ -110,7 +114,7 @@ export function useLiveUpdates({
         const now = Date.now();
         if (now - lastPlanSoundAtRef.current >= 800) {
           lastPlanSoundAtRef.current = now;
-          playSuccessSound();
+          if (!silentRef.current) playSuccessSound();
         }
         setPlanItems((prev) => {
           const idx = prev.findIndex((p) => p.id === updatedItem.id);
@@ -127,7 +131,7 @@ export function useLiveUpdates({
         const isSelf =
           currentUser && memberEvent.member.email.toLowerCase() === currentUser.email.toLowerCase();
         if (!isSelf) {
-          playMemberJoinedSound();
+          if (!silentRef.current) playMemberJoinedSound();
           notifyRef.current(`${actor} joined "${memberEvent.projectName}".`, 'success');
         }
         void reloadProjectsRef.current(selectedProjectIdRef.current ?? undefined);

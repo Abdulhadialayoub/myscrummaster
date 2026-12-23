@@ -284,7 +284,7 @@ args = ["mcp-serve", "--repo", ${JSON.stringify(normalizedRepo)}]`,
             <ul className="mt-3 space-y-1.5 text-xs text-zinc-400">
               <li className="flex items-center gap-2">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                Sign in, watch several repositories, and connect AI tools without commands.
+                Sign in with your browser, watch several repositories, and connect AI tools without commands.
               </li>
               <li className="flex items-center gap-2">
                 <span className="h-1.5 w-1.5 rounded-full bg-red-400" />
@@ -292,7 +292,7 @@ args = ["mcp-serve", "--repo", ${JSON.stringify(normalizedRepo)}]`,
               </li>
               <li className="flex items-center gap-2">
                 <span className="h-1.5 w-1.5 rounded-full bg-zinc-500" />
-                Right-click to see your open tasks and current conflicts.
+                Sums up your team’s work every 10 minutes. Right-click to see your open tasks and current conflicts.
               </li>
             </ul>
             <p className="mt-3 text-xs leading-relaxed text-zinc-400">

@@ -15,7 +15,7 @@ export type TabKey =
   | 'docs'
   | 'help';
 
-export type ViewMode = PublicPageKey | 'auth' | 'dashboard';
+export type ViewMode = PublicPageKey | 'auth' | 'dashboard' | 'mindmap';
 
 export const TOKEN_STORAGE_KEY = 'msm_access_token';
 export const REPO_STORAGE_KEY = 'msm_active_repo';
@@ -51,7 +51,8 @@ export function resolveViewFromPath(pathname: string, hasToken: boolean): ViewMo
   if (normalized === '/login' || normalized === '/forgot-password' || normalized === '/reset-password') {
     return 'auth';
   }
-  if (normalized === '/app') return hasToken ? 'dashboard' : 'auth';
+  if (normalized === '/app' || normalized === '/connect') return hasToken ? 'dashboard' : 'auth';
+  if (normalized === '/map') return hasToken ? 'mindmap' : 'auth';
   return hasToken ? 'dashboard' : 'home';
 }
 
@@ -80,6 +81,8 @@ export function pathForView(mode: ViewMode): string {
       return '/login';
     case 'dashboard':
       return '/app';
+    case 'mindmap':
+      return '/map';
     default:
       return '/';
   }

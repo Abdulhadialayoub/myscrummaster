@@ -24,6 +24,7 @@ Open `http://localhost:5173`. Vite forwards `/api`, `/hubs`, `/health`, and the 
 | `src/components/plan/` | Parts of the Project Plan: board, filters, and the create, import, and detail drawers |
 | `src/components/projects/` | Parts of Projects & Team: workspace list, overview, members, delete card, and drawers |
 | `src/components/radar/` | Parts of the Live Team Radar: metrics, developer card and drawer, summaries |
+| `src/components/map/` | Task details and progress shared by the Project Map and the full-page Mind Map (`MindMapPage.tsx`) |
 | `src/components/profile/` | One file per profile section, plus 2FA setup, management, and recovery codes |
 | `src/components/demo/` | Parts of the landing page demo, with its sample data in `demoData.ts` |
 | `src/components/reactbits/` | Reusable UI: cards, drawer, select, toasts, text effects |
@@ -46,6 +47,7 @@ When a page grows past a few hundred lines, move its parts into a folder like `p
 | Copy to the clipboard | `lib/clipboard.ts` |
 | React to a live event | `hooks/useLiveUpdates.ts` |
 | Page paths, tab names, and storage keys | `lib/navigation.ts` |
+| Group the plan by milestone and section, or find who works on a task | `lib/projectMap.ts` |
 | Plan columns, priority colors, member options | `components/plan/planShared.ts` |
 | Card, side drawer, dropdown, toast | `SpotlightCard`, `SlideOverDrawer`, `CustomSelect`, `ToastStack` |
 

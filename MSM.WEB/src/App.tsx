@@ -3,6 +3,7 @@ import gsap from 'gsap';
 import { AlertTriangle, X } from 'lucide-react';
 import { AdminPanel } from './components/AdminPanel';
 import { AuthView, type AuthScreenMode } from './components/AuthView';
+import { ConnectDevicePage } from './components/ConnectDevicePage';
 import { DashboardHeader } from './components/dashboard/DashboardHeader';
 import { DashboardSidebar } from './components/dashboard/DashboardSidebar';
 import { ADMIN_TAB_GROUPS, buildTabGroups, PROFILE_TAB } from './components/dashboard/dashboardTabs';
@@ -13,6 +14,7 @@ import { DownloadsAndSetupPanel } from './components/DownloadsAndSetupPanel';
 import { HelpContent } from './components/HelpPage';
 import { LandingPage } from './components/LandingPage';
 import { LiveRadarPanel } from './components/LiveRadarPanel';
+import { MindMapPage } from './components/MindMapPage';
 import { OverlapTesterPanel } from './components/OverlapTesterPanel';
 import { ProfilePanel } from './components/ProfilePanel';
 import { ProjectMapPanel } from './components/ProjectMapPanel';
@@ -25,6 +27,7 @@ import { ToastStack, type ToastItem } from './components/reactbits/ToastStack';
 import { useLiveUpdates } from './hooks/useLiveUpdates';
 import { useTeamAlerts } from './hooks/useTeamAlerts';
 import { api, ApiError } from './lib/api';
+import { readConnectRequest } from './lib/connectRequest';
 import { isSuperAdmin } from './lib/roles';
 import {
   pathForAuthMode,
@@ -64,13 +67,18 @@ export default function App() {
     resolveAuthModeFromPath(window.location.pathname)
   );
 
+  // Kept in memory so it survives signing in, which changes the address.
+  const [connectRequest] = useState(() => readConnectRequest(window.location.pathname, window.location.search));
+
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [projects, setProjects] = useState<ProjectSummaryDto[]>([]);
   const [projectsLoaded, setProjectsLoaded] = useState(false);
-  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(() =>
-    localStorage.getItem(PROJECT_STORAGE_KEY)
+  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(
+    () =>
+      (view === 'mindmap' && new URLSearchParams(window.location.search).get('project')) ||
+      localStorage.getItem(PROJECT_STORAGE_KEY)
   );
   const selectedProjectIdRef = useRef<string | null>(selectedProjectId);
   selectedProjectIdRef.current = selectedProjectId;
@@ -209,6 +217,7 @@ export default function App() {
   }, [navigateView, resetWorkspaceState]);
 
   const usesProjects = user !== null && !isSuperAdmin(user.role);
+  const loadsProjectData = usesProjects && (view === 'dashboard' || view === 'mindmap');
 
   const loadProjects = useCallback(
     async (preferredId?: string) => {
@@ -364,22 +373,24 @@ export default function App() {
   }, [token, authRetryTick, handleLogout]);
 
   useEffect(() => {
-    if (token && usesProjects && view === 'dashboard') {
+    if (token && loadsProjectData) {
       void loadProjects();
     }
-  }, [token, usesProjects, view, loadProjects]);
+  }, [token, loadsProjectData, loadProjects]);
 
   useEffect(() => {
-    if (token && usesProjects && view === 'dashboard' && projectsLoaded) {
+    if (token && loadsProjectData && projectsLoaded) {
       void loadDashboardData();
     }
-  }, [token, usesProjects, view, projectsLoaded, loadDashboardData]);
+  }, [token, loadsProjectData, projectsLoaded, loadDashboardData]);
 
   const hubState = useLiveUpdates({
     token,
     user,
     repositoryName,
-    enabled: usesProjects && view === 'dashboard',
+    enabled: loadsProjectData,
+    // The dashboard is usually open in another tab and already plays them.
+    silent: view === 'mindmap',
     selectedProjectIdRef,
     setDevelopers,
     setEvents,
@@ -394,7 +405,7 @@ export default function App() {
     user,
     repositoryName,
     developers,
-    ready: projectsLoaded && !loadingData,
+    ready: projectsLoaded && !loadingData && view !== 'mindmap',
     notify,
   });
 
@@ -422,7 +433,7 @@ export default function App() {
 
   if (authChecking) return <SessionSkeleton />;
 
-  if (token && !user && authError && view === 'dashboard') {
+  if (token && !user && authError && (view === 'dashboard' || view === 'mindmap')) {
     return (
       <SessionError
         message={authError}
@@ -433,6 +444,23 @@ export default function App() {
   }
 
   const isAuthenticated = Boolean(token && user);
+
+  if (connectRequest && token && user) {
+    return (
+      <>
+        <AuroraBackground variant="dashboard" />
+        <ConnectDevicePage
+          request={connectRequest}
+          token={token}
+          user={user}
+          onSwitchAccount={() => {
+            handleLogout();
+            navigateView('auth');
+          }}
+        />
+      </>
+    );
+  }
 
   if (view === 'home') {
     return (
@@ -482,6 +510,28 @@ export default function App() {
 
   const activeTokenCount = pats.filter((p) => !p.isRevoked).length;
   const selectedProject = projects.find((p) => p.id === selectedProjectId);
+
+  if (view === 'mindmap' && usesProjects) {
+    return (
+      <MindMapPage
+        projectName={selectedProject?.name}
+        items={planItems}
+        developers={developers}
+        loading={!projectsLoaded || loadingData || loadingPlan}
+        error={dataError}
+        onRetry={() => {
+          void loadProjects();
+          void loadDashboardData();
+        }}
+        onBack={() => navigateView('dashboard')}
+        onOpenPlan={() => {
+          setActiveTab('plan');
+          navigateView('dashboard');
+        }}
+      />
+    );
+  }
+
   const tabGroups = usesProjects
     ? buildTabGroups({
         developers: developers.length,
