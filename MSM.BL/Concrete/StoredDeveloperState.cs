@@ -16,6 +16,13 @@ internal sealed class StoredDeveloperState
     public DateTime? ClaimExpiresAtUtc { get; set; }
     public DateTime LastHeartbeatUtc { get; set; }
 
+    /// <summary>An empty repository or branch means "any".</summary>
+    public bool Matches(string? repositoryName, string? branch)
+        => (string.IsNullOrWhiteSpace(repositoryName)
+            || string.Equals(RepositoryName, repositoryName.Trim(), StringComparison.OrdinalIgnoreCase))
+           && (string.IsNullOrWhiteSpace(branch)
+               || string.Equals(ActiveBranch, branch.Trim(), StringComparison.OrdinalIgnoreCase));
+
     public DeveloperActivitySummaryDto ToSummary(DateTime utcNow, BrainOptions options)
     {
         var claimActive = ClaimExpiresAtUtc.HasValue && ClaimExpiresAtUtc.Value > utcNow;

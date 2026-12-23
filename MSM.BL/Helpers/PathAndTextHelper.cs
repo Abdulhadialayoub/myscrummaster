@@ -32,6 +32,9 @@ public static class PathAndTextHelper
         "cs", "ts", "tsx", "js", "jsx", "json", "src"
     };
 
+    public static string Truncate(string value, int maxLength)
+        => value.Length <= maxLength ? value : value[..maxLength];
+
     public static string NormalizePath(string path)
     {
         if (string.IsNullOrWhiteSpace(path))

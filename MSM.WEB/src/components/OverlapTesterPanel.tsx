@@ -60,22 +60,15 @@ export function OverlapTesterPanel({
       .filter(Boolean);
   }
 
-  async function handleCheck(e: FormEvent) {
-    e.preventDefault();
-    if (!repositoryName.trim()) {
-      setError('Please create or join a project in the "Projects & Team" tab first.');
-      return;
-    }
-    setError(null);
-    setResult(null);
+  async function runCheck(activeBranch: string, description: string, files: string[]) {
     setLoading(true);
     try {
       const res = await api.checkOverlap(token, {
         requesterEmail: user.email,
         repositoryName: repositoryName.trim(),
-        activeBranch: branch,
-        taskDescription,
-        plannedFiles: parseFiles(),
+        activeBranch,
+        taskDescription: description,
+        plannedFiles: files,
       });
       setResult(res);
       const normalizedStatus = normalizeOverlapStatus(res.status);
@@ -91,6 +84,17 @@ export function OverlapTesterPanel({
     } finally {
       setLoading(false);
     }
+  }
+
+  async function handleCheck(e: FormEvent) {
+    e.preventDefault();
+    if (!repositoryName.trim()) {
+      setError('Please create or join a project in the "Projects & Team" tab first.');
+      return;
+    }
+    setError(null);
+    setResult(null);
+    await runCheck(branch, taskDescription, parseFiles());
   }
 
   async function handleClaim(e: FormEvent) {
@@ -137,29 +141,7 @@ export function OverlapTesterPanel({
     setBranch(dev.activeBranch);
     setError(null);
     setDrawer('check');
-    setLoading(true);
-    try {
-      const res = await api.checkOverlap(token, {
-        requesterEmail: user.email,
-        repositoryName: repositoryName.trim(),
-        activeBranch: 'feature/check-test',
-        taskDescription: query,
-        plannedFiles: files,
-      });
-      setResult(res);
-      const normalizedStatus = normalizeOverlapStatus(res.status);
-      if (normalizedStatus === 'DirectConflict') {
-        playConflictSound();
-      } else if (normalizedStatus === 'Related' || normalizedStatus === 'InProgress') {
-        playNotificationSound();
-      } else {
-        playSuccessSound();
-      }
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Overlap check failed.');
-    } finally {
-      setLoading(false);
-    }
+    await runCheck('feature/check-test', query, files);
   }
 
   const statusLabel = result ? normalizeOverlapStatus(result.status) : null;

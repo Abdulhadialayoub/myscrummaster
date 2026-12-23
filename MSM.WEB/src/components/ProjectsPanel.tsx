@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { copyText } from '../lib/clipboard';
+import { getInitials } from '../lib/format';
 import { api, ApiError } from '../lib/api';
 import type { ProjectDetailDto, ProjectSummaryDto } from '../lib/types';
 import { CustomSelect } from './reactbits/CustomSelect';
@@ -656,7 +657,7 @@ export function ProjectsPanel({
                         >
                           <div className="flex min-w-0 items-center gap-3">
                             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/[0.10] bg-white/[0.04] text-[11px] font-semibold text-zinc-200">
-                              {label.slice(0, 2).toUpperCase()}
+                              {getInitials(label)}
                             </div>
                             <div className="min-w-0">
                               <div className="truncate font-medium text-zinc-100">{label}</div>

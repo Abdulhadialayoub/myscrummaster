@@ -14,11 +14,7 @@ public class GitInspector(TimeProvider? timeProvider = null) : IGitInspector
 
     public async Task<RepoContext> InspectAsync(string repoPath, CancellationToken cancellationToken = default)
     {
-        var fullPath = Path.GetFullPath(string.IsNullOrWhiteSpace(repoPath) ? Directory.GetCurrentDirectory() : repoPath);
-        var rootResult = await RunGitAsync(fullPath, "rev-parse --show-toplevel", cancellationToken);
-        var repoRoot = rootResult.ExitCode == 0 && !string.IsNullOrWhiteSpace(rootResult.Output)
-            ? rootResult.Output.Trim()
-            : fullPath;
+        var repoRoot = await ResolveRepoRootAsync(repoPath, cancellationToken);
 
         var repoName = await ResolveRepositoryNameAsync(repoRoot, cancellationToken);
         var statusResult = await RunGitAsync(repoRoot, "-c core.quotepath=false status --porcelain=v2 --branch", cancellationToken);
@@ -36,11 +32,7 @@ public class GitInspector(TimeProvider? timeProvider = null) : IGitInspector
 
     public async Task<RepoContext> InspectIdentityAsync(string repoPath, CancellationToken cancellationToken = default)
     {
-        var fullPath = Path.GetFullPath(string.IsNullOrWhiteSpace(repoPath) ? Directory.GetCurrentDirectory() : repoPath);
-        var rootResult = await RunGitAsync(fullPath, "rev-parse --show-toplevel", cancellationToken);
-        var repoRoot = rootResult.ExitCode == 0 && !string.IsNullOrWhiteSpace(rootResult.Output)
-            ? rootResult.Output.Trim()
-            : fullPath;
+        var repoRoot = await ResolveRepoRootAsync(repoPath, cancellationToken);
 
         var repoNameTask = ResolveRepositoryNameAsync(repoRoot, cancellationToken);
         var branchTask = RunGitAsync(repoRoot, "rev-parse --abbrev-ref HEAD", cancellationToken);
@@ -53,6 +45,15 @@ public class GitInspector(TimeProvider? timeProvider = null) : IGitInspector
             : ReadHeadBranchFallback(repoRoot);
 
         return new RepoContext(repoRoot, repoName, branch, []);
+    }
+
+    private static async Task<string> ResolveRepoRootAsync(string repoPath, CancellationToken cancellationToken)
+    {
+        var fullPath = Path.GetFullPath(string.IsNullOrWhiteSpace(repoPath) ? Directory.GetCurrentDirectory() : repoPath);
+        var rootResult = await RunGitAsync(fullPath, "rev-parse --show-toplevel", cancellationToken);
+        return rootResult.ExitCode == 0 && !string.IsNullOrWhiteSpace(rootResult.Output)
+            ? rootResult.Output.Trim()
+            : fullPath;
     }
 
     private static async Task<List<ActiveFileDto>> EnrichWithDiffMetadataAsync(

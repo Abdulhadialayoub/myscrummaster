@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { useSoundSettings } from '../hooks/useSoundSettings';
 import { api, ApiError } from '../lib/api';
+import { formatDate, getInitials } from '../lib/format';
 import {
   playActivitySound,
   playConflictSound,
@@ -48,23 +49,6 @@ interface ProfilePanelProps {
   onUserUpdated: (updated: UserProfileDto) => void;
   onOpenTokens: () => void;
   onNotify?: (message: string, tone?: 'success' | 'error' | 'info') => void;
-}
-
-function formatDate(iso?: string | null): string {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime())
-    ? '—'
-    : d.toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' });
-}
-
-function getInitials(displayName?: string | null, email?: string): string {
-  const source = (displayName || email || 'MS').trim();
-  const parts = source.split(/[\s.@_-]+/).filter(Boolean);
-  if (parts.length >= 2) {
-    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-  }
-  return source.slice(0, 2).toUpperCase();
 }
 
 export function ProfilePanel({
@@ -168,7 +152,7 @@ export function ProfilePanel({
 
   const completedCount = checklistItems.filter((item) => item.done).length;
   const progressPercent = Math.round((completedCount / checklistItems.length) * 100);
-  const initials = getInitials(user.displayName, user.email);
+  const initials = getInitials(user.displayName || user.email);
 
   const tabs: {
     key: ProfileCategoryKey;

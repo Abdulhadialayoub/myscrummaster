@@ -1,5 +1,4 @@
-﻿using System.Text.Json;
-using MSM.BL.Helpers;
+﻿using MSM.BL.Helpers;
 using MSM.COMMON.Dtos;
 using MSM.DAL.Abstract;
 
@@ -51,16 +50,7 @@ public class ContextService(
         var historicalItems = recentEvents
             .Select(ev =>
             {
-                var files = ParseFilesJson(ev.ChangedFilesJson);
-                var item = new ContextItemDto(
-                    ev.EventType.ToString(),
-                    ev.Title,
-                    ev.Summary,
-                    ev.AuthorEmail,
-                    ev.SourceBranch,
-                    files,
-                    ev.OccurredAtUtc,
-                    ev.ExternalUrl);
+                var item = ev.ToContextItem();
 
                 return new
                 {
@@ -116,20 +106,5 @@ public class ContextService(
         var itemTokens = PathAndTextHelper.TokenizeWithSynonyms(text);
         score += itemTokens.Intersect(queryTokens, StringComparer.OrdinalIgnoreCase).Count() * 2;
         return score;
-    }
-
-    private static List<string> ParseFilesJson(string json)
-    {
-        if (string.IsNullOrWhiteSpace(json))
-            return [];
-
-        try
-        {
-            return JsonSerializer.Deserialize<List<string>>(json) ?? [];
-        }
-        catch
-        {
-            return [];
-        }
     }
 }

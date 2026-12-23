@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { copyText } from '../lib/clipboard';
+import { formatDate, getInitials } from '../lib/format';
 import { api, ApiError } from '../lib/api';
 import type { AdminOverviewDto } from '../lib/types';
 import { CountUp } from './reactbits/CountUp';
@@ -283,7 +284,7 @@ export function AdminPanel({ token, currentUserId, onNotify }: AdminPanelProps) 
                     >
                       <div className="flex min-w-0 items-center gap-3">
                         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/[0.10] bg-white/[0.04] text-[11px] font-semibold text-zinc-200">
-                          {label.slice(0, 2).toUpperCase()}
+                          {getInitials(label)}
                         </div>
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
@@ -299,7 +300,7 @@ export function AdminPanel({ token, currentUserId, onNotify }: AdminPanelProps) 
                             <span>
                               · {u.projectCount} {u.projectCount === 1 ? 'project' : 'projects'}
                             </span>
-                            <span>· Last seen: {new Date(u.lastSeenAtUtc).toLocaleDateString('en-US')}</span>
+                            <span>· Last seen: {formatDate(u.lastSeenAtUtc)}</span>
                           </div>
                         </div>
                       </div>

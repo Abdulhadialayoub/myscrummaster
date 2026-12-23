@@ -11,6 +11,12 @@ This document defines the Backend (.NET 10) and Frontend (`MSM.WEB` React + Type
 - **Language Policy (English Only)**:
   - **English only** across all code, UI copy, error and validation messages (backend API/validators, frontend `api.ts`/forms), Tray alerts, tests, and documentation.
   - All C# / TypeScript class, method, variable, file, DTO field, and API route names must be written in clear, idiomatic English.
+- **Clean Code (No Duplication)**:
+  - Before adding a function, search for an existing one. Shared code is listed under "Reuse Before You Write" in `docs/backend.md` and `MSM.WEB/README.md`; add new shared helpers to those lists.
+  - Write each business rule once, access checks above all. When a second place needs it, move it to a shared helper.
+  - Do not add abstractions, options, or parameters that nothing uses yet, and delete code that is no longer used.
+  - Follow the rules in `CONTRIBUTING.md`.
+- **Documentation**: Keep `README.md` a short entry page. Details belong in `docs/`, `MSM.WEB/README.md` (frontend), `DESIGN_SYSTEM.md`, and `DEPLOYMENT.md`. Update them in the same change as the code.
 
 ---
 
@@ -64,6 +70,7 @@ Target: **0 Warnings, 0 Errors** and all tests (`MSM.Tests`) passing.
   - `src/components/reactbits/`: Reusable visual effect and UI components (`AuroraBackground.tsx`, `SpotlightCard.tsx`, `SlideOverDrawer.tsx`, etc.).
   - `src/hooks/`: Custom React hooks (`useSmoothScroll.ts`).
   - `src/lib/api.ts`: Centralizes all HTTP requests through `requestJson` and `ApiError`; avoid scattered `fetch` calls in components.
+  - `src/lib/format.ts`: Shared date and initials formatting.
   - `src/lib/signalr.ts`: Live SignalR connection management.
   - `src/lib/types.ts`: TypeScript mirrors of backend DTOs and enum normalizer functions (`normalizeActivityStatus`, `normalizeOverlapStatus`).
 

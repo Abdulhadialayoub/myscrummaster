@@ -1,0 +1,79 @@
+# CLI, Tray App, and AI Agents
+
+## Install
+
+Download `msm` and `msm-tray` from the **CLI & Tray** page of your server. To run the CLI from source instead, replace `msm` with `dotnet run --project MSM.CLI --` in the commands below.
+
+## Connect a Repository
+
+1. In the dashboard, open **Tokens (PAT)** and create a token.
+2. Sign in and set up the repository:
+
+```bash
+msm login --server http://localhost:5126 --token <your-token>
+msm whoami
+msm setup --repo <path-to-repository>
+```
+
+`msm setup` lists every file it will change and asks first. It keeps your own text and backs up existing files to `~/.msm/backups`.
+
+## Commands
+
+| Command | What it does |
+| :--- | :--- |
+| `msm login` / `msm whoami` | Sign in / show who is signed in |
+| `msm setup [--ide <name>] [--yes]` | Runs `init` and writes the MCP configuration for Claude, Cursor, Codex, Antigravity, and OpenCode |
+| `msm init` | Adds the MSM rules for agents to `AGENTS.md`, `CLAUDE.md`, `.cursor/rules`, and `.agents/rules` |
+| `msm status` | Shows the branch and changed files |
+| `msm watch` | Reports activity without an AI tool |
+| `msm mcp-serve [--no-watch]` | Starts the MCP server; your AI tool runs this for you |
+
+Commit `.msm/repository`. It holds the name MSM knows the project by, so renaming the Git remote does not disconnect it.
+
+## Agent Tools
+
+| Tool | Use |
+| :--- | :--- |
+| `msm_start_task` | **Call this first.** Checks conflicts, claims the work, and moves the task to In Progress |
+| `msm_check_overlap` | Checks for conflicts only |
+| `msm_claim_task` | Announces work that is not in the plan |
+| `msm_get_plan` | Reads tasks, acceptance criteria, and target files |
+| `msm_sync_plan` | Sends `plan.md` to the shared plan; safe to repeat |
+| `msm_update_plan_item` | Updates status, branch, or pull request link |
+| `msm_get_team_activity` | Lists who is working now |
+| `msm_get_context` | Returns related work and recent changes for a task |
+
+If a teammate changes a file you are working on, the next tool result starts with `TEAM ALERT`.
+
+## `plan.md` Format
+
+```markdown
+## Milestone: Login
+
+### Backend
+- [ ] [High] Login API
+
+### Frontend
+- [ ] Login page
+```
+
+A sync never moves a task backwards on the board.
+
+## Manual MCP Configuration
+
+Only needed if you do not use `msm setup`. Claude, Cursor, and Antigravity format:
+
+```json
+{
+  "mcpServers": {
+    "msm": {
+      "command": "msm",
+      "args": ["mcp-serve", "--repo", "C:/your-projects/repo"]
+    }
+  }
+}
+```
+
+## Tray App
+
+Run `msm-tray`, paste the server address and a token, then choose **Repositories > Add Repository**. It alerts you when a conflict touches your files. Connecting AI tools from its menu needs `msm.exe` in the same folder.

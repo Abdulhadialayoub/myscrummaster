@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { copyText as writeToClipboard } from '../lib/clipboard';
+import { formatDate } from '../lib/format';
 import { api, ApiError } from '../lib/api';
 import type { CreatedPatResponseDto, PatSummaryDto } from '../lib/types';
 import { SpotlightCard } from './reactbits/SpotlightCard';
@@ -344,7 +345,7 @@ export function TokensPanel({
 
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-zinc-500">
                           <span>
-                            Created: {new Date(t.createdAtUtc).toLocaleDateString('en-US')}
+                            Created: {formatDate(t.createdAtUtc)}
                           </span>
                           <span className="inline-flex items-center gap-1">
                             <Clock className="h-3 w-3" />
@@ -361,7 +362,7 @@ export function TokensPanel({
 
                     <div className="flex flex-wrap items-center gap-2">
                       <span
-                        title={`Expires: ${new Date(t.expiresAtUtc).toLocaleDateString('en-US')}`}
+                        title={`Expires: ${formatDate(t.expiresAtUtc)}`}
                         className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${expiry.className}`}
                       >
                         {expiry.label}

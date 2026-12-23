@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { copyText } from '../lib/clipboard';
 import { api, ApiError } from '../lib/api';
+import { formatDate } from '../lib/format';
 import type { TwoFactorSetupResponseDto, TwoFactorStatusDto } from '../lib/types';
 import { SpotlightCard } from './reactbits/SpotlightCard';
 
@@ -24,14 +25,6 @@ interface SecurityPanelProps {
   section?: 'all' | 'twofactor' | 'password';
   onProfileUpdated: () => Promise<void> | void;
   onNotify?: (message: string, tone?: 'success' | 'error' | 'info') => void;
-}
-
-function formatDate(iso?: string | null): string {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime())
-    ? '—'
-    : d.toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
 export function SecurityPanel({

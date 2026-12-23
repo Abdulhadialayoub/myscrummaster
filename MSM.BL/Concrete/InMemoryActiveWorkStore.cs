@@ -118,19 +118,8 @@ public class InMemoryActiveWorkStore(
                 continue;
             }
 
-            if (!string.IsNullOrWhiteSpace(repositoryName)
-                && !string.Equals(state.RepositoryName, repositoryName.Trim(), StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            if (!string.IsNullOrWhiteSpace(branch)
-                && !string.Equals(state.ActiveBranch, branch.Trim(), StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            results.Add(state.ToSummary(utcNow, _options));
+            if (state.Matches(repositoryName, branch))
+                results.Add(state.ToSummary(utcNow, _options));
         }
 
         return Task.FromResult(

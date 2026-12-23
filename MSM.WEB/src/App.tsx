@@ -44,6 +44,7 @@ import { CustomSelect } from './components/reactbits/CustomSelect';
 import { ShinyText } from './components/reactbits/ShinyText';
 import { ToastStack, type ToastItem } from './components/reactbits/ToastStack';
 import { api, ApiError } from './lib/api';
+import { getInitials } from './lib/format';
 import { createBrainHubConnection } from './lib/signalr';
 import {
   playActivitySound,
@@ -1177,7 +1178,7 @@ export default function App() {
                 : 'border-white/[0.07] bg-[#09090B] text-zinc-200 hover:border-white/[0.16] hover:text-white'
             }`}
           >
-            {(user.displayName || user.email).slice(0, 2).toUpperCase()}
+            {getInitials(user.displayName || user.email)}
           </button>
         ) : (
           <button

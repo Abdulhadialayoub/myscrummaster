@@ -28,6 +28,7 @@ import {
   playMemberJoinedSound,
   playSuccessSound,
 } from '../lib/sound';
+import { getInitials } from '../lib/format';
 
 type DemoViewKey = 'radar' | 'plan' | 'mcp' | 'tray';
 
@@ -326,14 +327,6 @@ const STATUS_DOT_CLASS: Record<DemoPlanTask['status'], string> = {
   'In Review': 'bg-emerald-400',
   Done: 'bg-emerald-500',
 };
-
-function ownerInitials(owner: string): string {
-  const parts = owner.trim().split(/\s+/).filter(Boolean);
-  if (parts.length > 1) {
-    return `${parts[0]?.charAt(0) ?? ''}${parts[1]?.charAt(0) ?? ''}`.toUpperCase();
-  }
-  return owner.trim().slice(0, 2).toUpperCase();
-}
 
 function isSamePlanAsInitial(tasks: DemoPlanTask[]): boolean {
   if (tasks.length !== INITIAL_PLAN_TASKS.length) return false;
@@ -1033,7 +1026,7 @@ export function InteractiveProductDemo() {
                               <div className="mt-2 space-y-1 border-t border-white/[0.05] pt-1.5">
                                 <div className="flex min-w-0 items-center gap-1.5 text-[10px] text-zinc-300">
                                   <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-white/[0.10] bg-white/[0.04] text-[8px] font-semibold text-zinc-300">
-                                    {ownerInitials(task.owner)}
+                                    {getInitials(task.owner)}
                                   </span>
                                   <span className="truncate">{task.owner}</span>
                                 </div>

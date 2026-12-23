@@ -193,6 +193,7 @@ public class Program
             });
         builder.Services.AddScoped<IOverlapEngine, OverlapEngine>();
         builder.Services.AddScoped<IContextService, ContextService>();
+        builder.Services.AddScoped<ITaskClaimService, TaskClaimService>();
         builder.Services.AddScoped<IAzureDevOpsWebhookService, AzureDevOpsWebhookService>();
 
         builder.Services.AddScoped<IValidator<DeveloperHeartbeatDto>, DeveloperHeartbeatValidator>();

@@ -12,6 +12,8 @@ using MSM.COMMON.Errors;
 using MSM.COMMON.Results;
 using MSM.DAL.Abstract;
 using MSM.DAL.Entities;
+using static MSM.BL.Helpers.AzureDevOpsJsonHelper;
+using static MSM.BL.Helpers.PathAndTextHelper;
 
 namespace MSM.BL.Concrete;
 
@@ -38,10 +40,7 @@ public class AzureDevOpsSyncService(
         if (!isGlobalAdmin)
         {
             var members = await projectRepository.GetMembersAsync(projectId, cancellationToken);
-            var normalizedEmail = requesterEmail.Trim().ToLowerInvariant();
-            if (!members.Any(m => string.Equals(m.Status, "Active", StringComparison.OrdinalIgnoreCase)
-                                  && (m.DeveloperId == requesterDeveloperId
-                                      || string.Equals(m.Email, normalizedEmail, StringComparison.OrdinalIgnoreCase))))
+            if (members.FindActiveMember(requesterDeveloperId, requesterEmail) is null)
             {
                 return ServiceResult<AzureDevOpsSyncResultDto>.Forbidden(
                     ApiErrorCodes.ProjectAccessDenied,
@@ -120,22 +119,12 @@ public class AzureDevOpsSyncService(
         CancellationToken cancellationToken)
     {
         var url = $"{orgUrl}/{azProject}/_apis/git/repositories/{azRepo}/commits?$top=15&api-version=7.1";
-        using var response = await httpClient.GetAsync(url, cancellationToken);
-        if (!response.IsSuccessStatusCode)
-        {
-            return ServiceResult<int>.Fail(
-                ApiErrorCodes.DevOpsSyncFailed,
-                502,
-                $"Azure DevOps commits API returned HTTP {(int)response.StatusCode}.");
-        }
-
-        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-        using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
-        if (!doc.RootElement.TryGetProperty("value", out var value) || value.ValueKind != JsonValueKind.Array)
-            return ServiceResult<int>.Ok(0);
+        var fetched = await FetchItemsAsync(url, "commits", cancellationToken);
+        if (!fetched.IsSuccess)
+            return ServiceResult<int>.Fail(fetched.Error!.ErrorCode, fetched.Error.StatusCode, fetched.Error.Message);
 
         var imported = 0;
-        foreach (var item in value.EnumerateArray())
+        foreach (var item in fetched.Value!)
         {
             var commitId = GetString(item, "commitId");
             if (string.IsNullOrWhiteSpace(commitId))
@@ -147,7 +136,7 @@ public class AzureDevOpsSyncService(
             var comment = GetString(item, "comment") ?? "Commit";
             var authorEmail = GetNestedString(item, "author", "email");
             var authorName = GetNestedString(item, "author", "name");
-            var occurredAt = GetNestedDateTime(item, "author", "date") ?? utcNow;
+            var occurredAt = ParseUtc(GetNestedString(item, "author", "date")) ?? utcNow;
             var remoteUrl = GetString(item, "remoteUrl");
 
             if (!string.IsNullOrWhiteSpace(authorEmail))
@@ -173,18 +162,7 @@ public class AzureDevOpsSyncService(
             };
 
             await eventRepository.AddAsync(entity, cancellationToken);
-            await notificationPublisher.PublishDevOpsEventAsync(
-                new ContextItemDto(
-                    entity.EventType.ToString(),
-                    entity.Title,
-                    entity.Summary,
-                    entity.AuthorEmail,
-                    entity.SourceBranch,
-                    [],
-                    entity.OccurredAtUtc,
-                    entity.ExternalUrl),
-                msmRepoName,
-                cancellationToken);
+            await notificationPublisher.PublishDevOpsEventAsync(entity.ToContextItem(), msmRepoName, cancellationToken);
             imported++;
         }
 
@@ -200,22 +178,12 @@ public class AzureDevOpsSyncService(
         CancellationToken cancellationToken)
     {
         var url = $"{orgUrl}/{azProject}/_apis/git/repositories/{azRepo}/pullrequests?searchCriteria.status=all&$top=15&api-version=7.1";
-        using var response = await httpClient.GetAsync(url, cancellationToken);
-        if (!response.IsSuccessStatusCode)
-        {
-            return ServiceResult<int>.Fail(
-                ApiErrorCodes.DevOpsSyncFailed,
-                502,
-                $"Azure DevOps pullrequests API returned HTTP {(int)response.StatusCode}.");
-        }
-
-        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-        using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
-        if (!doc.RootElement.TryGetProperty("value", out var value) || value.ValueKind != JsonValueKind.Array)
-            return ServiceResult<int>.Ok(0);
+        var fetched = await FetchItemsAsync(url, "pullrequests", cancellationToken);
+        if (!fetched.IsSuccess)
+            return ServiceResult<int>.Fail(fetched.Error!.ErrorCode, fetched.Error.StatusCode, fetched.Error.Message);
 
         var imported = 0;
-        foreach (var pr in value.EnumerateArray())
+        foreach (var pr in fetched.Value!)
         {
             var prId = pr.TryGetProperty("pullRequestId", out var idProp) ? idProp.GetRawText() : null;
             if (string.IsNullOrWhiteSpace(prId))
@@ -235,7 +203,7 @@ public class AzureDevOpsSyncService(
             var targetBranch = StripRefsHeads(GetString(pr, "targetRefName"));
             var authorEmail = GetNestedString(pr, "createdBy", "uniqueName");
             var authorName = GetNestedString(pr, "createdBy", "displayName");
-            var occurredAt = GetDateTime(pr, "creationDate") ?? utcNow;
+            var occurredAt = ParseUtc(GetString(pr, "creationDate")) ?? utcNow;
             var webUrl = $"{orgUrl}/{azProject}/_git/{azRepo}/pullrequest/{prId}";
 
             if (!string.IsNullOrWhiteSpace(authorEmail))
@@ -262,44 +230,34 @@ public class AzureDevOpsSyncService(
             };
 
             await eventRepository.AddAsync(entity, cancellationToken);
-            await notificationPublisher.PublishDevOpsEventAsync(
-                new ContextItemDto(
-                    entity.EventType.ToString(),
-                    entity.Title,
-                    entity.Summary,
-                    entity.AuthorEmail,
-                    entity.SourceBranch,
-                    [],
-                    entity.OccurredAtUtc,
-                    entity.ExternalUrl),
-                msmRepoName,
-                cancellationToken);
+            await notificationPublisher.PublishDevOpsEventAsync(entity.ToContextItem(), msmRepoName, cancellationToken);
             imported++;
         }
 
         return ServiceResult<int>.Ok(imported);
     }
 
-    private static string? StripRefsHeads(string? refName)
+    private async Task<ServiceResult<List<JsonElement>>> FetchItemsAsync(
+        string url,
+        string resourceName,
+        CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(refName)) return null;
-        const string prefix = "refs/heads/";
-        return refName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
-            ? refName[prefix.Length..]
-            : refName;
+        using var response = await httpClient.GetAsync(url, cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            return ServiceResult<List<JsonElement>>.Fail(
+                ApiErrorCodes.DevOpsSyncFailed,
+                502,
+                $"Azure DevOps {resourceName} API returned HTTP {(int)response.StatusCode}.");
+        }
+
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+        using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+        return ServiceResult<List<JsonElement>>.Ok(
+            doc.RootElement.TryGetProperty("value", out var value) && value.ValueKind == JsonValueKind.Array
+                ? value.EnumerateArray().Select(item => item.Clone()).ToList()
+                : []);
     }
-
-    private static string? GetString(JsonElement el, string prop)
-        => el.TryGetProperty(prop, out var val) && val.ValueKind == JsonValueKind.String ? val.GetString() : null;
-
-    private static string? GetNestedString(JsonElement el, string parent, string child)
-        => el.TryGetProperty(parent, out var p) && p.ValueKind == JsonValueKind.Object ? GetString(p, child) : null;
-
-    private static DateTime? GetDateTime(JsonElement el, string prop)
-        => DateTime.TryParse(GetString(el, prop), out var dt) ? dt.ToUniversalTime() : null;
-
-    private static DateTime? GetNestedDateTime(JsonElement el, string parent, string child)
-        => DateTime.TryParse(GetNestedString(el, parent, child), out var dt) ? dt.ToUniversalTime() : null;
 
     private string? ResolvePat(string storedPat)
     {
@@ -322,24 +280,21 @@ public class AzureDevOpsSyncService(
 
     private static async Task<bool> IsAllowedExternalHostAsync(string orgUrl, CancellationToken cancellationToken)
     {
-        if (!PathAndTextHelper.IsSafeExternalHttpsUrl(orgUrl))
+        if (!IsSafeExternalHttpsUrl(orgUrl))
             return false;
 
         var uri = new Uri(orgUrl);
         if (IPAddress.TryParse(uri.DnsSafeHost, out var literalIp))
-            return !PathAndTextHelper.IsDisallowedIpAddress(literalIp);
+            return !IsDisallowedIpAddress(literalIp);
 
         try
         {
             var addresses = await Dns.GetHostAddressesAsync(uri.DnsSafeHost, cancellationToken);
-            return addresses.Length > 0 && addresses.All(ip => !PathAndTextHelper.IsDisallowedIpAddress(ip));
+            return addresses.Length > 0 && addresses.All(ip => !IsDisallowedIpAddress(ip));
         }
         catch
         {
             return false;
         }
     }
-
-    private static string Truncate(string value, int maxLen)
-        => value.Length <= maxLen ? value : value[..maxLen];
 }

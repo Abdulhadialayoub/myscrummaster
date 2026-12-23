@@ -512,13 +512,7 @@ public partial class ProjectPlanService(
             return ServiceResult<ProjectEntity>.Ok(project);
 
         var members = await projectRepository.GetMembersAsync(projectId, cancellationToken);
-        var normalizedEmail = requesterEmail.Trim().ToLowerInvariant();
-        var isMember = members.Any(m =>
-            string.Equals(m.Status, "Active", StringComparison.OrdinalIgnoreCase)
-            && (m.DeveloperId == requesterDeveloperId
-                || string.Equals(m.Email, normalizedEmail, StringComparison.OrdinalIgnoreCase)));
-
-        if (!isMember)
+        if (members.FindActiveMember(requesterDeveloperId, requesterEmail) is null)
         {
             return ServiceResult<ProjectEntity>.Forbidden(
                 ApiErrorCodes.ProjectAccessDenied,

@@ -98,7 +98,7 @@ public class ProjectService(
             return ServiceResult<ProjectDetailDto>.NotFound(ApiErrorCodes.ProjectNotFound, "Project not found.");
 
         var members = await projectRepository.GetMembersAsync(projectId, cancellationToken);
-        var currentMembership = FindMember(members, requesterDeveloperId, requesterEmail);
+        var currentMembership = members.FindActiveMember(requesterDeveloperId, requesterEmail);
 
         if (currentMembership is null && !isGlobalAdmin)
         {
@@ -123,7 +123,7 @@ public class ProjectService(
             return ServiceResult<ProjectMemberDto>.NotFound(ApiErrorCodes.ProjectNotFound, "Project not found.");
 
         var members = await projectRepository.GetMembersAsync(project.Id, cancellationToken);
-        var requesterMember = FindMember(members, requesterDeveloperId, requesterEmail);
+        var requesterMember = members.FindActiveMember(requesterDeveloperId, requesterEmail);
 
         var canManage = isGlobalAdmin
                         || (requesterMember is not null
@@ -205,7 +205,7 @@ public class ProjectService(
             return ServiceResult.NotFound(ApiErrorCodes.ProjectNotFound, "Project not found.");
 
         var members = await projectRepository.GetMembersAsync(projectId, cancellationToken);
-        var requesterMember = FindMember(members, requesterDeveloperId, requesterEmail);
+        var requesterMember = members.FindActiveMember(requesterDeveloperId, requesterEmail);
         var targetMember = members.FirstOrDefault(m => m.Id == memberId);
         if (targetMember is null)
             return ServiceResult.NotFound(ApiErrorCodes.ProjectMemberNotFound, "Project member not found.");
@@ -251,7 +251,7 @@ public class ProjectService(
             return ServiceResult.NotFound(ApiErrorCodes.ProjectNotFound, "Project not found.");
 
         var members = await projectRepository.GetMembersAsync(projectId, cancellationToken);
-        if (!isGlobalAdmin && FindMember(members, requesterDeveloperId, requesterEmail)?.Role != "Owner")
+        if (!isGlobalAdmin && members.FindActiveMember(requesterDeveloperId, requesterEmail)?.Role != "Owner")
         {
             return ServiceResult.Forbidden(
                 ApiErrorCodes.ProjectAccessDenied,
@@ -276,7 +276,7 @@ public class ProjectService(
             return ServiceResult<string>.NotFound(ApiErrorCodes.ProjectNotFound, "Project not found.");
 
         var members = await projectRepository.GetMembersAsync(projectId, cancellationToken);
-        var requesterMember = FindMember(members, requesterDeveloperId, requesterEmail);
+        var requesterMember = members.FindActiveMember(requesterDeveloperId, requesterEmail);
 
         if (!isGlobalAdmin && requesterMember?.Role != "Owner")
         {
@@ -375,7 +375,7 @@ public class ProjectService(
             return ServiceResult<AzureDevOpsConfigSummaryDto>.NotFound(ApiErrorCodes.ProjectNotFound, "Project not found.");
 
         var members = await projectRepository.GetMembersAsync(projectId, cancellationToken);
-        var requesterMember = FindMember(members, requesterDeveloperId, requesterEmail);
+        var requesterMember = members.FindActiveMember(requesterDeveloperId, requesterEmail);
         var canManage = isGlobalAdmin
                         || (requesterMember is not null && requesterMember.Role is "Owner" or "Maintainer");
 
@@ -445,18 +445,6 @@ public class ProjectService(
         };
 
         await projectRepository.CreateProjectAsync(project, ownerMember, cancellationToken);
-    }
-
-    private static ProjectMemberEntity? FindMember(
-        List<ProjectMemberEntity> members,
-        Guid developerId,
-        string email)
-    {
-        var normalizedEmail = email.Trim().ToLowerInvariant();
-        return members.FirstOrDefault(m =>
-            string.Equals(m.Status, "Active", StringComparison.OrdinalIgnoreCase)
-            && (m.DeveloperId == developerId
-                || string.Equals(m.Email, normalizedEmail, StringComparison.OrdinalIgnoreCase)));
     }
 
     private static string NormalizeRole(string role)

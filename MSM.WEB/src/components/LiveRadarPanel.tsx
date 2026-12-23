@@ -17,6 +17,7 @@ import {
   Terminal,
 } from 'lucide-react';
 import { copyText } from '../lib/clipboard';
+import { getInitials } from '../lib/format';
 import {
   normalizeActivityStatus,
   normalizePlanStatus,
@@ -404,7 +405,7 @@ export function LiveRadarPanel({
                       : 'bg-zinc-600';
 
                 const displayName = dev.developerName || dev.developerEmail;
-                const initials = displayName.slice(0, 2).toUpperCase();
+                const initials = getInitials(displayName);
                 const hasConflict =
                   dev.modifiedFiles.some((f) => conflictFiles.has(f.relativePath.toLowerCase())) ||
                   dev.plannedFiles.some((f) => conflictFiles.has(f.toLowerCase()));
