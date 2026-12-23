@@ -53,5 +53,15 @@ MSM compares file paths, folders, branch names, and words in the task descriptio
 - The server takes the user's identity from the token, never from the request body.
 - A project is visible only to its **active members** and to Admins. An invited person becomes active after entering the invite code.
 - One repository name belongs to one project.
+- A disabled account cannot sign in, and its sessions and access tokens stop working at once.
+
+### Roles
+
+| Role | Where | What it does |
+|---|---|---|
+| Super Admin (`Admin` in the API) | Whole platform | Adds, disables and deletes accounts, changes global roles, deletes projects. The dashboard shows it no project pages. |
+| Developer | Whole platform | Creates and joins projects. |
+| Owner, Maintainer | One project | Adds and removes members. Only the Owner deletes the project. |
+| Member | One project | Works on the plan. |
 
 More in [SECURITY.md](../.github/SECURITY.md).

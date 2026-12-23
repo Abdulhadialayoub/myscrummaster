@@ -13,7 +13,6 @@ import { SpotlightCard } from './reactbits/SpotlightCard';
 
 interface ProjectsPanelProps {
   token: string;
-  userRole: string;
   projects: ProjectSummaryDto[];
   loadingProjects?: boolean;
   selectedProjectId: string | null;
@@ -27,7 +26,6 @@ type DrawerKind = 'create' | 'join' | 'invite' | null;
 
 export function ProjectsPanel({
   token,
-  userRole,
   projects,
   loadingProjects = false,
   selectedProjectId,
@@ -161,7 +159,7 @@ export function ProjectsPanel({
     }
   }
 
-  const canOwn = userRole === 'Admin' || detail?.currentUserRole === 'Owner';
+  const canOwn = detail?.currentUserRole === 'Owner';
   const drawerProps = { token, onClose: () => setOpenDrawer(null), onFeedback: setFeedback };
 
   return (

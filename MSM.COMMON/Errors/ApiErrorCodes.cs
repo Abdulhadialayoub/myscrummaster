@@ -18,9 +18,12 @@ public static class ApiErrorCodes
     public const string AuthResetCodeInvalid = "AUTH_RESET_CODE_INVALID";
     public const string AuthResetCodeExpired = "AUTH_RESET_CODE_EXPIRED";
     public const string AuthCurrentPasswordInvalid = "AUTH_CURRENT_PASSWORD_INVALID";
+    public const string AuthAccountDisabled = "AUTH_ACCOUNT_DISABLED";
     public const string EmailDeliveryFailed = "EMAIL_DELIVERY_FAILED";
     public const string UserNotFound = "USER_NOT_FOUND";
     public const string AdminLastAccountProtected = "ADMIN_LAST_ACCOUNT_PROTECTED";
+    public const string AdminOwnAccountProtected = "ADMIN_OWN_ACCOUNT_PROTECTED";
+    public const string UserOwnsProject = "USER_OWNS_PROJECT";
     public const string ProjectNotFound = "PROJECT_NOT_FOUND";
     public const string ProjectMemberNotFound = "PROJECT_MEMBER_NOT_FOUND";
     public const string ProjectAccessDenied = "PROJECT_ACCESS_DENIED";

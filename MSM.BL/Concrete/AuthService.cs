@@ -48,6 +48,9 @@ public class AuthService(
                 $"A developer with email '{normalizedEmail}' is already registered.");
         }
 
+        if (existing?.DisabledAtUtc is not null)
+            return AccountDisabled();
+
         var utcNow = timeProvider.GetUtcNow().UtcDateTime;
         var userCount = await developerRepository.CountAsync(cancellationToken);
         var role = userCount == 0 ? "Admin" : "Developer";
@@ -94,6 +97,9 @@ public class AuthService(
                 ApiErrorCodes.AuthInvalidCredentials,
                 "Invalid email or password.");
         }
+
+        if (developer.DisabledAtUtc.HasValue)
+            return AccountDisabled();
 
         var utcNow = timeProvider.GetUtcNow().UtcDateTime;
         if (developer.TwoFactorEnabled && !string.IsNullOrWhiteSpace(developer.TwoFactorSecretProtected))
@@ -142,11 +148,19 @@ public class AuthService(
                 "Invalid verification code.");
         }
 
+        if (developer.DisabledAtUtc.HasValue)
+            return AccountDisabled();
+
         developer.LastSeenAtUtc = utcNow;
         await developerRepository.UpdateAsync(developer, cancellationToken);
 
         return ServiceResult<AuthResponseDto>.Ok(IssueJwtResponse(developer, utcNow));
     }
+
+    private static ServiceResult<AuthResponseDto> AccountDisabled()
+        => ServiceResult<AuthResponseDto>.Forbidden(
+            ApiErrorCodes.AuthAccountDisabled,
+            "This account has been disabled. Contact your administrator.");
 
     public async Task<ServiceResult<TwoFactorStatusDto>> GetTwoFactorStatusAsync(
         Guid developerId,
@@ -500,6 +514,7 @@ public class AuthService(
             existing.Role = "Admin";
             existing.PasswordHash = PasswordHashHelper.HashPassword(_options.DefaultAdminPassword);
             existing.TokensValidAfterUtc = utcNow;
+            existing.DisabledAtUtc = null;
             existing.TwoFactorEnabled = false;
             existing.TwoFactorSecretProtected = null;
             existing.TwoFactorPendingSecretProtected = null;
@@ -665,7 +680,7 @@ public class AuthService(
             return null;
 
         var developer = await developerRepository.GetByIdAsync(token.DeveloperId, cancellationToken);
-        if (developer is null)
+        if (developer is null || developer.DisabledAtUtc.HasValue)
             return null;
 
         if (developer.TokensValidAfterUtc.HasValue && token.CreatedAtUtc < developer.TokensValidAfterUtc.Value)

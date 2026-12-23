@@ -8,7 +8,8 @@ public sealed record AdminUserSummaryDto(
     bool HasPassword,
     int ProjectCount,
     DateTime CreatedAtUtc,
-    DateTime LastSeenAtUtc);
+    DateTime LastSeenAtUtc,
+    DateTime? DisabledAtUtc);
 
 public sealed record AdminProjectSummaryDto(
     Guid Id,
@@ -28,3 +29,10 @@ public sealed record AdminOverviewDto(
     List<AdminProjectSummaryDto> Projects);
 
 public sealed record UpdateUserRoleRequestDto(string Role);
+
+public sealed record UpdateUserStatusRequestDto(bool Disabled);
+
+public sealed record CreateUserRequestDto(string Email, string? DisplayName, string Role);
+
+/// <summary>The password is returned only here; the server keeps just its hash.</summary>
+public sealed record CreatedUserDto(AdminUserSummaryDto User, string TemporaryPassword);

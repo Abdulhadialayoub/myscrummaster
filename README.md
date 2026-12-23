@@ -42,7 +42,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173` and sign up. The first account becomes the Admin. Then [connect your repository and AI tool](docs/cli-and-mcp.md).
+Open `http://localhost:5173` and sign up. The first account becomes the Super Admin, which only manages the platform, so sign up again with a second email to use projects. Then [connect your repository and AI tool](docs/cli-and-mcp.md).
 
 ## Install the Tray App (Windows)
 

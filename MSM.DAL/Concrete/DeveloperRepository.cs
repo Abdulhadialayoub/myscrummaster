@@ -86,6 +86,18 @@ public class DeveloperRepository(MsmDbContext dbContext) : IDeveloperRepository
         existing.TwoFactorEnabledAtUtc = entity.TwoFactorEnabledAtUtc;
         existing.LastTotpStepUsed = entity.LastTotpStepUsed;
         existing.TokensValidAfterUtc = entity.TokensValidAfterUtc;
+        existing.DisabledAtUtc = entity.DisabledAtUtc;
+        await dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task DeleteAsync(DeveloperEntity entity, CancellationToken cancellationToken = default)
+    {
+        dbContext.PersonalAccessTokens.RemoveRange(
+            await dbContext.PersonalAccessTokens.Where(t => t.DeveloperId == entity.Id).ToListAsync(cancellationToken));
+        dbContext.PasswordResetCodes.RemoveRange(
+            await dbContext.PasswordResetCodes.Where(c => c.DeveloperId == entity.Id).ToListAsync(cancellationToken));
+        dbContext.Developers.RemoveRange(
+            await dbContext.Developers.Where(d => d.Id == entity.Id).ToListAsync(cancellationToken));
         await dbContext.SaveChangesAsync(cancellationToken);
     }
 

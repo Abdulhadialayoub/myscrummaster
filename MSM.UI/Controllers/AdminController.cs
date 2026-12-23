@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using MSM.BL.Abstract;
 using MSM.COMMON.Dtos;
+using MSM.UI.Hubs;
 
 namespace MSM.UI.Controllers;
 
@@ -13,7 +14,8 @@ namespace MSM.UI.Controllers;
 [EnableRateLimiting("msm-api")]
 public class AdminController(
     IAdminService adminService,
-    IValidator<UpdateUserRoleRequestDto> roleValidator) : MsmControllerBase
+    IValidator<UpdateUserRoleRequestDto> roleValidator,
+    IValidator<CreateUserRequestDto> createUserValidator) : MsmControllerBase
 {
     [HttpGet("overview")]
     public async Task<ActionResult<AdminOverviewDto>> GetOverview(CancellationToken cancellationToken)
@@ -33,5 +35,44 @@ public class AdminController(
             return validationError;
 
         return ToActionResult(await adminService.UpdateUserRoleAsync(id, request.Role, cancellationToken));
+    }
+
+    [HttpPost("users")]
+    public async Task<ActionResult<CreatedUserDto>> CreateUser(
+        [FromBody] CreateUserRequestDto request,
+        CancellationToken cancellationToken)
+    {
+        var validationError = await ValidateRequestAsync(createUserValidator, request, cancellationToken);
+        if (validationError is not null)
+            return validationError;
+
+        return ToActionResult(await adminService.CreateUserAsync(request, cancellationToken));
+    }
+
+    [HttpPatch("users/{id:guid}/status")]
+    public async Task<ActionResult<AdminUserSummaryDto>> UpdateUserStatus(
+        Guid id,
+        [FromBody] UpdateUserStatusRequestDto request,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetAuthenticatedUserId(out var requesterId, out var errorResult))
+            return errorResult!;
+
+        var result = await adminService.SetUserDisabledAsync(id, request.Disabled, requesterId, cancellationToken);
+        if (result.IsSuccess && request.Disabled)
+            TeamHub.DisconnectUser(id);
+        return ToActionResult(result);
+    }
+
+    [HttpDelete("users/{id:guid}")]
+    public async Task<IActionResult> DeleteUser(Guid id, CancellationToken cancellationToken)
+    {
+        if (!TryGetAuthenticatedUserId(out var requesterId, out var errorResult))
+            return errorResult!;
+
+        var result = await adminService.DeleteUserAsync(id, requesterId, cancellationToken);
+        if (result.IsSuccess)
+            TeamHub.DisconnectUser(id);
+        return ToNoContentOrError(result);
     }
 }

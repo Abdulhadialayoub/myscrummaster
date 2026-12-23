@@ -31,7 +31,7 @@ public class AdminServiceTests
             Options.Create(new SmtpOptions { AllowDevPreviewCode = true }),
             time);
         var projects = new ProjectService(projectsRepo, devs, new NullTeamNotificationPublisher(), new InMemoryActiveWorkStore(options, time), options, time);
-        var admin = new AdminService(devs, projectsRepo, workStore);
+        var admin = new AdminService(devs, projectsRepo, workStore, time);
         return (admin, auth, projects);
     }
 
@@ -74,5 +74,69 @@ public class AdminServiceTests
         Assert.False(missingResult.IsSuccess);
         Assert.Equal(404, missingResult.Error?.StatusCode);
         Assert.Equal(ApiErrorCodes.UserNotFound, missingResult.Error?.ErrorCode);
+    }
+
+    [Fact]
+    public async Task DisabledUser_CannotSignInOrUseTokens_UntilEnabledAgain()
+    {
+        var (adminService, authService, _) = CreateSut();
+        var password = TestSecrets.Get("user");
+        var admin = (await authService.RegisterAsync(new RegisterRequestDto("admin@company.com", password, "Admin"))).Value!.User;
+        var dev = (await authService.RegisterAsync(new RegisterRequestDto("dev@company.com", password, "Dev"))).Value!.User;
+        var pat = (await authService.CreatePatAsync(dev.Id, new CreatePatRequestDto("Laptop", 30))).Value!.PlainTextToken;
+
+        Assert.NotNull((await adminService.SetUserDisabledAsync(dev.Id, true, admin.Id)).Value!.DisabledAtUtc);
+
+        var login = await authService.LoginAsync(new LoginRequestDto("dev@company.com", password));
+        Assert.Equal(ApiErrorCodes.AuthAccountDisabled, login.Error?.ErrorCode);
+        var wrongPassword = await authService.LoginAsync(new LoginRequestDto("dev@company.com", TestSecrets.Get("other")));
+        Assert.Equal(ApiErrorCodes.AuthInvalidCredentials, wrongPassword.Error?.ErrorCode);
+        Assert.Null(await authService.ValidatePatAsync(pat));
+
+        await adminService.SetUserDisabledAsync(dev.Id, false, admin.Id);
+        Assert.True((await authService.LoginAsync(new LoginRequestDto("dev@company.com", password))).IsSuccess);
+        Assert.NotNull(await authService.ValidatePatAsync(pat));
+    }
+
+    [Fact]
+    public async Task Admin_CannotLockEveryoneOut()
+    {
+        var (adminService, authService, _) = CreateSut();
+        var admin = (await authService.RegisterAsync(new RegisterRequestDto("admin@company.com", TestSecrets.Get("user"), "Admin"))).Value!.User;
+        var second = (await authService.RegisterAsync(new RegisterRequestDto("second@company.com", TestSecrets.Get("user"), "Second"))).Value!.User;
+        await adminService.UpdateUserRoleAsync(second.Id, "Admin");
+        await adminService.SetUserDisabledAsync(second.Id, true, admin.Id);
+
+        Assert.Equal(ApiErrorCodes.AdminOwnAccountProtected, (await adminService.SetUserDisabledAsync(admin.Id, true, admin.Id)).Error?.ErrorCode);
+        Assert.Equal(ApiErrorCodes.AdminOwnAccountProtected, (await adminService.DeleteUserAsync(admin.Id, admin.Id)).Error?.ErrorCode);
+        // A disabled Admin does not count as a remaining one.
+        Assert.Equal(ApiErrorCodes.AdminLastAccountProtected, (await adminService.UpdateUserRoleAsync(admin.Id, "Developer")).Error?.ErrorCode);
+    }
+
+    [Fact]
+    public async Task CreatedUser_SignsInWithTheTemporaryPassword_AndIsRemovedFromProjectsOnDelete()
+    {
+        var (adminService, authService, projectService) = CreateSut();
+        var admin = (await authService.RegisterAsync(new RegisterRequestDto("admin@company.com", TestSecrets.Get("user"), "Admin"))).Value!.User;
+        var request = new CreateUserRequestDto("New@Company.com", "New Dev", "Developer");
+        var created = (await adminService.CreateUserAsync(request)).Value!;
+
+        var login = await authService.LoginAsync(new LoginRequestDto("new@company.com", created.TemporaryPassword));
+        Assert.Equal("Developer", login.Value!.User.Role);
+        Assert.Equal(ApiErrorCodes.AuthEmailAlreadyExists, (await adminService.CreateUserAsync(request)).Error?.ErrorCode);
+
+        var owned = (await projectService.CreateProjectAsync(
+            created.User.Id, created.User.Email, created.User.DisplayName, new CreateProjectRequestDto("Own", "own-api", null))).Value!;
+        Assert.Equal(ApiErrorCodes.UserOwnsProject, (await adminService.DeleteUserAsync(created.User.Id, admin.Id)).Error?.ErrorCode);
+        await projectService.DeleteProjectAsync(owned.Id, admin.Id, admin.Email, isGlobalAdmin: true);
+
+        var shared = (await projectService.CreateProjectAsync(
+            admin.Id, admin.Email, admin.DisplayName, new CreateProjectRequestDto("Shared", "shared-api", null))).Value!;
+        await projectService.JoinByInviteCodeAsync(created.User.Id, created.User.Email, created.User.DisplayName, shared.InviteCode);
+
+        Assert.True((await adminService.DeleteUserAsync(created.User.Id, admin.Id)).IsSuccess);
+        var overview = await adminService.GetOverviewAsync();
+        Assert.Equal(admin.Id, Assert.Single(overview.Users).Id);
+        Assert.Equal(1, Assert.Single(overview.Projects).MemberCount);
     }
 }

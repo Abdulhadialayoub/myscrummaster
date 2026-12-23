@@ -67,7 +67,7 @@ Target: **0 Warnings, 0 Errors** and all tests (`MSM.Tests`) passing.
 - **Code Format**: 2-space indentation, functional components, and explicit TypeScript interfaces/types.
 - **Folders**:
   - `src/components/`: Page and panel components (`LandingPage.tsx`, `DownloadsAndSetupPanel.tsx`, `DocsPage.tsx`, `HelpPage.tsx`, `LiveRadarPanel.tsx`, etc.).
-  - `src/components/dashboard/`, `plan/`, `projects/`, `radar/`, `profile/`, `demo/`: Parts of one large page (for example the plan board and its drawers). Split a page that grows past a few hundred lines the same way.
+  - `src/components/dashboard/`, `admin/`, `plan/`, `projects/`, `radar/`, `profile/`, `demo/`: Parts of one large page (for example the plan board and its drawers). Split a page that grows past a few hundred lines the same way.
   - `src/components/reactbits/`: Reusable visual effect and UI components (`AuroraBackground.tsx`, `SpotlightCard.tsx`, `SlideOverDrawer.tsx`, etc.).
   - `src/hooks/`: Custom React hooks (`useLiveUpdates.ts`, `useTeamAlerts.ts`, `useSmoothScroll.ts`).
   - `src/lib/api.ts`: Centralizes all HTTP requests through `requestJson` and `ApiError`; avoid scattered `fetch` calls in components.

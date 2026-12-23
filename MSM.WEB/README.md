@@ -20,6 +20,7 @@ Open `http://localhost:5173`. Vite forwards `/api`, `/hubs`, `/health`, and the 
 | `src/App.tsx` | Session, project data, and which page or tab is shown |
 | `src/components/` | One file per page or panel |
 | `src/components/dashboard/` | Dashboard frame: sidebar, header, tab list, loading and connection-error screens |
+| `src/components/admin/` | Super Admin page: user list, add-user form, inline confirmation |
 | `src/components/plan/` | Parts of the Project Plan: board, filters, and the create, import, and detail drawers |
 | `src/components/projects/` | Parts of Projects & Team: workspace list, overview, members, delete card, and drawers |
 | `src/components/radar/` | Parts of the Live Team Radar: metrics, developer card and drawer, summaries |
@@ -40,6 +41,7 @@ When a page grows past a few hundred lines, move its parts into a folder like `p
 | Show or use the server address | `lib/serverUrl.ts`; never `window.location.origin` |
 | Types for API data | `lib/types.ts` |
 | Format a date or a user's initials | `lib/format.ts` |
+| Check for the Super Admin or show a role name | `lib/roles.ts` |
 | AI agent names and logos | `components/AgentIcon.tsx` |
 | Copy to the clipboard | `lib/clipboard.ts` |
 | React to a live event | `hooks/useLiveUpdates.ts` |

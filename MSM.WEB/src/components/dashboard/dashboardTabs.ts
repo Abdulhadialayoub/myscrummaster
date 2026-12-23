@@ -43,7 +43,22 @@ export const PROFILE_TAB: SidebarTabDef = {
   icon: Settings,
 };
 
-export function buildTabGroups(counts: TabCounts, isAdmin: boolean): SidebarTabGroup[] {
+/** The Super Admin runs the platform, so none of the project pages are listed. */
+export const ADMIN_TAB_GROUPS: SidebarTabGroup[] = [
+  {
+    title: 'ADMINISTRATION',
+    items: [
+      {
+        key: 'admin',
+        label: 'System Admin',
+        subtitle: 'User accounts, global roles, and platform projects',
+        icon: ShieldCheck,
+      },
+    ],
+  },
+];
+
+export function buildTabGroups(counts: TabCounts): SidebarTabGroup[] {
   return [
     {
       title: 'WORKSPACE',
@@ -100,16 +115,6 @@ export function buildTabGroups(counts: TabCounts, isAdmin: boolean): SidebarTabG
           icon: KeyRound,
           badge: counts.tokens || undefined,
         },
-        ...(isAdmin
-          ? [
-              {
-                key: 'admin' as TabKey,
-                label: 'System Admin',
-                subtitle: 'All users, global roles, and platform projects',
-                icon: ShieldCheck,
-              },
-            ]
-          : []),
       ],
     },
     {

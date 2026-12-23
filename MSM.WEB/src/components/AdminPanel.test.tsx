@@ -1,0 +1,89 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { expect, it, vi } from 'vitest';
+import type { AdminUserSummaryDto } from '../lib/types';
+import { errorReply, mockApi } from '../test/helpers';
+import { AdminPanel } from './AdminPanel';
+
+const account = (n: number, changes: Partial<AdminUserSummaryDto> = {}): AdminUserSummaryDto => ({
+  id: `u${n}`,
+  email: `user${n}@example.test`,
+  displayName: `User ${n}`,
+  role: 'Developer',
+  hasPassword: true,
+  projectCount: 0,
+  createdAtUtc: '2026-01-01T00:00:00Z',
+  lastSeenAtUtc: '2026-01-01T00:00:00Z',
+  disabledAtUtc: null,
+  ...changes,
+});
+
+async function renderPanel(routes: Parameters<typeof mockApi>[0] = {}) {
+  const users = [
+    account(1, { role: 'Admin' }),
+    account(2, { disabledAtUtc: '2026-01-02T00:00:00Z' }),
+    ...Array.from({ length: 10 }, (_, i) => account(i + 3)),
+  ];
+  const overview = { totalUsers: 12, adminCount: 1, totalProjects: 0, activeLiveDevelopers: 0, users, projects: [] };
+  const calls = mockApi({ 'GET /api/admin/overview': overview, ...routes });
+  const onNotify = vi.fn();
+  render(<AdminPanel token="session" currentUserId="u1" onNotify={onNotify} />);
+  await screen.findByText('User 3');
+  return { calls, onNotify };
+}
+
+const click = (name: string) => userEvent.click(screen.getByRole('button', { name }));
+
+it('pages the users and shows how many there are', async () => {
+  await renderPanel();
+  expect(screen.getByText('Showing 1–10 of 12 users')).toBeTruthy();
+  expect(screen.queryByText('User 12')).toBeNull();
+  await click('Next');
+  expect(screen.getByText('Showing 11–12 of 12 users')).toBeTruthy();
+  expect(screen.getByText('User 12')).toBeTruthy();
+
+  await userEvent.type(screen.getByLabelText('Search users'), 'user3@');
+  expect(screen.getByText('Showing 1–1 of 1 user')).toBeTruthy();
+});
+
+it('asks before disabling, enables directly, and offers nothing on your own account', async () => {
+  const { calls } = await renderPanel({
+    'PATCH /api/admin/users/u3/status': account(3),
+    'PATCH /api/admin/users/u2/status': account(2),
+  });
+  expect(screen.queryByRole('button', { name: 'Disable User 1' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Delete User 1' })).toBeNull();
+
+  await click('Disable User 3');
+  expect(calls.some((c) => c.route.startsWith('PATCH'))).toBe(false);
+  await click('Disable User');
+  await waitFor(() => expect(calls.find((c) => c.route.endsWith('u3/status'))?.body).toEqual({ disabled: true }));
+
+  await click('Enable User 2');
+  await waitFor(() => expect(calls.find((c) => c.route.endsWith('u2/status'))?.body).toEqual({ disabled: false }));
+});
+
+it('explains why a project owner cannot be deleted', async () => {
+  const { onNotify } = await renderPanel({
+    'DELETE /api/admin/users/u3': () => errorReply(409, { errorCode: 'USER_OWNS_PROJECT' }),
+  });
+  await click('Delete User 3');
+  await click('Delete User');
+  await waitFor(() => expect(onNotify).toHaveBeenCalledWith(expect.stringContaining('only owner'), 'error'));
+});
+
+it('shows the temporary password of a new user', async () => {
+  const temporaryPassword = 'shown-once';
+  const { calls } = await renderPanel({
+    'POST /api/admin/users': { user: account(20), temporaryPassword },
+  });
+  await click('Add User');
+  await userEvent.type(screen.getByLabelText('Email'), 'user20@example.test');
+  await click('Create User');
+  expect(await screen.findByText(temporaryPassword)).toBeTruthy();
+  expect(calls.find((c) => c.route === 'POST /api/admin/users')?.body).toEqual({
+    email: 'user20@example.test',
+    displayName: '',
+    role: 'Developer',
+  });
+});

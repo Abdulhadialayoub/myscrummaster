@@ -12,7 +12,6 @@ async function renderProjects(role: string, routes: Parameters<typeof mockApi>[0
   render(
     <ProjectsPanel
       token="session"
-      userRole="Developer"
       projects={projects}
       selectedProjectId="p1"
       onSelectProject={() => undefined}

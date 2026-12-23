@@ -6,18 +6,16 @@ import {
   Copy,
   FolderKanban,
   GitPullRequest,
-  RefreshCw,
-  Search,
   ShieldCheck,
+  Trash2,
   Users,
-  X,
 } from 'lucide-react';
 import { copyText } from '../lib/clipboard';
-import { formatDate, getInitials } from '../lib/format';
 import { api, ApiError } from '../lib/api';
 import type { AdminOverviewDto, NotifyFn } from '../lib/types';
+import { AdminUsersCard } from './admin/AdminUsersCard';
+import { ConfirmButtons } from './admin/ConfirmButtons';
 import { CountUp } from './reactbits/CountUp';
-import { CustomSelect } from './reactbits/CustomSelect';
 import { SpotlightCard } from './reactbits/SpotlightCard';
 
 interface AdminPanelProps {
@@ -30,9 +28,8 @@ export function AdminPanel({ token, currentUserId, onNotify }: AdminPanelProps) 
   const [overview, setOverview] = useState<AdminOverviewDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [updatingUserId, setUpdatingUserId] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [roleFilter, setRoleFilter] = useState<'all' | 'Admin' | 'Developer'>('all');
+  const [confirmProjectId, setConfirmProjectId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
   const loadOverview = useCallback(async () => {
@@ -52,28 +49,21 @@ export function AdminPanel({ token, currentUserId, onNotify }: AdminPanelProps) 
     void loadOverview();
   }, [loadOverview]);
 
-  async function handleRoleChange(userId: string, nextRole: string) {
-    setUpdatingUserId(userId);
-    setError(null);
+  async function runChange(action: () => Promise<unknown>, successMessage: string) {
     try {
-      const updated = await api.updateUserRole(token, userId, nextRole);
-      setOverview((prev) => {
-        if (!prev) return prev;
-        const users = prev.users.map((u) => (u.id === updated.id ? updated : u));
-        return {
-          ...prev,
-          adminCount: users.filter((u) => u.role === 'Admin').length,
-          users,
-        };
-      });
-      onNotify?.(`Updated ${updated.displayName || updated.email} role to '${updated.role}'.`, 'success');
+      await action();
+      onNotify?.(successMessage, 'success');
+      await loadOverview();
     } catch (err) {
-      const msg = err instanceof ApiError ? err.message : 'Failed to update user role.';
-      setError(msg);
-      onNotify?.(msg, 'error');
-    } finally {
-      setUpdatingUserId(null);
+      onNotify?.(err instanceof ApiError ? err.message : 'The change could not be saved.', 'error');
     }
+  }
+
+  async function handleDeleteProject(projectId: string, name: string) {
+    setDeleting(true);
+    await runChange(() => api.deleteProject(token, projectId), `Project '${name}' was deleted.`);
+    setDeleting(false);
+    setConfirmProjectId(null);
   }
 
   async function handleCopyInvite(code: string) {
@@ -100,7 +90,7 @@ export function AdminPanel({ token, currentUserId, onNotify }: AdminPanelProps) 
         </div>
 
         <div className="grid gap-5 xl:grid-cols-12">
-          <div className="animate-pulse rounded-xl border border-white/[0.08] bg-[#111113] p-5 xl:col-span-7">
+          <div className="animate-pulse rounded-xl border border-white/[0.08] bg-[#111113] p-5 xl:col-span-8">
             <div className="h-4 w-40 rounded bg-white/[0.08]" />
             <div className="mt-4 space-y-3">
               {[0, 1, 2, 3].map((i) => (
@@ -108,7 +98,7 @@ export function AdminPanel({ token, currentUserId, onNotify }: AdminPanelProps) 
               ))}
             </div>
           </div>
-          <div className="animate-pulse rounded-xl border border-white/[0.08] bg-[#111113] p-5 xl:col-span-5">
+          <div className="animate-pulse rounded-xl border border-white/[0.08] bg-[#111113] p-5 xl:col-span-4">
             <div className="h-4 w-32 rounded bg-white/[0.08]" />
             <div className="mt-4 space-y-3">
               {[0, 1, 2].map((i) => (
@@ -141,15 +131,9 @@ export function AdminPanel({ token, currentUserId, onNotify }: AdminPanelProps) 
 
   if (!overview) return null;
 
-  const q = searchQuery.trim().toLowerCase();
-  const filteredUsers = overview.users.filter((u) => {
-    const matchesSearch =
-      !q ||
-      u.email.toLowerCase().includes(q) ||
-      (u.displayName ?? '').toLowerCase().includes(q);
-    const matchesRole = roleFilter === 'all' || u.role === roleFilter;
-    return matchesSearch && matchesRole;
-  });
+  const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  const seenThisWeek = overview.users.filter((u) => Date.parse(u.lastSeenAtUtc) >= weekAgo).length;
+  const disabledCount = overview.users.filter((u) => u.disabledAtUtc).length;
 
   return (
     <div className="space-y-5">
@@ -163,11 +147,14 @@ export function AdminPanel({ token, currentUserId, onNotify }: AdminPanelProps) 
           <div className="mt-1.5 tabular-nums text-2xl font-semibold tracking-tight text-zinc-100">
             <CountUp value={overview.totalUsers} />
           </div>
+          <div className="mt-1 text-[11px] text-zinc-500">
+            {seenThisWeek} seen in the last 7 days · {disabledCount} disabled
+          </div>
         </SpotlightCard>
 
         <SpotlightCard className="p-4">
           <div className="flex items-center justify-between text-xs text-zinc-500">
-            <span>System Admins</span>
+            <span>Super Admins</span>
             <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
           </div>
           <div className="mt-1.5 tabular-nums text-2xl font-semibold tracking-tight text-zinc-100">
@@ -210,126 +197,24 @@ export function AdminPanel({ token, currentUserId, onNotify }: AdminPanelProps) 
       )}
 
       <div className="grid gap-5 xl:grid-cols-12">
-        {/* Users & Global Roles */}
-        <div className="min-w-0 xl:col-span-7">
-          <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#111113]">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] px-5 py-3.5">
-              <div className="flex items-center gap-2 text-sm font-medium text-zinc-100">
-                <ShieldCheck className="h-4 w-4 text-zinc-400" />
-                Users &amp; Global Roles ({filteredUsers.length})
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="relative">
-                  <Search className="pointer-events-none absolute top-2 left-2.5 h-3.5 w-3.5 text-zinc-500" />
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Name or email..."
-                    className="w-40 rounded-lg border border-white/[0.08] bg-[#09090B] py-1.5 pr-7 pl-8 text-xs text-zinc-100 placeholder-zinc-600 focus:border-zinc-500 focus:outline-none"
-                  />
-                  {searchQuery && (
-                    <button
-                      type="button"
-                      onClick={() => setSearchQuery('')}
-                      aria-label="Clear search"
-                      className="absolute top-1.5 right-2 rounded p-0.5 text-zinc-500 hover:text-zinc-200"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  )}
-                </div>
-
-                <CustomSelect
-                  size="sm"
-                  surface="base"
-                  ariaLabel="Role filter"
-                  className="w-32"
-                  value={roleFilter}
-                  onChange={(val) => setRoleFilter(val as 'all' | 'Admin' | 'Developer')}
-                  options={[
-                    { value: 'all', label: 'All Roles' },
-                    { value: 'Admin', label: 'Admin' },
-                    { value: 'Developer', label: 'Developer' },
-                  ]}
-                />
-
-                <button
-                  type="button"
-                  onClick={() => void loadOverview()}
-                  aria-label="Refresh list"
-                  className="rounded-lg border border-white/[0.08] bg-[#09090B] p-1.5 text-zinc-400 transition hover:border-white/[0.16] hover:text-zinc-100"
-                >
-                  <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-                </button>
-              </div>
-            </div>
-
-            <div className="divide-y divide-white/[0.06]">
-              {filteredUsers.length === 0 ? (
-                <div className="p-8 text-center text-xs text-zinc-500">
-                  No matching users found.
-                </div>
-              ) : (
-                filteredUsers.map((u) => {
-                  const label = u.displayName || u.email;
-                  const isSelf = u.id === currentUserId;
-                  const isLastAdmin = u.role === 'Admin' && overview.adminCount <= 1;
-
-                  return (
-                    <div
-                      key={u.id}
-                      className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-xs"
-                    >
-                      <div className="flex min-w-0 items-center gap-3">
-                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/[0.10] bg-white/[0.04] text-[11px] font-semibold text-zinc-200">
-                          {getInitials(label)}
-                        </div>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="truncate font-medium text-zinc-100">{label}</span>
-                            {isSelf && (
-                              <span className="rounded border border-white/[0.10] bg-white/[0.05] px-1.5 py-0.5 text-[10px] text-zinc-300">
-                                You
-                              </span>
-                            )}
-                          </div>
-                          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-zinc-500">
-                            <span className="truncate font-mono">{u.email}</span>
-                            <span>
-                              · {u.projectCount} {u.projectCount === 1 ? 'project' : 'projects'}
-                            </span>
-                            <span>· Last seen: {formatDate(u.lastSeenAtUtc)}</span>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex shrink-0 items-center gap-2">
-                        <CustomSelect
-                          size="sm"
-                          surface="base"
-                          ariaLabel={`Global role for ${label}`}
-                          className="w-36"
-                          disabled={updatingUserId === u.id || isLastAdmin}
-                          value={u.role}
-                          onChange={(val) => void handleRoleChange(u.id, val)}
-                          options={[
-                            { value: 'Admin', label: 'Admin', description: 'System administrator' },
-                            { value: 'Developer', label: 'Developer', description: 'Standard member' },
-                          ]}
-                        />
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </div>
+        <div className="min-w-0 space-y-3 xl:col-span-8">
+          <AdminUsersCard
+            token={token}
+            currentUserId={currentUserId}
+            users={overview.users}
+            loading={loading}
+            onReload={() => void loadOverview()}
+            onRun={runChange}
+            onNotify={onNotify}
+          />
+          <p className="px-1 text-[11px] leading-relaxed text-zinc-500">
+            Super Admins manage accounts and the platform; they do not work in projects. Inside a
+            project, its Owner and Maintainers add and remove members.
+          </p>
         </div>
 
         {/* All Platform Projects */}
-        <div className="min-w-0 xl:col-span-5">
+        <div className="min-w-0 xl:col-span-4">
           <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#111113]">
             <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] px-5 py-3.5">
               <div className="flex items-center gap-2 text-sm font-medium text-zinc-100">
@@ -348,8 +233,19 @@ export function AdminPanel({ token, currentUserId, onNotify }: AdminPanelProps) 
                   <div key={p.id} className="space-y-2 px-5 py-3.5 text-xs">
                     <div className="flex items-center justify-between gap-2">
                       <span className="truncate text-sm font-medium text-zinc-100">{p.name}</span>
-                      <span className="shrink-0 tabular-nums rounded-md border border-white/[0.08] bg-[#09090B] px-2 py-0.5 text-[11px] text-zinc-300">
-                        {p.memberCount} {p.memberCount === 1 ? 'member' : 'members'}
+                      <span className="flex shrink-0 items-center gap-1.5">
+                        <span className="tabular-nums rounded-md border border-white/[0.08] bg-[#09090B] px-2 py-0.5 text-[11px] text-zinc-300">
+                          {p.memberCount} {p.memberCount === 1 ? 'member' : 'members'}
+                        </span>
+                        <button
+                          type="button"
+                          title="Delete Project"
+                          aria-label={`Delete project ${p.name}`}
+                          onClick={() => setConfirmProjectId(p.id)}
+                          className="rounded-md p-1.5 text-zinc-500 transition hover:bg-red-500/10 hover:text-red-400"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
                       </span>
                     </div>
 
@@ -384,6 +280,20 @@ export function AdminPanel({ token, currentUserId, onNotify }: AdminPanelProps) 
                         {p.inviteCode}
                       </button>
                     </div>
+                    {confirmProjectId === p.id && (
+                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-500/20 bg-red-500/[0.05] px-3 py-2.5">
+                        <p className="min-w-0 flex-1 basis-48 text-zinc-300">
+                          Delete &apos;{p.name}&apos; with its plan, team and activity for everyone?
+                          This cannot be undone.
+                        </p>
+                        <ConfirmButtons
+                          label="Delete Project"
+                          busy={deleting}
+                          onConfirm={() => void handleDeleteProject(p.id, p.name)}
+                          onCancel={() => setConfirmProjectId(null)}
+                        />
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>

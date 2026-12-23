@@ -5,7 +5,7 @@ import { AdminPanel } from './components/AdminPanel';
 import { AuthView, type AuthScreenMode } from './components/AuthView';
 import { DashboardHeader } from './components/dashboard/DashboardHeader';
 import { DashboardSidebar } from './components/dashboard/DashboardSidebar';
-import { buildTabGroups, PROFILE_TAB } from './components/dashboard/dashboardTabs';
+import { ADMIN_TAB_GROUPS, buildTabGroups, PROFILE_TAB } from './components/dashboard/dashboardTabs';
 import { SessionError, SessionSkeleton } from './components/dashboard/SessionScreens';
 import { DevOpsStreamPanel } from './components/DevOpsStreamPanel';
 import { DocsContent } from './components/DocsPage';
@@ -25,6 +25,7 @@ import { ToastStack, type ToastItem } from './components/reactbits/ToastStack';
 import { useLiveUpdates } from './hooks/useLiveUpdates';
 import { useTeamAlerts } from './hooks/useTeamAlerts';
 import { api, ApiError } from './lib/api';
+import { isSuperAdmin } from './lib/roles';
 import {
   pathForAuthMode,
   pathForView,
@@ -207,6 +208,8 @@ export default function App() {
     navigateView('home');
   }, [navigateView, resetWorkspaceState]);
 
+  const usesProjects = user !== null && !isSuperAdmin(user.role);
+
   const loadProjects = useCallback(
     async (preferredId?: string) => {
       if (!token) return;
@@ -361,22 +364,22 @@ export default function App() {
   }, [token, authRetryTick, handleLogout]);
 
   useEffect(() => {
-    if (token && user && view === 'dashboard') {
+    if (token && usesProjects && view === 'dashboard') {
       void loadProjects();
     }
-  }, [token, user, view, loadProjects]);
+  }, [token, usesProjects, view, loadProjects]);
 
   useEffect(() => {
-    if (token && user && view === 'dashboard' && projectsLoaded) {
+    if (token && usesProjects && view === 'dashboard' && projectsLoaded) {
       void loadDashboardData();
     }
-  }, [token, user, view, projectsLoaded, loadDashboardData]);
+  }, [token, usesProjects, view, projectsLoaded, loadDashboardData]);
 
   const hubState = useLiveUpdates({
     token,
     user,
     repositoryName,
-    enabled: view === 'dashboard',
+    enabled: usesProjects && view === 'dashboard',
     selectedProjectIdRef,
     setDevelopers,
     setEvents,
@@ -479,22 +482,20 @@ export default function App() {
 
   const activeTokenCount = pats.filter((p) => !p.isRevoked).length;
   const selectedProject = projects.find((p) => p.id === selectedProjectId);
-  const tabGroups = buildTabGroups(
-    {
-      developers: developers.length,
-      planItems: planItems.length,
-      events: events.length,
-      projects: projects.length,
-      tokens: activeTokenCount,
-    },
-    user.role === 'Admin'
-  );
+  const tabGroups = usesProjects
+    ? buildTabGroups({
+        developers: developers.length,
+        planItems: planItems.length,
+        events: events.length,
+        projects: projects.length,
+        tokens: activeTokenCount,
+      })
+    : ADMIN_TAB_GROUPS;
   const allTabs = tabGroups.flatMap((g) => g.items);
-  const resolvedTab: TabKey = activeTab === 'admin' && user.role !== 'Admin' ? 'radar' : activeTab;
+  // A tab saved by another account, or one this role does not have, opens the first page instead.
   const activeMeta =
-    resolvedTab === 'profile'
-      ? PROFILE_TAB
-      : (allTabs.find((t) => t.key === resolvedTab) ?? allTabs[0]);
+    activeTab === 'profile' ? PROFILE_TAB : (allTabs.find((t) => t.key === activeTab) ?? allTabs[0]);
+  const resolvedTab = activeMeta.key;
 
   const sidebarProps = {
     groups: tabGroups,
@@ -546,6 +547,7 @@ export default function App() {
         <DashboardHeader
           title={activeMeta.label}
           subtitle={activeMeta.subtitle}
+          showProject={usesProjects}
           repositoryName={repositoryName}
           hubState={hubState}
           loading={loadingData}
@@ -601,7 +603,6 @@ export default function App() {
             {resolvedTab === 'projects' && (
               <ProjectsPanel
                 token={token}
-                userRole={user.role}
                 projects={projects}
                 loadingProjects={loadingProjects}
                 selectedProjectId={selectedProjectId}
@@ -668,11 +669,11 @@ export default function App() {
                 projectCount={projects.length}
                 activePatCount={activeTokenCount}
                 onUserUpdated={setUser}
-                onOpenTokens={() => setActiveTab('tokens')}
+                onOpenTokens={usesProjects ? () => setActiveTab('tokens') : undefined}
                 onNotify={notify}
               />
             )}
-            {resolvedTab === 'admin' && user.role === 'Admin' && (
+            {resolvedTab === 'admin' && (
               <AdminPanel token={token} currentUserId={user.id} onNotify={notify} />
             )}
             {resolvedTab === 'downloads' && (
@@ -701,12 +702,14 @@ export default function App() {
         <footer className="border-t border-white/[0.06] bg-[#0B0B0D] px-5 py-3.5 sm:px-8">
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500">
             <span>© 2026 MyScrumMaster · AI Team Project Hub</span>
-            <span>
-              Active Project:{' '}
-              <span className="font-medium text-zinc-300">
-                {selectedProject?.name || 'No project selected'}
+            {usesProjects && (
+              <span>
+                Active Project:{' '}
+                <span className="font-medium text-zinc-300">
+                  {selectedProject?.name || 'No project selected'}
+                </span>
               </span>
-            </span>
+            )}
           </div>
         </footer>
       </div>

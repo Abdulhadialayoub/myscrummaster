@@ -18,4 +18,7 @@ public class DeveloperEntity
     public DateTime? TwoFactorEnabledAtUtc { get; set; }
     public long? LastTotpStepUsed { get; set; }
     public DateTime? TokensValidAfterUtc { get; set; }
+
+    /// <summary>Set while an Admin has disabled the account. It then cannot sign in or use its tokens.</summary>
+    public DateTime? DisabledAtUtc { get; set; }
 }

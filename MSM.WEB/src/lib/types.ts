@@ -262,6 +262,13 @@ export interface AdminUserSummaryDto {
   projectCount: number;
   createdAtUtc: string;
   lastSeenAtUtc: string;
+  /** Set while the account is disabled. */
+  disabledAtUtc?: string | null;
+}
+
+export interface CreatedUserDto {
+  user: AdminUserSummaryDto;
+  temporaryPassword: string;
 }
 
 export interface AdminProjectSummaryDto {

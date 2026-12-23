@@ -56,6 +56,20 @@ describe('App session', () => {
     expect(await screen.findByRole('button', { name: 'Import Markdown' })).toBeTruthy();
   });
 
+  it('gives the Super Admin only the admin page and no project data', async () => {
+    localStorage.setItem(TAB_STORAGE_KEY, 'plan');
+    const calls = mockApi({
+      'GET /api/auth/me': { ...user, role: 'Admin' },
+      'GET /api/admin/overview': {
+        totalUsers: 0, adminCount: 1, totalProjects: 0, activeLiveDevelopers: 0, users: [], projects: [],
+      },
+    });
+    render(<App />);
+    expect(await screen.findByText('Users (0)')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Project Plan|Live Team Radar|Tokens/ })).toBeNull();
+    expect(calls.some((c) => c.route.includes('/api/projects'))).toBe(false);
+  });
+
   it('shows live plan changes and warns about a new conflict without a reload', async () => {
     mockApi(routes);
     render(<App />);

@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight, FolderKanban, LogOut, Settings, X } from 'lucide-react';
 import { getInitials } from '../../lib/format';
 import type { TabKey } from '../../lib/navigation';
+import { isSuperAdmin, roleLabel } from '../../lib/roles';
 import type { ProjectSummaryDto, UserProfileDto } from '../../lib/types';
 import { BrandLogo } from '../BrandLogo';
 import { CustomSelect } from '../reactbits/CustomSelect';
@@ -90,7 +91,7 @@ export function DashboardSidebar({
       </div>
 
       {/* Active Project Selector */}
-      {!collapsed && (
+      {!collapsed && !isSuperAdmin(user.role) && (
         <div className="border-b border-white/[0.06] px-3.5 py-3">
           <div className="mb-1.5 flex items-center justify-between text-[10px] font-medium tracking-wider text-zinc-500 uppercase">
             <span>Active Project</span>
@@ -226,7 +227,7 @@ export function DashboardSidebar({
                   {user.displayName || user.email}
                 </span>
                 <span className="shrink-0 rounded bg-white/[0.07] px-1.5 py-0.5 text-[10px] font-medium text-zinc-300">
-                  {user.role}
+                  {roleLabel(user.role)}
                 </span>
               </div>
               <div className="mt-0.5 truncate font-mono text-[10px] text-zinc-500">{user.email}</div>

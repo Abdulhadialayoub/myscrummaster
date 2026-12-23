@@ -220,6 +220,7 @@ public class Program
         builder.Services.AddScoped<IValidator<ImportMarkdownPlanRequestDto>, ImportMarkdownPlanRequestValidator>();
         builder.Services.AddScoped<IValidator<AzureDevOpsConfigRequestDto>, AzureDevOpsConfigRequestValidator>();
         builder.Services.AddScoped<IValidator<UpdateUserRoleRequestDto>, UpdateUserRoleRequestValidator>();
+        builder.Services.AddScoped<IValidator<CreateUserRequestDto>, CreateUserRequestValidator>();
 
         var signingKey = AuthService.GetSigningKey(msmOptions.JwtSigningKey);
         builder.Services.AddAuthentication(options =>
@@ -287,6 +288,7 @@ public class Program
                         var developerRepository = context.HttpContext.RequestServices.GetRequiredService<IDeveloperRepository>();
                         var developer = await developerRepository.GetByIdAsync(developerId, context.HttpContext.RequestAborted);
                         if (developer is null
+                            || developer.DisabledAtUtc.HasValue
                             || (developer.TokensValidAfterUtc.HasValue
                                 && context.SecurityToken.ValidFrom < developer.TokensValidAfterUtc.Value.AddSeconds(-1)))
                         {

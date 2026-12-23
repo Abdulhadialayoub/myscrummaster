@@ -68,6 +68,12 @@ public class InMemoryDeveloperRepository : IDeveloperRepository
         return Task.CompletedTask;
     }
 
+    public Task DeleteAsync(DeveloperEntity entity, CancellationToken cancellationToken = default)
+    {
+        _developers.TryRemove(entity.Email, out _);
+        return Task.CompletedTask;
+    }
+
     public Task<List<DeveloperEntity>> GetAllAsync(CancellationToken cancellationToken = default)
         => Task.FromResult(_developers.Values
             .OrderByDescending(d => d.CreatedAtUtc)

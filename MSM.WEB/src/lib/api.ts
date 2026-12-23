@@ -2,6 +2,7 @@ import type {
   AdminOverviewDto,
   AdminUserSummaryDto,
   AuthResponseDto,
+  CreatedUserDto,
   AzureDevOpsConfigSummaryDto,
   AzureDevOpsSyncResultDto,
   ContextResponseDto,
@@ -48,9 +49,12 @@ const ERROR_CODE_MESSAGES: Record<string, string> = {
   AUTH_RESET_CODE_INVALID: 'The password reset code is invalid.',
   AUTH_RESET_CODE_EXPIRED: 'The password reset code is invalid or has expired.',
   AUTH_CURRENT_PASSWORD_INVALID: 'Your current password is incorrect.',
+  AUTH_ACCOUNT_DISABLED: 'This account has been disabled. Contact your administrator.',
   EMAIL_DELIVERY_FAILED: 'The email delivery service is currently unavailable. Please try again later.',
   USER_NOT_FOUND: 'User not found.',
   ADMIN_LAST_ACCOUNT_PROTECTED: 'Cannot remove Admin privileges from the last Admin account.',
+  ADMIN_OWN_ACCOUNT_PROTECTED: 'You cannot disable or delete your own account.',
+  USER_OWNS_PROJECT: 'This user is the only owner of a project. Delete that project first, or disable the account instead.',
   PROJECT_NOT_FOUND: 'Project not found.',
   PROJECT_MEMBER_NOT_FOUND: 'Project member not found.',
   PROJECT_ACCESS_DENIED: 'You do not have permission to access this project or perform this action.',
@@ -466,5 +470,23 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify({ role }),
     });
+  },
+
+  setUserDisabled(token: string, userId: string, disabled: boolean) {
+    return requestJson<AdminUserSummaryDto>(`/api/admin/users/${userId}/status`, token, {
+      method: 'PATCH',
+      body: JSON.stringify({ disabled }),
+    });
+  },
+
+  createUser(token: string, payload: { email: string; displayName: string; role: string }) {
+    return requestJson<CreatedUserDto>('/api/admin/users', token, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  deleteUser(token: string, userId: string) {
+    return requestJson<void>(`/api/admin/users/${userId}`, token, { method: 'DELETE' });
   },
 };

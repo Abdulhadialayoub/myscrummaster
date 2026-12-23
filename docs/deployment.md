@@ -78,8 +78,8 @@ Without these settings:
 
 1. Navigate to `http://localhost:8080` (or your domain) in your browser.
 2. Open the **Sign Up (Register)** screen and register with your real email address and a strong password.
-3. The **first user registered when the database has `0` users automatically receives the `Admin` role**; subsequent team members register as `Developer`.
-4. Open the **Projects & Team** tab, create a workspace matching your repository name (`RepositoryName`), and invite teammates using the invite code (`MSM-XXXX-XXXX`) or by email.
+3. The **first user registered when the database has `0` users automatically receives the `Admin` role**; subsequent team members register as `Developer`. This account is the Super Admin: it manages users and the platform and sees no project pages (see [Roles](architecture.md#roles)).
+4. Sign up with a second account for your own project work, open the **Projects & Team** tab, create a workspace matching your repository name (`RepositoryName`), and invite teammates using the invite code (`MSM-XXXX-XXXX`) or by email.
 
 ---
 

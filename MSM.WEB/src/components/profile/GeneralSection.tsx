@@ -1,5 +1,6 @@
 import { Check, GitBranch, KeyRound, Lock, Mail, ShieldCheck, User } from 'lucide-react';
 import { formatDate, getInitials } from '../../lib/format';
+import { roleLabel } from '../../lib/roles';
 import type { UserProfileDto } from '../../lib/types';
 import { SpotlightCard } from '../reactbits/SpotlightCard';
 import type { ProfileForm } from './useProfileForm';
@@ -10,7 +11,8 @@ interface GeneralSectionProps {
   projectCount: number;
   activePatCount: number;
   onOpenTwoFactor: () => void;
-  onOpenTokens: () => void;
+  /** Left out for the Super Admin, who has no projects or access tokens. */
+  onOpenTokens?: () => void;
 }
 
 export function GeneralSection({
@@ -48,7 +50,7 @@ export function GeneralSection({
                   {user.displayName || user.email}
                 </h2>
                 <span className="rounded-md border border-white/[0.08] bg-white/[0.05] px-2 py-0.5 text-[10px] font-medium text-zinc-300">
-                  {user.role}
+                  {roleLabel(user.role)}
                 </span>
               </div>
               <p className="mt-0.5 text-xs text-zinc-400">
@@ -146,22 +148,26 @@ export function GeneralSection({
       <SpotlightCard className="p-6 xl:col-span-5">
         <div className="text-sm font-semibold text-zinc-100">Account Overview</div>
         <p className="mt-0.5 text-xs text-zinc-400">
-          Your workspaces, access tokens, and session activity.
+          {onOpenTokens ? 'Your workspaces, access tokens, and session activity.' : 'Your session activity.'}
         </p>
 
         <div className="mt-5 grid grid-cols-2 gap-3 text-xs">
-          <div className="rounded-xl border border-white/[0.07] bg-[#09090B] p-3.5">
-            <div className="text-[11px] text-zinc-500">Projects</div>
-            <div className="mt-1 tabular-nums text-lg font-semibold text-zinc-100">
-              {projectCount}
-            </div>
-          </div>
-          <div className="rounded-xl border border-white/[0.07] bg-[#09090B] p-3.5">
-            <div className="text-[11px] text-zinc-500">Active PATs</div>
-            <div className="mt-1 tabular-nums text-lg font-semibold text-zinc-100">
-              {activePatCount}
-            </div>
-          </div>
+          {onOpenTokens && (
+            <>
+              <div className="rounded-xl border border-white/[0.07] bg-[#09090B] p-3.5">
+                <div className="text-[11px] text-zinc-500">Projects</div>
+                <div className="mt-1 tabular-nums text-lg font-semibold text-zinc-100">
+                  {projectCount}
+                </div>
+              </div>
+              <div className="rounded-xl border border-white/[0.07] bg-[#09090B] p-3.5">
+                <div className="text-[11px] text-zinc-500">Active PATs</div>
+                <div className="mt-1 tabular-nums text-lg font-semibold text-zinc-100">
+                  {activePatCount}
+                </div>
+              </div>
+            </>
+          )}
           <div className="rounded-xl border border-white/[0.07] bg-[#09090B] p-3.5">
             <div className="text-[11px] text-zinc-500">Joined</div>
             <div className="mt-1 font-medium text-zinc-200">
@@ -190,17 +196,19 @@ export function GeneralSection({
               {user.twoFactorEnabled ? 'Enabled →' : 'Disabled →'}
             </span>
           </button>
-          <button
-            type="button"
-            onClick={onOpenTokens}
-            className="flex w-full items-center justify-between rounded-lg border border-white/[0.08] bg-[#09090B] px-3.5 py-2.5 text-xs text-zinc-200 transition hover:border-white/[0.16] hover:text-white"
-          >
-            <span className="inline-flex items-center gap-2">
-              <KeyRound className="h-3.5 w-3.5 text-zinc-400" />
-              <span>Open CLI &amp; MCP Tokens</span>
-            </span>
-            <span className="text-[11px] text-zinc-500">{activePatCount} active →</span>
-          </button>
+          {onOpenTokens && (
+            <button
+              type="button"
+              onClick={onOpenTokens}
+              className="flex w-full items-center justify-between rounded-lg border border-white/[0.08] bg-[#09090B] px-3.5 py-2.5 text-xs text-zinc-200 transition hover:border-white/[0.16] hover:text-white"
+            >
+              <span className="inline-flex items-center gap-2">
+                <KeyRound className="h-3.5 w-3.5 text-zinc-400" />
+                <span>Open CLI &amp; MCP Tokens</span>
+              </span>
+              <span className="text-[11px] text-zinc-500">{activePatCount} active →</span>
+            </button>
+          )}
         </div>
       </SpotlightCard>
     </div>

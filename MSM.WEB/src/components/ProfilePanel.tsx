@@ -20,7 +20,8 @@ interface ProfilePanelProps {
   projectCount: number;
   activePatCount: number;
   onUserUpdated: (updated: UserProfileDto) => void;
-  onOpenTokens: () => void;
+  /** Left out for the Super Admin, who has no projects or access tokens to manage. */
+  onOpenTokens?: () => void;
   onNotify?: NotifyFn;
 }
 
@@ -61,23 +62,27 @@ export function ProfilePanel({
       actionLabel: user.twoFactorEnabled ? 'Manage' : 'Enable',
       onAction: () => setActiveSection('twofactor'),
     },
-    {
-      label: 'CLI / MCP Access Token (PAT) created',
-      done: activePatCount > 0,
-      hint:
-        activePatCount > 0
-          ? `${activePatCount} active ${activePatCount === 1 ? 'PAT' : 'PATs'} configured.`
-          : 'Create at least 1 PAT for the local CLI watcher and IDE MCP server.',
-      actionLabel: activePatCount > 0 ? 'Manage Tokens' : 'Create PAT',
-      onAction: onOpenTokens,
-    },
-    {
-      label: 'Azure DevOps / Git author mapped',
-      done: Boolean(user.azureUniqueName?.trim()),
-      hint: 'Matches push and Pull Request events directly to your profile.',
-      actionLabel: 'Map Author',
-      onAction: () => setActiveSection('general'),
-    },
+    ...(onOpenTokens
+      ? [
+          {
+            label: 'CLI / MCP Access Token (PAT) created',
+            done: activePatCount > 0,
+            hint:
+              activePatCount > 0
+                ? `${activePatCount} active ${activePatCount === 1 ? 'PAT' : 'PATs'} configured.`
+                : 'Create at least 1 PAT for the local CLI watcher and IDE MCP server.',
+            actionLabel: activePatCount > 0 ? 'Manage Tokens' : 'Create PAT',
+            onAction: onOpenTokens,
+          },
+          {
+            label: 'Azure DevOps / Git author mapped',
+            done: Boolean(user.azureUniqueName?.trim()),
+            hint: 'Matches push and Pull Request events directly to your profile.',
+            actionLabel: 'Map Author',
+            onAction: () => setActiveSection('general'),
+          },
+        ]
+      : []),
   ];
 
   const completedCount = checklistItems.filter((item) => item.done).length;
@@ -183,7 +188,7 @@ export function ProfilePanel({
             <div className="min-w-0 xl:col-span-7">
               <ChangePasswordCard token={token} onNotify={onNotify} />
             </div>
-            <TokensSummaryCard activePatCount={activePatCount} onOpenTokens={onOpenTokens} />
+            {onOpenTokens && <TokensSummaryCard activePatCount={activePatCount} onOpenTokens={onOpenTokens} />}
           </div>
         )}
 
