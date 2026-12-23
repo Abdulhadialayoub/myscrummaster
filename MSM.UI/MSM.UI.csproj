@@ -4,7 +4,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <UserSecretsId>msm-project-brain-ui</UserSecretsId>
+    <UserSecretsId>msm-ui</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>
