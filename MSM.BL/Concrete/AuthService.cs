@@ -862,7 +862,7 @@ public class AuthService(
     public static SymmetricSecurityKey GetSigningKey(string key)
     {
         if (string.IsNullOrWhiteSpace(key) || Encoding.UTF8.GetByteCount(key) < 32)
-            throw new InvalidOperationException("Msm:JwtSigningKey must be at least 32 bytes long.");
+            throw new InvalidOperationException("Msm__JwtSigningKey must be at least 32 bytes long.");
 
         return new SymmetricSecurityKey(Encoding.UTF8.GetBytes(key));
     }

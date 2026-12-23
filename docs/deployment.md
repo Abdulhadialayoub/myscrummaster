@@ -157,12 +157,12 @@ Redis is not needed: with one server the app keeps live activity in memory. It s
    powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\publish-iis.ps1
    ```
 
-2. In the hosting control panel, create a .NET 10 website and a PostgreSQL database.
-3. Add these environment variables to the website. Never put them in a file in the package:
+2. In the hosting control panel, create a .NET 10 website and a PostgreSQL database that has the `vector` (pgvector) extension available.
+3. Add these environment variables to the website. Never put them in a file in the package. Put the name and the value in separate fields, without spaces, quotes, `=` or `:` in the name, and with **two** underscores:
 
    | Name | Value |
    |---|---|
-   | `ConnectionStrings__Postgres` | The connection string from the control panel |
+   | `ConnectionStrings__Postgres` | `Host=...;Port=5432;Database=...;Username=...;Password=...` (a `postgres://` link does not work) |
    | `Msm__JwtSigningKey` | A random secret of at least 32 characters. Changing it later signs everyone out and breaks stored 2FA and Azure DevOps secrets |
    | `Msm__AutoMigrate` | `true` (creates and updates the tables at startup) |
    | `Msm__PublicUrl` | The site address, e.g. `https://msm.example.com` |
@@ -171,6 +171,8 @@ Redis is not needed: with one server the app keeps live activity in memory. It s
 4. Upload the contents of `iis.zip` to the website folder and restart the website.
 5. Turn on HTTPS **before anyone signs in**. Some hosts only turn it on when you ask their support.
 6. Open `/health/ready`, then sign up immediately: **the first account becomes Admin**.
+
+If the site shows `HTTP Error 500.30`, the app stopped while starting. Usual causes: `Msm__JwtSigningKey` is missing or too short, the connection string is wrong, or the database has no `vector` extension. The hosting error log names the cause.
 
 Password reset needs an external mail service (`Smtp__Host`, `Smtp__Port`, `Smtp__Username`, `Smtp__Password`, `Smtp__FromAddress`). Without it, the reset page says that email is not configured.
 

@@ -48,13 +48,13 @@ public class MsmOptions
             || Encoding.UTF8.GetByteCount(JwtSigningKey) < 32)
         {
             throw new InvalidOperationException(
-                "Production requires Msm:JwtSigningKey to be a unique secret of at least 32 UTF-8 bytes (default dev key is not allowed).");
+                "Production requires Msm__JwtSigningKey to be a unique secret of at least 32 UTF-8 bytes (default dev key is not allowed).");
         }
 
         if (SeedDefaultAdmin && DefaultAdminPassword.Trim().Length < 12)
         {
             throw new InvalidOperationException(
-                "Production requires Msm:DefaultAdminPassword to have at least 12 characters when Msm:SeedDefaultAdmin is enabled.");
+                "Production requires Msm__DefaultAdminPassword to have at least 12 characters when Msm__SeedDefaultAdmin is enabled.");
         }
     }
 }
