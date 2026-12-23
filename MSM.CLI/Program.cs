@@ -38,7 +38,7 @@ public static class Program
         var config = CliConfigStore.Load();
 
         if (options.TryGetValue("server", out var server) && !string.IsNullOrWhiteSpace(server))
-            config.ServerUrl = server.Trim();
+            config.UseServer(server);
         if (options.TryGetValue("token", out var token) && !string.IsNullOrWhiteSpace(token))
         {
             config.PersonalAccessToken = token.Trim();
@@ -116,6 +116,7 @@ public static class Program
     {
         var config = CliConfigStore.Load();
         var repoPath = options.GetValueOrDefault("repo") ?? Directory.GetCurrentDirectory();
+        config.UseServerFor(repoPath);
         var inspector = new GitInspector();
         var repo = await inspector.InspectAsync(repoPath);
 
@@ -181,13 +182,14 @@ public static class Program
     private static async Task<int> HandleWatchAsync(Dictionary<string, string?> options)
     {
         var config = CliConfigStore.Load();
+        var repoPath = options.GetValueOrDefault("repo") ?? Directory.GetCurrentDirectory();
+        config.UseServerFor(repoPath);
         if (string.IsNullOrWhiteSpace(config.DeveloperEmail) && string.IsNullOrWhiteSpace(config.PersonalAccessToken))
         {
             Console.Error.WriteLine("Error: Not logged in. Run 'msm login --server <url> --token <msm_pat_...>' first.");
             return 1;
         }
 
-        var repoPath = options.GetValueOrDefault("repo") ?? Directory.GetCurrentDirectory();
         using var cts = new CancellationTokenSource();
         Console.CancelKeyPress += (_, e) =>
         {
@@ -218,6 +220,7 @@ public static class Program
 
         var config = CliConfigStore.Load();
         var repoPath = options.GetValueOrDefault("repo") ?? Directory.GetCurrentDirectory();
+        config.UseServerFor(repoPath);
         var noWatch = options.ContainsKey("no-watch");
 
         using var cts = new CancellationTokenSource();

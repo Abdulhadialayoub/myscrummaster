@@ -12,12 +12,21 @@ internal sealed class LoginForm : Form
     private readonly Button _signIn = new() { Text = "&Sign in", AutoSize = true };
     private readonly CancellationTokenSource _closed = new();
 
-    public LoginForm()
-    {
-        var config = CliConfigStore.Load();
-        _server.Text = config.ServerUrl;
+    private readonly bool _addServer;
 
-        Text = "Sign in to MyScrumMaster";
+    /// <param name="addServer">Saves a new server next to the current one instead of changing the current one.</param>
+    public LoginForm(bool addServer = false)
+    {
+        _addServer = addServer;
+        var config = CliConfigStore.Load();
+        if (addServer)
+            _server.PlaceholderText = "https://msm.example.com";
+        else
+            _server.Text = config.ServerUrl;
+        if (!addServer && !string.IsNullOrWhiteSpace(config.PersonalAccessToken))
+            _token.PlaceholderText = "Only needed if the address or account changes";
+
+        Text = addServer ? "Add a MyScrumMaster server" : "Sign in to MyScrumMaster";
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoSize = true;
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
@@ -70,10 +79,25 @@ internal sealed class LoginForm : Form
         if (!TryGetServer(out var server))
             return;
 
+        // Loaded again so repositories remembered meanwhile are not lost.
+        var config = CliConfigStore.Load();
+        if (_addServer)
+        {
+            config.UseServer(server);
+        }
+        else if (config.OtherServers.Exists(s => s.IsServer(server)))
+        {
+            _error.Text = "This server is already in your list. Choose it under Servers.";
+            return;
+        }
+
         var token = _token.Text.Trim();
+        // A saved token is only reused for its own server, never sent to a changed address.
+        if (token.Length == 0 && config.IsServer(server))
+            token = config.PersonalAccessToken ?? string.Empty;
         if (token.Length == 0)
         {
-            _error.Text = "Paste your access token.";
+            _error.Text = "Paste your access token for this server.";
             return;
         }
 
@@ -81,8 +105,6 @@ internal sealed class LoginForm : Form
         _signIn.Text = "Signing in...";
         try
         {
-            // Loaded again so repositories remembered meanwhile are not lost.
-            var config = CliConfigStore.Load();
             config.ServerUrl = server;
             config.PersonalAccessToken = token;
             config.ApiKey = null;

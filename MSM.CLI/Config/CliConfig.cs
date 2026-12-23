@@ -2,7 +2,8 @@ using System.Text.Json;
 
 namespace MSM.CLI.Config;
 
-public class CliConfig
+/// <summary>One MSM server with its own account and repositories.</summary>
+public class ServerProfile
 {
     public string ServerUrl { get; set; } = "http://localhost:5126";
     public string DeveloperEmail { get; set; } = string.Empty;
@@ -10,6 +11,62 @@ public class CliConfig
     public string? PersonalAccessToken { get; set; }
     public string? ApiKey { get; set; }
     public List<string> WatchedRepositories { get; set; } = [];
+
+    public bool HasCredentials()
+        => !string.IsNullOrWhiteSpace(PersonalAccessToken) || !string.IsNullOrWhiteSpace(ApiKey);
+
+    public bool IsServer(string serverUrl)
+        => string.Equals(ServerUrl.Trim().TrimEnd('/'), serverUrl.Trim().TrimEnd('/'), StringComparison.OrdinalIgnoreCase);
+
+    internal void CopyFrom(ServerProfile other)
+    {
+        ServerUrl = other.ServerUrl;
+        DeveloperEmail = other.DeveloperEmail;
+        DeveloperName = other.DeveloperName;
+        PersonalAccessToken = other.PersonalAccessToken;
+        ApiKey = other.ApiKey;
+        WatchedRepositories = other.WatchedRepositories;
+    }
+}
+
+/// <summary>The server in use, plus the other saved servers.</summary>
+public class CliConfig : ServerProfile
+{
+    public List<ServerProfile> OtherServers { get; set; } = [];
+
+    /// <summary>Makes a server the one in use and keeps the previous one. An unknown address starts without an account.</summary>
+    public void UseServer(string serverUrl)
+    {
+        if (IsServer(serverUrl))
+            return;
+
+        var next = OtherServers.Find(s => s.IsServer(serverUrl)) ?? new ServerProfile { ServerUrl = serverUrl.Trim().TrimEnd('/') };
+        OtherServers.Remove(next);
+        if (HasCredentials() || WatchedRepositories.Count > 0)
+        {
+            var previous = new ServerProfile();
+            previous.CopyFrom(this);
+            OtherServers.Add(previous);
+        }
+
+        CopyFrom(next);
+    }
+
+    /// <summary>Uses the server that watches this repository, so its data never goes to a different server.</summary>
+    public void UseServerFor(string repositoryPath)
+    {
+        var owner = OtherServers.Prepend(this)
+            .Select(server => (server.ServerUrl, Match: server.WatchedRepositories.Where(root => Contains(root, repositoryPath)).Select(root => root.Length).DefaultIfEmpty().Max()))
+            .MaxBy(server => server.Match);
+        if (owner.Match > 0)
+            UseServer(owner.ServerUrl);
+    }
+
+    private static bool Contains(string root, string path)
+    {
+        var relative = Path.GetRelativePath(root, Path.GetFullPath(path));
+        return relative != ".." && !relative.StartsWith(".." + Path.DirectorySeparatorChar) && !Path.IsPathRooted(relative);
+    }
 }
 
 public static class CliConfigStore

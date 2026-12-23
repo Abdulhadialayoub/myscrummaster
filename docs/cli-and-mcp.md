@@ -77,3 +77,9 @@ Only needed if you do not use `msm setup`. Claude, Cursor, and Antigravity forma
 ## Tray App
 
 The one-line installer on the **CLI & Tray** page saves the server address for you. If you downloaded `msm-tray.exe` by itself, type the address in its sign-in window. Run `msm-tray`, paste a token, then choose **Repositories > Add Repository**. It alerts you when a conflict touches your files. Connecting AI tools from its menu needs `msm.exe` in the same folder.
+
+### More Than One Server
+
+The **Servers** menu adds servers, switches between them, and changes the address or token of the current one. Each server keeps its own token and repositories. Only the selected server is watched and sends alerts.
+
+`msm` and AI agents use the server that watches the repository they work in, or the selected server when none does. Restart the AI tool after you move a repository to another server. `msm login --server <url> --token <token>` also adds a server and selects it.

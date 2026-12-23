@@ -25,6 +25,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private readonly ToolStripMenuItem _tasksItem = new("My Tasks");
     private readonly ToolStripMenuItem _conflictsItem = new("Conflicts");
     private readonly ToolStripMenuItem _repositoriesItem = new("Repositories");
+    private readonly ToolStripMenuItem _serversItem = new("Servers");
     private readonly ToolStripMenuItem _signInItem = new("Sign In...");
     private readonly ToolStripMenuItem _soundItem = new("Sound Alerts") { Checked = true, CheckOnClick = true };
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = (int)PollInterval.TotalMilliseconds };
@@ -78,6 +79,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             _tasksItem,
             _conflictsItem,
             _repositoriesItem,
+            _serversItem,
             new ToolStripSeparator(),
             new ToolStripMenuItem("Open Dashboard", null, (_, _) => OpenInBrowser(_config.ServerUrl)),
             new ToolStripMenuItem("Refresh Now", null, (_, _) => RefreshAll()),
@@ -106,12 +108,9 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _timer.Start();
         RefreshAll();
 
-        if (!HasCredentials(CliConfigStore.Load()))
+        if (!CliConfigStore.Load().HasCredentials())
             _uiContext.Post(_ => SignIn(), null);
     }
-
-    private static bool HasCredentials(CliConfig config)
-        => !string.IsNullOrWhiteSpace(config.PersonalAccessToken) || !string.IsNullOrWhiteSpace(config.ApiKey);
 
     private void RefreshAll()
     {
@@ -146,12 +145,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _isRefreshing = true;
         try
         {
-            do
-            {
-                _refreshAgain = false;
-                await LoadAsync();
-            }
-            while (_refreshAgain && !_isDisposed);
+            _refreshAgain = false;
+            await LoadAsync();
         }
         catch (Exception) when (_isDisposed || _shutdown.IsCancellationRequested)
         {
@@ -173,6 +168,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
             _isRefreshing = false;
             if (!_isDisposed)
                 _timer.Interval = (int)(_session is { Projects.Count: > 0, Live.IsConnected: true } ? LiveInterval : PollInterval).TotalMilliseconds;
+            if (_refreshAgain && !_isDisposed)
+                _ = RefreshAsync();
         }
     }
 
@@ -180,7 +177,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     {
         // Read every time because 'msm login' can change the same file.
         _config = CliConfigStore.Load();
-        if (!HasCredentials(_config))
+        if (!_config.HasCredentials())
         {
             CloseSession();
             SetStatus(TrayHealthState.Disconnected, "Not signed in");
@@ -315,7 +312,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
     private void BuildMenu()
     {
-        _signInItem.Text = HasCredentials(_config) ? "Sign In with Another Account..." : "Sign In...";
+        _signInItem.Visible = !_config.HasCredentials();
 
         _tasksItem.Text = $"My Tasks ({_myTasks.Count})";
         FillMenu(_tasksItem, "No open tasks assigned to you", _myTasks.Select(task =>
@@ -347,7 +344,50 @@ internal sealed class TrayApplicationContext : ApplicationContext
         FillMenu(_repositoriesItem, "No repositories yet", repositories.Select(BuildRepositoryItem));
         _repositoriesItem.DropDownItems.Add(new ToolStripSeparator());
         _repositoriesItem.DropDownItems.Add(new ToolStripMenuItem("Add Repository...", null, async (_, _) => await AddRepositoryAsync()));
+
+        BuildServersMenu();
     }
+
+    private void BuildServersMenu()
+    {
+        var others = _config.OtherServers.OrderBy(s => s.ServerUrl, StringComparer.OrdinalIgnoreCase).ToList();
+        FillMenu(_serversItem, string.Empty, others
+            .Select(server => new ToolStripMenuItem(Escape(server.ServerUrl), null, (_, _) => SwitchServer(server.ServerUrl))
+            {
+                ToolTipText = $"Switch to this server ({server.DeveloperEmail})"
+            })
+            .Prepend(new ToolStripMenuItem(Escape(_config.ServerUrl)) { Checked = true, ToolTipText = _config.DeveloperEmail }));
+
+        var remove = new ToolStripMenuItem("Remove Server") { Enabled = others.Count > 0 };
+        remove.DropDownItems.AddRange([.. others.Select(server =>
+            new ToolStripMenuItem(Escape(server.ServerUrl), null, (_, _) => RemoveServer(server.ServerUrl)))]);
+        _serversItem.DropDownItems.AddRange(
+        [
+            new ToolStripSeparator(),
+            new ToolStripMenuItem("Add Server...", null, (_, _) => SignIn(addServer: true)),
+            new ToolStripMenuItem("Edit Current Server...", null, (_, _) => SignIn()),
+            remove
+        ]);
+    }
+
+    // Ignored while a dialog is open: that dialog still edits the server it was opened for.
+    private void SwitchServer(string serverUrl)
+        => ShowDialogOnce(() =>
+        {
+            // Stops requests to the previous server now instead of waiting for them to time out.
+            CloseSession();
+            UpdateConfig(config => config.UseServer(serverUrl));
+        });
+
+    private void RemoveServer(string serverUrl)
+        => ShowDialogOnce(() =>
+        {
+            var answer = MessageBox.Show(
+                $"Remove {serverUrl} from this computer? Its saved token and repository list are deleted here. Nothing changes on the server.",
+                "MyScrumMaster", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+            if (answer == DialogResult.Yes)
+                UpdateConfig(config => config.OtherServers.RemoveAll(s => s.IsServer(serverUrl)));
+        });
 
     private ToolStripMenuItem BuildRepositoryItem(string path)
     {
@@ -369,7 +409,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
 
         item.DropDownItems.Add(connect);
-        item.DropDownItems.Add(new ToolStripMenuItem("Stop Watching", null, (_, _) => UpdateRepositories(list => list.Remove(path))));
+        item.DropDownItems.Add(new ToolStripMenuItem("Stop Watching", null, (_, _) => UpdateConfig(config => config.WatchedRepositories.Remove(path))));
         return item;
     }
 
@@ -386,10 +426,10 @@ internal sealed class TrayApplicationContext : ApplicationContext
             parent.DropDownItems.Add(new ToolStripMenuItem($"{all.Count - MaxMenuItems} more in the dashboard") { Enabled = false });
     }
 
-    private void SignIn()
+    private void SignIn(bool addServer = false)
         => ShowDialogOnce(() =>
         {
-            using var form = new LoginForm();
+            using var form = new LoginForm(addServer);
             if (form.ShowDialog() == DialogResult.OK)
                 RefreshAll();
         });
@@ -419,24 +459,24 @@ internal sealed class TrayApplicationContext : ApplicationContext
             return;
         }
 
-        UpdateRepositories(list =>
+        UpdateConfig(config =>
         {
-            if (!list.Contains(root, StringComparer.OrdinalIgnoreCase))
-                list.Add(root);
+            if (!config.WatchedRepositories.Contains(root, StringComparer.OrdinalIgnoreCase))
+                config.WatchedRepositories.Add(root);
         });
     }
 
-    private void UpdateRepositories(Action<List<string>> change)
+    private void UpdateConfig(Action<CliConfig> change)
     {
         try
         {
             var config = CliConfigStore.Load();
-            change(config.WatchedRepositories);
+            change(config);
             CliConfigStore.Save(config);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            ShowMessage($"Could not save your repositories: {ex.Message}", MessageBoxIcon.Error);
+            ShowMessage($"Could not save your settings: {ex.Message}", MessageBoxIcon.Error);
         }
 
         RefreshAll();
