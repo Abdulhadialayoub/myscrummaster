@@ -166,9 +166,10 @@ Redis is not needed: with one server the app keeps live activity in memory. It s
    | `Msm__JwtSigningKey` | A random secret of at least 32 characters. Changing it later signs everyone out and breaks stored 2FA and Azure DevOps secrets |
    | `Msm__AutoMigrate` | `true` (creates and updates the tables at startup) |
    | `Msm__PublicUrl` | The site address, e.g. `https://msm.example.com` |
+   | `Msm__WebhookSecret` | Optional: a random secret, only for Azure DevOps service hooks. Everything else works without it |
    | `Msm__ForceHttpsRedirection` | `true`, but only after HTTPS works |
 
-4. Upload the contents of `iis.zip` to the website folder and restart the website.
+4. Upload the contents of `iis.zip` to the website folder and restart the website. Or use **Publish** in Visual Studio with the host's publish profile; it sends the same files. Run step 1 first when `msm` or `msm-tray` changed.
 5. Turn on HTTPS **before anyone signs in**. Some hosts only turn it on when you ask their support.
 6. Open `/health/ready`, then sign up immediately: **the first account becomes Admin**.
 

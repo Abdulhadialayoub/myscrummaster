@@ -24,4 +24,23 @@
     <ProjectReference Include="..\MSM.DAL\MSM.DAL.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Local-only settings must never reach a server. -->
+    <Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
+  <!-- Every publish, also from Visual Studio, includes the website and the programs users download.
+       The Docker build adds them itself, so the folders do not exist there. -->
+  <Target Name="PublishWebsiteAndDownloads" AfterTargets="ComputeFilesToPublish" Condition="Exists('..\MSM.WEB\package.json')">
+    <Exec WorkingDirectory="..\MSM.WEB" Command="npm ci" Condition="!Exists('..\MSM.WEB\node_modules')" />
+    <Exec WorkingDirectory="..\MSM.WEB" Command="npm run build" />
+    <ItemGroup>
+      <WebsiteFile Include="..\MSM.WEB\dist\**" />
+      <DownloadFile Include="..\artifacts\msm-cli\*.exe;..\artifacts\msm-tray\*.exe" />
+      <ResolvedFileToPublish Include="@(WebsiteFile->'%(FullPath)')" RelativePath="wwwroot\%(WebsiteFile.RecursiveDir)%(WebsiteFile.Filename)%(WebsiteFile.Extension)" CopyToPublishDirectory="PreserveNewest" />
+      <ResolvedFileToPublish Include="@(DownloadFile->'%(FullPath)')" RelativePath="downloads\%(DownloadFile.Filename)%(DownloadFile.Extension)" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+    <Warning Condition="!Exists('..\artifacts\msm-tray\msm-tray.exe')" Text="msm.exe and msm-tray.exe are not built, so the site will not offer them. Run scripts/publish-iis.ps1 first." />
+  </Target>
+
 </Project>
