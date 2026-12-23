@@ -28,6 +28,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private readonly ToolStripMenuItem _repositoriesItem = new("Repositories");
     private readonly ToolStripMenuItem _serversItem = new("Servers");
     private readonly ToolStripMenuItem _signInItem = new("Sign In...");
+    private readonly ToolStripMenuItem _signOutItem = new("Sign Out...");
     private readonly ToolStripMenuItem _soundItem = new("Sound Alerts") { Checked = true, CheckOnClick = true };
     private readonly ToolStripMenuItem _summaryItem = new("Team Summary Every 10 Minutes");
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = (int)PollInterval.TotalMilliseconds };
@@ -62,7 +63,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
     /// <summary>Everything tied to one signed-in account, replaced as a whole when the account changes.</summary>
     private sealed record Session(string Key, HttpClient Http, MsmApiClient Api, LiveUpdatesClient Live, RepositoryWatchers Watchers, TeamDigest Digest)
     {
-        public List<string> Projects { get; set; } = [];
+        /// <summary>Display names by repository.</summary>
+        public Dictionary<string, string> Projects { get; set; } = [];
         public DateTime? TokenExpiresAtUtc { get; set; }
         public int LastExpiryWarningDays { get; set; } = int.MaxValue;
 
@@ -77,6 +79,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     public TrayApplicationContext()
     {
         _signInItem.Click += (_, _) => SignIn();
+        _signOutItem.Click += async (_, _) => await SignOutAsync();
         _summaryItem.Click += (_, _) => UpdateConfig(config => config.TeamSummary = !config.TeamSummary);
         _contextMenu.Items.AddRange(
         [
@@ -93,6 +96,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             _soundItem,
             _summaryItem,
             new ToolStripSeparator(),
+            _signOutItem,
             new ToolStripMenuItem("Exit", null, (_, _) => ExitApplication())
         ]);
         _contextMenu.Opening += (_, _) => BuildMenu();
@@ -226,13 +230,16 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
         try
         {
-            await session.Live.EnsureJoinedAsync(session.Projects, _shutdown.Token);
+            await session.Live.EnsureJoinedAsync(session.Projects.Keys, _shutdown.Token);
         }
         catch (Exception) when (!_shutdown.IsCancellationRequested)
         {
             // Without the live connection the timer keeps reloading every 15 seconds.
         }
     }
+
+    private async Task<PatSummaryDto?> FindTokenAsync(MsmApiClient api, string token)
+        => (await api.GetTokensAsync(_shutdown.Token)).Find(t => token.StartsWith(t.TokenPrefix, StringComparison.Ordinal));
 
     private async Task WarnBeforeTokenExpiresAsync(Session session)
     {
@@ -241,9 +248,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
         if (session.TokenExpiresAtUtc is null)
         {
-            var tokens = await session.Api.GetTokensAsync(_shutdown.Token);
-            session.TokenExpiresAtUtc = tokens
-                .Find(t => _config.PersonalAccessToken.StartsWith(t.TokenPrefix, StringComparison.Ordinal))?.ExpiresAtUtc ?? DateTime.MaxValue;
+            var token = await FindTokenAsync(session.Api, _config.PersonalAccessToken);
+            session.TokenExpiresAtUtc = token?.ExpiresAtUtc ?? DateTime.MaxValue;
         }
 
         var daysLeft = (session.TokenExpiresAtUtc.Value - DateTime.UtcNow).TotalDays;
@@ -268,8 +274,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
 
         var projects = await session.Api.GetProjectsAsync(_shutdown.Token);
-        session.Projects = [.. projects.Select(p => p.RepositoryName)];
-        var plans = await Task.WhenAll(session.Projects.Select(name => session.Api.GetProjectPlanAsync(name, _shutdown.Token)));
+        session.Projects = projects.ToDictionary(p => p.RepositoryName, p => p.Name, StringComparer.OrdinalIgnoreCase);
+        var plans = await Task.WhenAll(session.Projects.Keys.Select(name => session.Api.GetProjectPlanAsync(name, _shutdown.Token)));
         if (session != _session)
             return;
 
@@ -300,7 +306,12 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 SystemSounds.Exclamation.Play();
             var lines = fresh.Take(3).Select(c => $"{Shorten(c.NamesExcept(_config.DeveloperEmail), 40)}: {ShortenPath(c.File, 40)}");
             var more = fresh.Count > 3 ? $"\nand {fresh.Count - 3} more" : string.Empty;
-            Notify("Someone is editing the same file as you", string.Join('\n', lines) + more, ToolTipIcon.Warning, () => OpenInBrowser(_config.ServerUrl));
+            var projects = fresh.Select(c => session.Digest.ProjectName(c.Repository)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            Notify(
+                $"{(projects.Count == 1 ? projects[0] : $"{projects.Count} projects")}: someone is editing the same file as you",
+                string.Join('\n', lines) + more,
+                ToolTipIcon.Warning,
+                () => OpenInBrowser(_config.ServerUrl));
         }
 
         var people = active.Select(d => d.DeveloperEmail).Distinct(StringComparer.OrdinalIgnoreCase).Count();
@@ -313,16 +324,17 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private void ShowTeamSummary()
     {
         // Taken even when turned off, so turning it on later does not report old changes.
-        var summary = _session?.Digest.TakeSummary();
-        if (summary is not null && _config.TeamSummary)
-            Notify("Your team in the last 10 minutes", Shorten(summary, 250), ToolTipIcon.Info, () => OpenInBrowser(_config.ServerUrl));
+        var news = _session?.Digest.TakeNews();
+        if (news is not null && _config.TeamSummary)
+            Notify(news.Title, news.Text, ToolTipIcon.Info, () => OpenInBrowser(_config.ServerUrl));
     }
 
     /// <summary>Windows shows the newest notification, so a click always belongs to the last one.</summary>
     private void Notify(string title, string text, ToolTipIcon icon, Action onClick)
     {
         _notificationClick = onClick;
-        _notifyIcon.ShowBalloonTip(5000, title, text, icon);
+        // Windows cuts longer text without a sign that something is missing.
+        _notifyIcon.ShowBalloonTip(5000, Shorten(title, 63), Shorten(text, 250), icon);
     }
 
     private bool IsMine(FileConflict conflict)
@@ -364,19 +376,14 @@ internal sealed class TrayApplicationContext : ApplicationContext
     {
         var rejected = _session is not null && _rejectedSessionKey == _session.Key;
         _signInItem.Visible = rejected || !_config.HasCredentials();
+        _signOutItem.Visible = _config.HasCredentials();
         _signInItem.Text = rejected ? "Sign In Again..." : "Sign In...";
         _summaryItem.Checked = _config.TeamSummary;
 
         _tasksItem.Text = $"My Tasks ({_myTasks.Count})";
         FillMenu(_tasksItem, "No open tasks assigned to you", _myTasks.Select(task =>
         {
-            var status = task.Status switch
-            {
-                PlanItemStatus.InProgress => "In Progress",
-                PlanItemStatus.InReview => "In Review",
-                _ => "To Do"
-            };
-            return new ToolStripMenuItem(Escape($"[{status}] {Shorten(task.Title, 70)}"), null, (_, _) => OpenInBrowser(_config.ServerUrl))
+            return new ToolStripMenuItem(Escape($"[{TeamDigest.StatusLabel(task.Status)}] {Shorten(task.Title, 70)}"), null, (_, _) => OpenInBrowser(_config.ServerUrl))
             {
                 ToolTipText = string.Join(" / ", new[] { task.RepositoryName, task.Milestone, task.Section }.Where(v => !string.IsNullOrEmpty(v)))
             };
@@ -489,6 +496,60 @@ internal sealed class TrayApplicationContext : ApplicationContext
             RefreshAll();
             Notify("You are signed in", "Alerts from your team will appear here.", ToolTipIcon.Info, () => OpenInBrowser(_config.ServerUrl));
         });
+
+    private async Task SignOutAsync()
+    {
+        var account = CliConfigStore.Load();
+        var confirmed = false;
+        ShowDialogOnce(() => confirmed = MessageBox.Show(
+            $"Sign out of {account.ServerUrl}?\n\nThe access token is removed from this computer and from the server. msm and your AI tools use the same token, so they are signed out here too. Your repository list stays.",
+            "MyScrumMaster", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes);
+        if (!confirmed)
+            return;
+
+        // Closed first, so the removed token is not reported as an unexpected sign-out.
+        CloseSession();
+        UpdateConfig(config =>
+        {
+            if (!config.IsServer(account.ServerUrl))
+                return;
+            config.PersonalAccessToken = config.ApiKey = config.DeveloperName = null;
+            config.DeveloperEmail = string.Empty;
+        });
+
+        if (await TryRevokeTokenAsync(account))
+            Notify("You are signed out", "Click here to sign in again.", ToolTipIcon.Info, () => SignIn());
+        else
+            Notify(
+                "Signed out on this computer only",
+                "The server could not remove the token. Click here to open the dashboard and remove it under Tokens (PAT).",
+                ToolTipIcon.Warning,
+                () => OpenInBrowser(account.ServerUrl));
+    }
+
+    private async Task<bool> TryRevokeTokenAsync(CliConfig account)
+    {
+        // The shared API key belongs to the server, not to this user.
+        if (string.IsNullOrWhiteSpace(account.PersonalAccessToken))
+            return true;
+
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+            var api = new MsmApiClient(http, account);
+            if (await FindTokenAsync(api, account.PersonalAccessToken) is { } token)
+                await api.RevokeTokenAsync(token.Id, _shutdown.Token);
+            return true;
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            return true; // Already expired or removed.
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
+        {
+            return false;
+        }
+    }
 
     private async Task AddRepositoryAsync()
     {

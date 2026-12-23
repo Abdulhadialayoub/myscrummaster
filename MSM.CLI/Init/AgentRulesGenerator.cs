@@ -12,7 +12,7 @@ public static class AgentRulesGenerator
 
         This repository uses MyScrumMaster (MSM) through the `msm` MCP server so developers and AI agents do not duplicate work.
 
-        1. **Plan**: Call `msm_get_plan` to see open tasks. When asked to plan, write `plan.md` (`## Milestone: Name`, `### Section`, `- [ ] Task`), get the developer's approval, then call `msm_sync_plan`.
+        1. **Plan**: Call `msm_get_plan` to see open tasks. When asked to plan, write `plan.md` (`## Milestone: Name`, `### Section`, `- [ ] Task`), get the developer's approval, then call `msm_sync_plan`. For one extra task, call `msm_add_plan_item`. If this repository has no MSM project, offer to create it with `msm_create_project`.
         2. **Start**: Before editing code, call `msm_start_task` with the plan item id, or a short task description, plus the files you expect to change.
         3. **Stop on conflict**: If it returns `started: false`, or any result carries a `TEAM ALERT`, tell the developer before editing those files.
         4. **Finish**: Call `msm_update_plan_item` with `InReview` or `Done`.

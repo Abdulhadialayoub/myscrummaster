@@ -5,6 +5,8 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>msm-tray</AssemblyName>
+    <!-- Windows shows this name above every notification. -->
+    <AssemblyTitle>MyScrumMaster</AssemblyTitle>
     <ApplicationIcon>..\MSM.CLI\app.ico</ApplicationIcon>
     <RootNamespace>MSM.TRAY</RootNamespace>
     <ImplicitUsings>enable</ImplicitUsings>

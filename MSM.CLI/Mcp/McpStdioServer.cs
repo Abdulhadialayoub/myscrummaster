@@ -37,7 +37,8 @@ public class McpStdioServer(
         "MSM shares one plan and live work status across this team's developers and AI agents. "
         + "Before editing code, call msm_start_task with a plan item id (from msm_get_plan) or a short task description plus the files you expect to change. "
         + "If it returns started=false, or any result carries a TEAM ALERT, tell the developer before editing those files. "
-        + "When finished, call msm_update_plan_item with InReview or Done.";
+        + "When finished, call msm_update_plan_item with InReview or Done. "
+        + "If MSM has no project for this repository, offer to create one with msm_create_project.";
 
     private List<string> _startedFiles = [];
 
@@ -261,8 +262,52 @@ public class McpStdioServer(
             },
             new
             {
+                name = "msm_add_plan_item",
+                description = "Adds one task to the shared project plan. For a whole plan, use msm_sync_plan instead.",
+                inputSchema = new
+                {
+                    type = "object",
+                    properties = new
+                    {
+                        title = new { type = "string", description = "Short task title." },
+                        description = new { type = "string", description = "Optional details." },
+                        acceptance_criteria = new { type = "string", description = "Optional conditions for the task to count as done." },
+                        priority = new { type = "string", description = "Low, Medium (default), High, or Critical." },
+                        milestone = new { type = "string", description = "Optional milestone name." },
+                        section = new { type = "string", description = "Optional section name, e.g. Backend." },
+                        assignee_email = new { type = "string", description = "Optional email of a project member." },
+                        target_files = new { type = "array", items = new { type = "string" }, description = "Optional file paths the task will change." },
+                        repository = new { type = "string", description = "Optional repository name override." }
+                    },
+                    required = new[] { "title" }
+                }
+            },
+            new
+            {
+                name = "msm_list_projects",
+                description = "Lists the MSM projects the developer belongs to, and marks the one linked to this repository.",
+                inputSchema = new { type = "object", properties = new { } }
+            },
+            new
+            {
+                name = "msm_create_project",
+                description = "Creates an MSM project for this repository, owned by the developer, and returns the invite code for teammates. Call it only after the developer agreed.",
+                inputSchema = new
+                {
+                    type = "object",
+                    properties = new
+                    {
+                        name = new { type = "string", description = "Project name shown to the team." },
+                        description = new { type = "string", description = "Optional short description." },
+                        repository = new { type = "string", description = "Optional repository name override (defaults to current git repository)." }
+                    },
+                    required = new[] { "name" }
+                }
+            },
+            new
+            {
                 name = "msm_update_plan_item",
-                description = "Updates a shared project plan item's status (Todo, InProgress, InReview, Done), linked branch, or linked PR URL.",
+                description = "Changes a task in the shared project plan. Only the fields you pass are changed.",
                 inputSchema = new
                 {
                     type = "object",
@@ -271,9 +316,12 @@ public class McpStdioServer(
                         item_id = new { type = "string", description = "GUID of the plan item from msm_get_plan." },
                         status = new { type = "string", description = "Target status: Todo, InProgress, InReview, or Done." },
                         linked_branch = new { type = "string", description = "Optional branch name implementing this task." },
-                        linked_pr_url = new { type = "string", description = "Optional Azure DevOps pull request URL." }
+                        linked_pr_url = new { type = "string", description = "Optional pull request URL." },
+                        title = new { type = "string", description = "New title." },
+                        description = new { type = "string", description = "New description." },
+                        assignee_email = new { type = "string", description = "Email of the project member who takes the task." }
                     },
-                    required = new[] { "item_id", "status" }
+                    required = new[] { "item_id" }
                 }
             }
         }
@@ -342,14 +390,23 @@ public class McpStdioServer(
                     GetOptionalString(args, "path") ?? "plan.md",
                     cancellationToken),
 
-                "msm_update_plan_item" => ToSummary(await apiClient.UpdatePlanItemAsync(
-                    ParseItemId(GetRequiredString(args, "item_id")),
-                    new UpdatePlanItemRequestDto(
-                        ParsePlanItemStatus(GetRequiredString(args, "status")),
-                        AssigneeEmail: null,
-                        LinkedBranch: GetOptionalString(args, "linked_branch") ?? repoContext.Branch,
-                        LinkedPrUrl: GetOptionalString(args, "linked_pr_url")),
-                    cancellationToken)),
+                "msm_add_plan_item" => ToSummary(await AddPlanItemAsync(args, repoName, cancellationToken)),
+
+                "msm_list_projects" => (await apiClient.GetProjectsAsync(cancellationToken))
+                    .Select(p => new
+                    {
+                        p.Name,
+                        repository = p.RepositoryName,
+                        p.Description,
+                        role = p.CurrentUserRole,
+                        members = p.MemberCount,
+                        isCurrentRepository = IsRepository(p, repoContext.RepositoryName)
+                    })
+                    .ToList(),
+
+                "msm_create_project" => await CreateProjectAsync(args, repoName, cancellationToken),
+
+                "msm_update_plan_item" => ToSummary(await UpdatePlanItemAsync(args, repoContext.Branch, cancellationToken)),
 
                 _ => throw new InvalidOperationException($"Unknown tool '{toolName}'.")
             };
@@ -585,6 +642,59 @@ public class McpStdioServer(
             next = "Call msm_get_plan for task ids."
         };
     }
+
+    private async Task<object> CreateProjectAsync(JsonElement args, string repositoryName, CancellationToken cancellationToken)
+    {
+        var project = await apiClient.CreateProjectAsync(
+            new CreateProjectRequestDto(GetRequiredString(args, "name"), repositoryName, GetOptionalString(args, "description")),
+            cancellationToken);
+        return new
+        {
+            project.Name,
+            repository = project.RepositoryName,
+            project.InviteCode,
+            next = "Teammates join on the website with the invite code. Add tasks with msm_sync_plan or msm_add_plan_item."
+        };
+    }
+
+    private async Task<PlanItemDto> AddPlanItemAsync(JsonElement args, string repositoryName, CancellationToken cancellationToken)
+    {
+        var projects = await apiClient.GetProjectsAsync(cancellationToken);
+        var project = projects.Find(p => IsRepository(p, repositoryName))
+            ?? throw new ArgumentException($"The developer has no MSM project for '{repositoryName}'. Create it with msm_create_project, or ask its owner for an invite code.");
+        return await apiClient.CreatePlanItemAsync(
+            project.Id,
+            new CreatePlanItemRequestDto(
+                GetRequiredString(args, "title"),
+                GetOptionalString(args, "description"),
+                GetOptionalString(args, "acceptance_criteria"),
+                GetOptionalString(args, "priority") ?? "Medium",
+                GetOptionalString(args, "assignee_email"),
+                TargetFiles: GetOptionalStringList(args, "target_files"),
+                Milestone: GetOptionalString(args, "milestone"),
+                Section: GetOptionalString(args, "section")),
+            cancellationToken);
+    }
+
+    private async Task<PlanItemDto> UpdatePlanItemAsync(JsonElement args, string branch, CancellationToken cancellationToken)
+    {
+        var itemId = ParseItemId(GetRequiredString(args, "item_id"));
+        var status = GetOptionalString(args, "status") is { } rawStatus ? ParsePlanItemStatus(rawStatus) : (PlanItemStatus?)null;
+        var request = new UpdatePlanItemRequestDto(
+            status,
+            GetOptionalString(args, "assignee_email"),
+            // Editing only the text of a task must not link it to the branch that happens to be open.
+            GetOptionalString(args, "linked_branch") ?? (status is null ? null : branch),
+            GetOptionalString(args, "linked_pr_url"),
+            GetOptionalString(args, "title"),
+            GetOptionalString(args, "description"));
+        if (request == new UpdatePlanItemRequestDto(null, null, null, null))
+            throw new ArgumentException("Nothing to change. Pass status, title, description, assignee_email, linked_branch, or linked_pr_url.");
+        return await apiClient.UpdatePlanItemAsync(itemId, request, cancellationToken);
+    }
+
+    private static bool IsRepository(ProjectSummaryDto project, string repositoryName)
+        => string.Equals(project.RepositoryName, repositoryName, StringComparison.OrdinalIgnoreCase);
 
     private static object ToolError(string message) => new
     {

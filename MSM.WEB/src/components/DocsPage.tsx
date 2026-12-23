@@ -285,7 +285,7 @@ msm setup --ide all --repo .`}</pre>
               8 Core MCP Tools (JSON-RPC 2.0 `stdio`)
             </div>
             <p className="mt-1.5 text-xs text-zinc-400">
-              These agents automatically discover the following 8 tools via{' '}
+              These agents automatically discover the following 11 tools via{' '}
               <code className="font-mono text-zinc-200">msm mcp-serve</code>:
             </p>
             <ul className="mt-3 flex flex-wrap gap-2">
@@ -346,9 +346,27 @@ msm setup --ide all --repo .`}</pre>
                 },
                 {
                   name: 'msm_update_plan_item',
-                  when: 'Starting, reviewing, or completing a task',
-                  params: 'item_id, status, linked_branch, linked_pr_url',
-                  desc: 'Moves a plan card to InProgress / InReview / Done, links the branch or PR URL, and updates the board in real time.',
+                  when: 'Starting, reviewing, completing, or editing a task',
+                  params: 'item_id, status, title, description, assignee_email, linked_branch, linked_pr_url',
+                  desc: 'Moves a plan card to InProgress / InReview / Done or edits it, and updates the board in real time. Only the fields you pass change.',
+                },
+                {
+                  name: 'msm_add_plan_item',
+                  when: 'Adding one task to the plan',
+                  params: 'title, description, priority, milestone, section, assignee_email, target_files[]',
+                  desc: 'Adds a single card to the shared plan. For a whole plan, use msm_sync_plan.',
+                },
+                {
+                  name: 'msm_list_projects',
+                  when: 'Checking which projects you belong to',
+                  params: 'none',
+                  desc: 'Lists your projects with your role, and marks the one linked to the open repository.',
+                },
+                {
+                  name: 'msm_create_project',
+                  when: 'Starting a project for a new repository',
+                  params: 'name, description (optional)',
+                  desc: 'Creates the project with you as its owner and returns the invite code for your teammates.',
                 },
               ].map((tool) => (
                 <div

@@ -53,6 +53,8 @@ internal sealed class FakeMsmApiClient : IMsmApiClient
     public Task<List<PatSummaryDto>> GetTokensAsync(CancellationToken cancellationToken = default)
         => Task.FromResult(new List<PatSummaryDto>());
 
+    public Task RevokeTokenAsync(Guid tokenId, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
     public ConnectDeviceRequestDto? LastConnect { get; private set; }
 
     public Task<CreatedPatResponseDto> ConnectDeviceAsync(ConnectDeviceRequestDto request, CancellationToken cancellationToken = default)
@@ -63,7 +65,28 @@ internal sealed class FakeMsmApiClient : IMsmApiClient
     }
 
     public Task<List<ProjectSummaryDto>> GetProjectsAsync(CancellationToken cancellationToken = default)
-        => Task.FromResult(new List<ProjectSummaryDto>());
+        => Task.FromResult(Projects);
+
+    public List<ProjectSummaryDto> Projects { get; } = [];
+
+    public Task<ProjectDetailDto> CreateProjectAsync(CreateProjectRequestDto request, CancellationToken cancellationToken = default)
+    {
+        var project = new ProjectSummaryDto(Guid.NewGuid(), request.Name, request.RepositoryName, request.Description, "INVITE", "Owner", 1, DateTime.UnixEpoch);
+        Projects.Add(project);
+        return Task.FromResult(new ProjectDetailDto(
+            project.Id, project.Name, project.RepositoryName, project.Description, project.InviteCode, "Owner", project.CreatedAtUtc, []));
+    }
+
+    public (Guid ProjectId, CreatePlanItemRequestDto Request)? LastCreatedItem { get; private set; }
+
+    public Task<PlanItemDto> CreatePlanItemAsync(Guid projectId, CreatePlanItemRequestDto request, CancellationToken cancellationToken = default)
+    {
+        LastCreatedItem = (projectId, request);
+        return Task.FromResult(new PlanItemDto(
+            Guid.NewGuid(), projectId, "shop", request.Title, request.Description, request.AcceptanceCriteria,
+            MSM.COMMON.Enums.PlanItemStatus.Todo, request.Priority, request.AssigneeEmail, null, null, null,
+            request.TargetFiles ?? [], DateTime.UnixEpoch, DateTime.UnixEpoch, request.Milestone, request.Section));
+    }
 
     public Task<DeveloperActivitySummaryDto> SendHeartbeatAsync(DeveloperHeartbeatDto heartbeat, CancellationToken cancellationToken = default)
         => Task.FromResult(new DeveloperActivitySummaryDto(
@@ -118,8 +141,12 @@ internal sealed class FakeMsmApiClient : IMsmApiClient
         return Task.FromResult(new List<PlanItemDto>());
     }
 
+    public UpdatePlanItemRequestDto? LastUpdate { get; private set; }
+
     public Task<PlanItemDto> UpdatePlanItemAsync(Guid itemId, UpdatePlanItemRequestDto request, CancellationToken cancellationToken = default)
-        => Task.FromResult(new PlanItemDto(
+    {
+        LastUpdate = request;
+        return Task.FromResult(new PlanItemDto(
             itemId,
             Guid.Empty,
             "MyScrumMasterApi",
@@ -135,6 +162,7 @@ internal sealed class FakeMsmApiClient : IMsmApiClient
             [],
             DateTime.UtcNow,
             DateTime.UtcNow));
+    }
 }
 
 internal sealed class FakeEmailSender(bool simulateSmtpConfigured = false) : IEmailSender

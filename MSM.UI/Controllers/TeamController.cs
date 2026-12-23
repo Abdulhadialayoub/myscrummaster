@@ -206,7 +206,7 @@ public class TeamController(
             return ToProblemResult(new ServiceError(
                 ApiErrorCodes.ProjectNotFound,
                 StatusCodes.Status404NotFound,
-                "No project is linked to this repository. Create it in the dashboard first."));
+                "No project is linked to this repository. Create the project first."));
         }
 
         _ = Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId);

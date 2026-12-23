@@ -39,9 +39,14 @@ Commit `.msm/repository`. It holds the name MSM knows the project by, so renamin
 | `msm_claim_task` | Announces work that is not in the plan |
 | `msm_get_plan` | Reads tasks, acceptance criteria, and target files |
 | `msm_sync_plan` | Sends `plan.md` to the shared plan; safe to repeat |
-| `msm_update_plan_item` | Updates status, branch, or pull request link |
+| `msm_add_plan_item` | Adds one task to the shared plan |
+| `msm_update_plan_item` | Changes a task's status, title, description, assignee, branch, or pull request link |
+| `msm_list_projects` | Lists your projects and marks the one for this repository |
+| `msm_create_project` | Creates a project for this repository and returns its invite code |
 | `msm_get_team_activity` | Lists who is working now |
 | `msm_get_context` | Returns related work and recent changes for a task |
+
+Deleting projects or tasks and managing members stay on the website, so an agent cannot do them by mistake.
 
 If a teammate changes a file you are working on, the next tool result starts with `TEAM ALERT`.
 
@@ -82,12 +87,16 @@ The one-line installer on the **CLI & Tray** page saves the server address and a
 
 | Windows notification | When |
 | :--- | :--- |
-| Someone is editing the same file as you | At once |
-| Teammates who started working, new tasks, and tasks that changed status | One summary every 10 minutes, only if something happened. Your own changes are left out |
+| Someone is editing the same file as you, with the project, person, and file | At once |
+| News from a project: who started working, and who added, moved, or finished which tasks | One summary every 10 minutes, only if something happened. Your own changes are left out |
 | Your sign-in is about to end | 3 days and 1 day before the token expires |
 | You were signed out: the token expired or was removed, or the account was disabled | Within about a minute |
 
 Click a sign-in notification to sign in again. Turn the summary off with **Team Summary Every 10 Minutes** in the menu. Windows can hide notifications while Do Not Disturb is on.
+
+### Sign Out
+
+**Sign Out** in the menu removes the access token from this computer and from the server, so you do not need the dashboard. `msm` and AI tools on this computer use the same token, so they are signed out too. The server address and repository list stay. To change the account or token, sign out and sign in again.
 
 ### More Than One Server
 

@@ -81,6 +81,9 @@ public class McpStdioServerTests
                 "msm_get_context",
                 "msm_get_plan",
                 "msm_sync_plan",
+                "msm_add_plan_item",
+                "msm_list_projects",
+                "msm_create_project",
                 "msm_update_plan_item"
             ],
             toolNames);
@@ -104,13 +107,7 @@ public class McpStdioServerTests
         var git = new FakeGitInspector(new RepoContext("C:/repo", "shop", "feature/login", []));
         var server = new McpStdioServer(".", new CliConfig { DeveloperEmail = "me@company.com" }, git, client, error: new StringWriter());
 
-        async Task<string> CallAsync(string tool, string args)
-        {
-            using var doc = JsonDocument.Parse($$$"""{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"{{{tool}}}","arguments":{{{args}}}}}""");
-            using var response = JsonDocument.Parse((await server.HandleMessageAsync(doc.RootElement))!);
-            return string.Join("\n", response.RootElement.GetProperty("result").GetProperty("content")
-                .EnumerateArray().Select(c => c.GetProperty("text").GetString()));
-        }
+        Task<string> CallAsync(string tool, string args) => CallToolAsync(server, tool, args);
 
         var plan = await CallAsync("msm_get_plan", "{}");
         Assert.Contains("Login API", plan);
@@ -130,6 +127,43 @@ public class McpStdioServerTests
         Assert.Equal(["Services/AuthService.cs"], client.LastClaim!.PlannedFiles);
 
         Assert.Contains("TEAM ALERT", await CallAsync("msm_get_plan", "{}"));
+    }
+
+    private static async Task<string> CallToolAsync(McpStdioServer server, string tool, string args)
+    {
+        using var doc = JsonDocument.Parse($$$"""{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"{{{tool}}}","arguments":{{{args}}}}}""");
+        using var response = JsonDocument.Parse((await server.HandleMessageAsync(doc.RootElement))!);
+        return string.Join("\n", response.RootElement.GetProperty("result").GetProperty("content")
+            .EnumerateArray().Select(c => c.GetProperty("text").GetString()));
+    }
+
+    [Fact]
+    public async Task ProjectTools_CreateAProject_ThenAddAndEditItsTasks()
+    {
+        var client = new FakeMsmApiClient();
+        var git = new FakeGitInspector(new RepoContext("C:/repo", "shop", "main", []));
+        var server = new McpStdioServer(".", new CliConfig { DeveloperEmail = "me@company.com" }, git, client, error: new StringWriter());
+
+        Assert.Contains("msm_create_project", await CallToolAsync(server, "msm_add_plan_item", """{"title":"Login API"}"""));
+        Assert.Null(client.LastCreatedItem);
+
+        Assert.Contains("INVITE", await CallToolAsync(server, "msm_create_project", """{"name":"Online Shop"}"""));
+        var project = Assert.Single(client.Projects);
+        Assert.Equal("shop", project.RepositoryName);
+        Assert.Contains("\"isCurrentRepository\":true", await CallToolAsync(server, "msm_list_projects", "{}"));
+
+        await CallToolAsync(server, "msm_add_plan_item", """{"title":"Login API","section":"Backend"}""");
+        Assert.Equal(project.Id, client.LastCreatedItem!.Value.ProjectId);
+        Assert.Equal(("Login API", "Backend", "Medium"),
+            (client.LastCreatedItem.Value.Request.Title, client.LastCreatedItem.Value.Request.Section, client.LastCreatedItem.Value.Request.Priority));
+
+        var id = Guid.NewGuid();
+        Assert.Contains("Nothing to change", await CallToolAsync(server, "msm_update_plan_item", $$"""{"item_id":"{{id}}"}"""));
+        Assert.Null(client.LastUpdate);
+        await CallToolAsync(server, "msm_update_plan_item", $$"""{"item_id":"{{id}}","title":"Sign-in API"}""");
+        Assert.Equal(new UpdatePlanItemRequestDto(null, null, null, null, "Sign-in API"), client.LastUpdate);
+        await CallToolAsync(server, "msm_update_plan_item", $$"""{"item_id":"{{id}}","status":"Done"}""");
+        Assert.Equal("main", client.LastUpdate!.LinkedBranch);
     }
 
     [Fact]

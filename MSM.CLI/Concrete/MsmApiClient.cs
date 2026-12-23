@@ -46,11 +46,20 @@ public class MsmApiClient : IMsmApiClient
     public Task<List<PatSummaryDto>> GetTokensAsync(CancellationToken cancellationToken = default)
         => GetListAsync<PatSummaryDto>("api/auth/tokens", cancellationToken);
 
+    public async Task RevokeTokenAsync(Guid tokenId, CancellationToken cancellationToken = default)
+    {
+        using var response = await _httpClient.DeleteAsync($"api/auth/tokens/{tokenId}", cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
     public Task<CreatedPatResponseDto> ConnectDeviceAsync(ConnectDeviceRequestDto request, CancellationToken cancellationToken = default)
         => PostAsync<ConnectDeviceRequestDto, CreatedPatResponseDto>("api/auth/device/token", request, cancellationToken);
 
     public Task<List<ProjectSummaryDto>> GetProjectsAsync(CancellationToken cancellationToken = default)
         => GetListAsync<ProjectSummaryDto>("api/projects", cancellationToken);
+
+    public Task<ProjectDetailDto> CreateProjectAsync(CreateProjectRequestDto request, CancellationToken cancellationToken = default)
+        => PostAsync<CreateProjectRequestDto, ProjectDetailDto>("api/projects", request, cancellationToken);
 
     public Task<DeveloperActivitySummaryDto> SendHeartbeatAsync(DeveloperHeartbeatDto heartbeat, CancellationToken cancellationToken = default)
         => PostAsync<DeveloperHeartbeatDto, DeveloperActivitySummaryDto>("api/team/heartbeat", heartbeat, cancellationToken);
@@ -88,6 +97,9 @@ public class MsmApiClient : IMsmApiClient
             $"api/team/plan/sync?repository={Uri.EscapeDataString(repository)}",
             new ImportMarkdownPlanRequestDto(markdown),
             cancellationToken);
+
+    public Task<PlanItemDto> CreatePlanItemAsync(Guid projectId, CreatePlanItemRequestDto request, CancellationToken cancellationToken = default)
+        => PostAsync<CreatePlanItemRequestDto, PlanItemDto>($"api/projects/{projectId}/plan", request, cancellationToken);
 
     public async Task<PlanItemDto> UpdatePlanItemAsync(
         Guid itemId,
