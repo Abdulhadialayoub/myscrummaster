@@ -12,7 +12,7 @@ Thank you for helping. Set the project up with the [quick start](README.md#quick
 6. **Use clear names.** Comments explain *why*, not *what*.
 7. **Delete unused code.** Git keeps the history.
 8. **Keep changes small.** One purpose per pull request, with no unrelated reformatting.
-9. **Test what can break.** New logic in the backend needs a test in `MSM.Tests`; a bug fix needs a test that fails without it.
+9. **Test what can break.** New backend logic needs a test in `MSM.Tests`, and new frontend logic needs one next to its file (`*.test.ts`); a bug fix needs a test that fails without it.
 
 The detailed conventions (naming, folders, error handling, English only) are in [AGENTS.md](AGENTS.md).
 
@@ -31,7 +31,7 @@ AI assistants are welcome. The person who opens the pull request is responsible 
 ```powershell
 dotnet build MyScrumMaster.slnx -c Release --no-restore --disable-build-servers -m:1
 dotnet test MSM.Tests/MSM.Tests.csproj -c Release --no-build --disable-build-servers
-Set-Location MSM.WEB; npm.cmd run build
+Set-Location MSM.WEB; npm.cmd run build; npm.cmd test
 ```
 
 - [ ] 0 warnings, 0 errors, and all tests pass.

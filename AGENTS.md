@@ -106,6 +106,6 @@ Target: **0 Warnings, 0 Errors** and all tests (`MSM.Tests`) passing.
 ### 3.5 Frontend Build Verification
 Use `npm.cmd` instead of `npm` on Windows PowerShell to avoid execution policy blocks:
 ```powershell
-Set-Location "MSM.WEB"; npm.cmd run build
+Set-Location "MSM.WEB"; npm.cmd run build; npm.cmd test
 ```
-Target: `tsc -b && vite build` completes with **0 errors**.
+Target: `tsc -b && vite build` completes with **0 errors** and all tests pass. Put tests next to the file they cover (`*.test.ts(x)`), using `src/test/helpers.ts`.

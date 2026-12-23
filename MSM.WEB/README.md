@@ -58,4 +58,10 @@ When a page grows past a few hundred lines, move its parts into a folder like `p
 npm.cmd run build
 ```
 
-This runs the TypeScript check and the production build. There are no automated UI tests yet, so try your change in the browser.
+This runs the TypeScript check and the production build. Then run the tests:
+
+```powershell
+npm.cmd test
+```
+
+Tests use Vitest and Testing Library and live next to the file they cover (`*.test.ts`, `*.test.tsx`). Use `mockApi()` and the sample data in `src/test/helpers.ts`; no server is needed. Tests do not check layout, drag feel, or real browsers, so also try your change in the browser.
