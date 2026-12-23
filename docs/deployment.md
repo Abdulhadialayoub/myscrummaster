@@ -183,7 +183,7 @@ Redis is not needed: with one server the app keeps live activity in memory. It s
 5. Turn on HTTPS **before anyone signs in**. Some hosts only turn it on when you ask their support.
 6. Open `/health/ready`, then sign in with the administrator from section 3. Without one, **the first account to sign up becomes Admin**.
 
-If the site shows `HTTP Error 500.30`, the app stopped while starting. Usual causes: `Msm__JwtSigningKey` is missing or too short, the connection string is wrong, or the database has no `vector` extension. The hosting error log names the cause.
+If the site shows `HTTP Error 500.30`, the app stopped while starting. Usual causes: `Msm__JwtSigningKey` is missing or too short, `Msm__DefaultAdminPassword` has fewer than 12 characters, `Msm__AutoMigrate` is not `true` after an update that changes the tables, the connection string is wrong, or the database has no `vector` extension. The browser then reports a CORS error, because a stopped app sends no headers. The hosting error log names the cause.
 
 Password reset needs an external mail service (`Smtp__Host`, `Smtp__Port`, `Smtp__Username`, `Smtp__Password`, `Smtp__FromAddress`). Without it, the reset page says that email is not configured.
 
