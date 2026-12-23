@@ -255,7 +255,7 @@ msm setup --ide all --repo .`}</pre>
                   name: 'msm_check_overlap',
                   when: 'Exploring an idea without starting it',
                   params: 'task_description, planned_files[], branch',
-                  desc: 'Runs 3-layer overlap analysis (direct file match, keyword/semantic matching, and branch/history) and returns Clear / Related / InProgress / DirectConflict.',
+                  desc: 'Runs 3-layer overlap analysis (direct file match, similar task wording, and branch/history) and returns Clear / Related / InProgress / DirectConflict.',
                 },
                 {
                   name: 'msm_claim_task',

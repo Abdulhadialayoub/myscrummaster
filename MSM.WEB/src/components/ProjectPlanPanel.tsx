@@ -467,7 +467,7 @@ export function ProjectPlanPanel({
       {/* Search & Filter Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
-          <div className="relative min-w-0 flex-1 sm:max-w-xs">
+          <div className="relative min-w-48 flex-1 sm:max-w-xs">
             <Search className="pointer-events-none absolute top-2.5 left-3 h-3.5 w-3.5 text-zinc-500" />
             <input
               type="text"

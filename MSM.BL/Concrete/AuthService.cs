@@ -355,15 +355,25 @@ public class AuthService(
         const string genericMessage =
             "If this email address is registered, a 6-digit password reset code has been sent.";
 
-        var normalizedEmail = request.Email.Trim().ToLowerInvariant();
-        var developer = await developerRepository.GetByEmailAsync(normalizedEmail, cancellationToken);
-        if (developer is null)
+        // Every answer below must be the same for known and unknown emails, or it reveals who has an account.
+        if (!_smtpOptions.IsConfigured && !_smtpOptions.AllowDevPreviewCode)
         {
-            return ServiceResult<ForgotPasswordResponseDto>.Ok(new ForgotPasswordResponseDto(genericMessage));
+            return ServiceResult<ForgotPasswordResponseDto>.Fail(
+                ApiErrorCodes.EmailDeliveryFailed,
+                503,
+                "Email delivery service (SMTP) is not configured.");
         }
 
         var utcNow = timeProvider.GetUtcNow().UtcDateTime;
         var expiresAt = utcNow.AddMinutes(15);
+
+        var normalizedEmail = request.Email.Trim().ToLowerInvariant();
+        var developer = await developerRepository.GetByEmailAsync(normalizedEmail, cancellationToken);
+        if (developer is null)
+        {
+            return ServiceResult<ForgotPasswordResponseDto>.Ok(
+                new ForgotPasswordResponseDto(genericMessage, ExpiresAtUtc: expiresAt));
+        }
 
         await passwordResetRepository.InvalidateAllForDeveloperAsync(developer.Id, utcNow, cancellationToken);
 
@@ -387,15 +397,8 @@ public class AuthService(
             expiresAt,
             cancellationToken);
 
-        if (!sendResult.IsSuccess)
-        {
-            return ServiceResult<ForgotPasswordResponseDto>.Fail(
-                sendResult.Error!.ErrorCode,
-                sendResult.Error.StatusCode,
-                sendResult.Error.Message);
-        }
-
-        var previewCode = !sendResult.Value && _smtpOptions.AllowDevPreviewCode ? code : null;
+        // A failed send is logged by the sender.
+        var previewCode = sendResult.IsSuccess && !sendResult.Value && _smtpOptions.AllowDevPreviewCode ? code : null;
         return ServiceResult<ForgotPasswordResponseDto>.Ok(
             new ForgotPasswordResponseDto(genericMessage, previewCode, expiresAt));
     }

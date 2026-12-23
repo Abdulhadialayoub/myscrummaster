@@ -263,7 +263,7 @@ export function LandingPage({
                 Hybrid Conflict Analysis
               </div>
               <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">
-                File matching, active task intent, and pgvector semantic similarity
+                File matching, active task intent, and similar task wording
               </p>
             </SpotlightCard>
 

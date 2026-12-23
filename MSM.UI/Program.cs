@@ -289,6 +289,15 @@ public class Program
                                 && context.SecurityToken.ValidFrom < developer.TokensValidAfterUtc.Value.AddSeconds(-1)))
                         {
                             context.Fail("Session has been revoked.");
+                            return;
+                        }
+
+                        // The role inside the token can be outdated; the database decides.
+                        if (context.Principal?.Identity is ClaimsIdentity identity)
+                        {
+                            foreach (var claim in identity.FindAll(identity.RoleClaimType).ToList())
+                                identity.RemoveClaim(claim);
+                            identity.AddClaim(new Claim(identity.RoleClaimType, developer.Role));
                         }
                     }
                 };
@@ -379,6 +388,7 @@ public class Program
 
         app.MapControllers();
         app.MapHub<ProjectBrainHub>("/hubs/project-brain");
+        app.MapFallback("/api/{**path}", () => Results.Problem(statusCode: StatusCodes.Status404NotFound));
 
         var webRoot = app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot");
         if (File.Exists(Path.Combine(webRoot, "index.html")))

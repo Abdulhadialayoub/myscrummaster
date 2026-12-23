@@ -28,7 +28,11 @@ public class AuthServiceTests
         {
             JwtSigningKey = TestSecrets.Get("signing-key")
         });
-        var smtpOptions = Options.Create(new SmtpOptions { AllowDevPreviewCode = !simulateSmtpConfigured });
+        var smtpOptions = Options.Create(new SmtpOptions
+        {
+            Host = simulateSmtpConfigured ? "smtp.example.test" : null,
+            AllowDevPreviewCode = !simulateSmtpConfigured
+        });
         var service = new AuthService(devs, pats, resetRepo, emailSender, options, smtpOptions, time);
         return (service, pats, resetRepo, emailSender, time);
     }
@@ -268,6 +272,7 @@ public class AuthServiceTests
         var unknownRes = await service.RequestPasswordResetAsync(new ForgotPasswordRequestDto("missing@company.com"));
         Assert.True(unknownRes.IsSuccess);
         Assert.Null(unknownRes.Value!.DevPreviewCode);
+        Assert.NotNull(unknownRes.Value.ExpiresAtUtc);
         Assert.Empty(emailSender.SentCodes);
 
         // Valid email gets code + DevPreviewCode when SMTP is not configured

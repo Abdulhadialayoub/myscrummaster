@@ -81,6 +81,16 @@ public class ProjectPlanServiceTests
         Assert.Equal(PlanItemStatus.InProgress, updated.Status);
         Assert.Equal("dev@company.com", updated.AssigneeEmail);
 
+        var outsiderResult = await planService.UpdateItemAsync(
+            project.Id,
+            created.Id,
+            owner.User.Id,
+            owner.User.Email,
+            "Owner",
+            isGlobalAdmin: false,
+            new UpdatePlanItemRequestDto(null, "outsider@company.com", null, null));
+        Assert.Equal(400, outsiderResult.Error!.StatusCode);
+
         const string markdown = """
         # Sprint Checklist
         - [ ] Add Redis health check

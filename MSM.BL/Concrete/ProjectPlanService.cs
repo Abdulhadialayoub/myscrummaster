@@ -65,6 +65,9 @@ public partial class ProjectPlanService(
 
         if (!string.IsNullOrWhiteSpace(assigneeEmail))
         {
+            if (!await IsProjectMemberAsync(project.Id, assigneeEmail, cancellationToken))
+                return AssigneeNotMember();
+
             var dev = await developerRepository.GetByEmailAsync(assigneeEmail, cancellationToken);
             assigneeName = dev?.DisplayName;
         }
@@ -102,6 +105,13 @@ public partial class ProjectPlanService(
         await notificationPublisher.PublishPlanItemUpdatedAsync(dto, cancellationToken);
         return ServiceResult<PlanItemDto>.Ok(dto);
     }
+
+    private async Task<bool> IsProjectMemberAsync(Guid projectId, string email, CancellationToken cancellationToken)
+        => (await projectRepository.GetMembersAsync(projectId, cancellationToken))
+            .Any(m => string.Equals(m.Email, email, StringComparison.OrdinalIgnoreCase));
+
+    private static ServiceResult<PlanItemDto> AssigneeNotMember()
+        => ServiceResult<PlanItemDto>.BadRequest(ApiErrorCodes.BadRequest, "The assignee must be a member of this project.");
 
     public async Task<ServiceResult<List<PlanItemDto>>> ImportFromMarkdownAsync(
         Guid projectId,
@@ -333,6 +343,12 @@ public partial class ProjectPlanService(
                 cancellationToken);
             if (!itemProjectAccess.IsSuccess)
                 return ServiceResult<PlanItemDto>.Fail(itemProjectAccess.Error!.ErrorCode, itemProjectAccess.Error.StatusCode, itemProjectAccess.Error.Message);
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.AssigneeEmail)
+            && !await IsProjectMemberAsync(existing.ProjectId, request.AssigneeEmail.Trim(), cancellationToken))
+        {
+            return AssigneeNotMember();
         }
 
         if (request.Status.HasValue)
