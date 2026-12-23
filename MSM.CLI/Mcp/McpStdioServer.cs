@@ -13,7 +13,7 @@ public class McpStdioServer(
     string repoPath,
     CliConfig config,
     IGitInspector gitInspector,
-    IBrainApiClient apiClient,
+    IMsmApiClient apiClient,
     TextReader? input = null,
     TextWriter? output = null,
     TextWriter? error = null)

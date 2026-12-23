@@ -24,7 +24,7 @@ public class AuthServiceTests
         var resetRepo = new InMemoryPasswordResetRepository();
         var emailSender = new FakeEmailSender(simulateSmtpConfigured);
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 15, 0, 0, TimeSpan.Zero));
-        var options = Options.Create(new BrainOptions
+        var options = Options.Create(new MsmOptions
         {
             JwtSigningKey = TestSecrets.Get("signing-key")
         });
@@ -114,7 +114,7 @@ public class AuthServiceTests
             new InMemoryPersonalAccessTokenRepository(),
             new InMemoryPasswordResetRepository(),
             new FakeEmailSender(),
-            Options.Create(new BrainOptions { SeedDefaultAdmin = true }),
+            Options.Create(new MsmOptions { SeedDefaultAdmin = true }),
             Options.Create(new SmtpOptions()),
             new FakeTimeProvider(DateTimeOffset.UnixEpoch));
 
@@ -130,7 +130,7 @@ public class AuthServiceTests
         var pats = new InMemoryPersonalAccessTokenRepository();
         var resetRepo = new InMemoryPasswordResetRepository();
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 15, 0, 0, TimeSpan.Zero));
-        var options = Options.Create(new BrainOptions
+        var options = Options.Create(new MsmOptions
         {
             SeedDefaultAdmin = true,
             DefaultAdminPassword = $"Test-{Guid.NewGuid():N}",
@@ -399,7 +399,7 @@ public class AuthServiceTests
         var pats = new InMemoryPersonalAccessTokenRepository();
         var resetRepo = new InMemoryPasswordResetRepository();
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 15, 0, 0, TimeSpan.Zero));
-        var options = Options.Create(new BrainOptions
+        var options = Options.Create(new MsmOptions
         {
             JwtSigningKey = TestSecrets.Get("signing-key")
         });
@@ -451,7 +451,7 @@ public class AuthServiceTests
 
         var devs = new InMemoryDeveloperRepository();
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 15, 0, 0, TimeSpan.Zero));
-        var options = Options.Create(new BrainOptions
+        var options = Options.Create(new MsmOptions
         {
             JwtSigningKey = jwtKey,
             DataProtectionKey = dpKey

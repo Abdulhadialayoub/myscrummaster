@@ -88,7 +88,7 @@ internal sealed class LoginForm : Form
             config.ApiKey = null;
 
             using var httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
-            var profile = await new BrainApiClient(httpClient, config).GetMeAsync(_closed.Token);
+            var profile = await new MsmApiClient(httpClient, config).GetMeAsync(_closed.Token);
             config.DeveloperEmail = profile.Email;
             config.DeveloperName = profile.DisplayName;
             CliConfigStore.Save(config);

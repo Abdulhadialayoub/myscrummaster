@@ -10,7 +10,7 @@ namespace MSM.UI.Controllers;
 [ApiController]
 [Route("api/projects/{projectId:guid}/plan")]
 [Authorize(Policy = "AuthenticatedUser")]
-[EnableRateLimiting("brain-api")]
+[EnableRateLimiting("msm-api")]
 public class PlanController(
     IProjectPlanService planService,
     IValidator<CreatePlanItemRequestDto> createValidator,

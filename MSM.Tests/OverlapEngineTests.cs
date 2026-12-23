@@ -12,7 +12,7 @@ public class OverlapEngineTests
     private static (InMemoryActiveWorkStore Store, OverlapEngine Engine, FakeTimeProvider Time) CreateSut()
     {
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 12, 0, 0, TimeSpan.Zero));
-        var options = Options.Create(new BrainOptions());
+        var options = Options.Create(new MsmOptions());
         var store = new InMemoryActiveWorkStore(options, time);
         var engine = new OverlapEngine(store);
         return (store, engine, time);

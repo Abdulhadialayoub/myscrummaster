@@ -56,7 +56,7 @@ public static class Program
             try
             {
                 using var httpClient = new HttpClient();
-                var client = new BrainApiClient(httpClient, config);
+                var client = new MsmApiClient(httpClient, config);
                 var profile = await client.GetMeAsync();
                 config.DeveloperEmail = profile.Email;
                 if (!string.IsNullOrWhiteSpace(profile.DisplayName))
@@ -96,7 +96,7 @@ public static class Program
         try
         {
             using var httpClient = new HttpClient();
-            var client = new BrainApiClient(httpClient, config);
+            var client = new MsmApiClient(httpClient, config);
             var profile = await client.GetMeAsync();
             Console.WriteLine($"Server      : {config.ServerUrl}");
             Console.WriteLine($"Email       : {profile.Email}");
@@ -196,7 +196,7 @@ public static class Program
         };
 
         using var httpClient = new HttpClient();
-        var apiClient = new BrainApiClient(httpClient, config);
+        var apiClient = new MsmApiClient(httpClient, config);
         var watcher = new RepoWatcherService(repoPath, config, new GitInspector(), apiClient, Console.Out);
 
         try
@@ -223,7 +223,7 @@ public static class Program
         using var cts = new CancellationTokenSource();
         using var httpClient = new HttpClient();
         var inspector = new GitInspector();
-        var apiClient = new BrainApiClient(httpClient, config);
+        var apiClient = new MsmApiClient(httpClient, config);
 
         Task? watcherTask = null;
         if (!noWatch && (!string.IsNullOrWhiteSpace(config.DeveloperEmail) || !string.IsNullOrWhiteSpace(config.PersonalAccessToken)))
@@ -287,7 +287,7 @@ public static class Program
     private static void PrintHelp()
     {
         Console.WriteLine("""
-            MyScrumMaster (MSM) — AI Team Project Brain CLI
+            MyScrumMaster (MSM) — AI Team Project Hub CLI
 
             Usage:
               msm login --server <url> --token <msm_pat_...>

@@ -19,7 +19,7 @@ public class ProjectPlanServiceTests
         var projectsRepo = new InMemoryProjectRepository();
         var planRepo = new InMemoryProjectPlanRepository();
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 19, 0, 0, TimeSpan.Zero));
-        var options = Options.Create(new BrainOptions
+        var options = Options.Create(new MsmOptions
         {
             JwtSigningKey = TestSecrets.Get("signing-key")
         });
@@ -32,8 +32,8 @@ public class ProjectPlanServiceTests
             options,
             Options.Create(new SmtpOptions { AllowDevPreviewCode = true }),
             time);
-        var projects = new ProjectService(projectsRepo, devs, new NullBrainNotificationPublisher(), new InMemoryActiveWorkStore(options, time), options, time);
-        var plan = new ProjectPlanService(planRepo, projectsRepo, devs, new NullBrainNotificationPublisher(), time);
+        var projects = new ProjectService(projectsRepo, devs, new NullTeamNotificationPublisher(), new InMemoryActiveWorkStore(options, time), options, time);
+        var plan = new ProjectPlanService(planRepo, projectsRepo, devs, new NullTeamNotificationPublisher(), time);
         return (plan, projects, auth);
     }
 
@@ -46,7 +46,7 @@ public class ProjectPlanServiceTests
             owner.User.Id,
             owner.User.Email,
             owner.User.DisplayName,
-            new CreateProjectRequestDto("Brain", "MyScrumMasterApi", null))).Value!;
+            new CreateProjectRequestDto("Msm", "MyScrumMasterApi", null))).Value!;
 
         var createdResult = await planService.CreateItemAsync(
             project.Id,
@@ -122,7 +122,7 @@ public class ProjectPlanServiceTests
             owner.User.Id,
             owner.User.Email,
             owner.User.DisplayName,
-            new CreateProjectRequestDto("Brain", "MyScrumMasterApi", null))).Value!;
+            new CreateProjectRequestDto("Msm", "MyScrumMasterApi", null))).Value!;
 
         const string markdown = """
         ## Backend API

@@ -32,7 +32,7 @@ internal sealed class FakeGitInspector(RepoContext context) : IGitInspector
         => Task.FromResult(context with { ModifiedFiles = [] });
 }
 
-internal sealed class FakeBrainApiClient : IBrainApiClient
+internal sealed class FakeMsmApiClient : IMsmApiClient
 {
     public OverlapCheckRequestDto? LastOverlapRequest { get; private set; }
 

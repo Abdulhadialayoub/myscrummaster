@@ -10,7 +10,7 @@ public sealed class RepoWatcherService(
     string repoPath,
     CliConfig config,
     IGitInspector gitInspector,
-    IBrainApiClient apiClient,
+    IMsmApiClient apiClient,
     TextWriter? logWriter = null,
     TimeProvider? timeProvider = null)
 {

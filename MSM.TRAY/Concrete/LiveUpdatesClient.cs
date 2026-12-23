@@ -15,7 +15,7 @@ internal sealed class LiveUpdatesClient : IAsyncDisposable
     public LiveUpdatesClient(CliConfig config, Action<bool> onChanged)
     {
         _connection = new HubConnectionBuilder()
-            .WithUrl($"{config.ServerUrl.TrimEnd('/')}/hubs/project-brain", options =>
+            .WithUrl($"{config.ServerUrl.TrimEnd('/')}/hubs/team", options =>
             {
                 if (!string.IsNullOrWhiteSpace(config.PersonalAccessToken))
                     options.AccessTokenProvider = () => Task.FromResult<string?>(config.PersonalAccessToken.Trim());

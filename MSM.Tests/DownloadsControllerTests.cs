@@ -21,7 +21,7 @@ public class DownloadsControllerTests
         var content = Assert.IsType<ContentResult>(result);
         Assert.Equal("text/plain; charset=utf-8", content.ContentType);
         Assert.NotNull(content.Content);
-        Assert.Contains("https://brain.example.com/downloads/msm-win-x64.exe", content.Content);
+        Assert.Contains("https://msm.example.com/downloads/msm-win-x64.exe", content.Content);
         Assert.Contains("LOCALAPPDATA", content.Content);
     }
 
@@ -43,7 +43,7 @@ public class DownloadsControllerTests
             Assert.Contains("\"cliAvailable\":true", json);
             Assert.Contains("\"cliSizeBytes\":4", json);
             Assert.Contains("\"trayAvailable\":false", json);
-            Assert.Contains("https://brain.example.com/install.ps1", json);
+            Assert.Contains("https://msm.example.com/install.ps1", json);
         }
         finally
         {
@@ -55,11 +55,11 @@ public class DownloadsControllerTests
     {
         var controller = new DownloadsController(
             new FakeWebHostEnvironment(),
-            Options.Create(new BrainOptions { CliDownloadsPath = cliDownloadsPath }));
+            Options.Create(new MsmOptions { CliDownloadsPath = cliDownloadsPath }));
 
         var httpContext = new DefaultHttpContext();
         httpContext.Request.Scheme = "https";
-        httpContext.Request.Host = new HostString("brain.example.com");
+        httpContext.Request.Host = new HostString("msm.example.com");
 
         controller.ControllerContext = new ControllerContext { HttpContext = httpContext };
         return controller;

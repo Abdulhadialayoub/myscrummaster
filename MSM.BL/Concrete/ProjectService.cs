@@ -14,14 +14,14 @@ namespace MSM.BL.Concrete;
 public class ProjectService(
     IProjectRepository projectRepository,
     IDeveloperRepository developerRepository,
-    IBrainNotificationPublisher notificationPublisher,
+    ITeamNotificationPublisher notificationPublisher,
     IActiveWorkStore activeWorkStore,
-    IOptions<BrainOptions> options,
+    IOptions<MsmOptions> options,
     TimeProvider timeProvider) : IProjectService
 {
     public static readonly Guid DefaultProjectId = Guid.Parse("00000000-0000-0000-0000-000000000101");
     private const string InviteAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-    private readonly BrainOptions _options = options.Value;
+    private readonly MsmOptions _options = options.Value;
 
     public async Task<ServiceResult<ProjectDetailDto>> CreateProjectAsync(
         Guid creatorDeveloperId,
@@ -426,7 +426,7 @@ public class ProjectService(
             Id = DefaultProjectId,
             Name = "MyScrumMaster",
             RepositoryName = "MyScrumMasterApi",
-            Description = "AI Team Project Brain primary development project",
+            Description = "AI Team Project Hub primary development project",
             InviteCode = GenerateInviteCode(),
             CreatedByDeveloperId = admin.Id,
             CreatedAtUtc = utcNow

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
-import { createBrainHubConnection } from '../lib/signalr';
+import { createTeamHubConnection } from '../lib/signalr';
 import {
   playActivitySound,
   playMemberJoinedSound,
@@ -64,7 +64,7 @@ export function useLiveUpdates({
     }
 
     let disposed = false;
-    const connection = createBrainHubConnection(token, repo, {
+    const connection = createTeamHubConnection(token, repo, {
       onStateChange: (nextState) => {
         if (!disposed) setHubState(nextState);
       },

@@ -7,12 +7,12 @@ using MSM.COMMON.Dtos;
 
 namespace MSM.CLI.Concrete;
 
-public class BrainApiClient : IBrainApiClient
+public class MsmApiClient : IMsmApiClient
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly HttpClient _httpClient;
 
-    public BrainApiClient(HttpClient httpClient, CliConfig config)
+    public MsmApiClient(HttpClient httpClient, CliConfig config)
     {
         _httpClient = httpClient;
         var baseUrl = string.IsNullOrWhiteSpace(config.ServerUrl)
@@ -51,13 +51,13 @@ public class BrainApiClient : IBrainApiClient
     }
 
     public Task<DeveloperActivitySummaryDto> SendHeartbeatAsync(DeveloperHeartbeatDto heartbeat, CancellationToken cancellationToken = default)
-        => PostAsync<DeveloperHeartbeatDto, DeveloperActivitySummaryDto>("api/brain/heartbeat", heartbeat, cancellationToken);
+        => PostAsync<DeveloperHeartbeatDto, DeveloperActivitySummaryDto>("api/team/heartbeat", heartbeat, cancellationToken);
 
     public Task<OverlapCheckResponseDto> CheckOverlapAsync(OverlapCheckRequestDto request, CancellationToken cancellationToken = default)
-        => PostAsync<OverlapCheckRequestDto, OverlapCheckResponseDto>("api/brain/overlap/check", request, cancellationToken);
+        => PostAsync<OverlapCheckRequestDto, OverlapCheckResponseDto>("api/team/overlap/check", request, cancellationToken);
 
     public Task<TaskClaimResponseDto> ClaimTaskAsync(TaskClaimRequestDto request, CancellationToken cancellationToken = default)
-        => PostAsync<TaskClaimRequestDto, TaskClaimResponseDto>("api/brain/tasks/claim", request, cancellationToken);
+        => PostAsync<TaskClaimRequestDto, TaskClaimResponseDto>("api/team/tasks/claim", request, cancellationToken);
 
     public async Task<TeamActivityResponseDto> GetTeamActivityAsync(string? repository, string? branch, CancellationToken cancellationToken = default)
     {
@@ -67,27 +67,27 @@ public class BrainApiClient : IBrainApiClient
         if (!string.IsNullOrWhiteSpace(branch))
             query.Add($"branch={Uri.EscapeDataString(branch)}");
 
-        var uri = query.Count > 0 ? $"api/brain/activity?{string.Join('&', query)}" : "api/brain/activity";
+        var uri = query.Count > 0 ? $"api/team/activity?{string.Join('&', query)}" : "api/team/activity";
         using var response = await _httpClient.GetAsync(uri, cancellationToken);
         await EnsureSuccessAsync(response, cancellationToken);
 
         return await response.Content.ReadFromJsonAsync<TeamActivityResponseDto>(JsonOptions, cancellationToken)
-               ?? throw new InvalidOperationException("Empty response from /api/brain/activity.");
+               ?? throw new InvalidOperationException("Empty response from /api/team/activity.");
     }
 
     public Task<ContextResponseDto> GetContextAsync(ContextRequestDto request, CancellationToken cancellationToken = default)
-        => PostAsync<ContextRequestDto, ContextResponseDto>("api/brain/context", request, cancellationToken);
+        => PostAsync<ContextRequestDto, ContextResponseDto>("api/team/context", request, cancellationToken);
 
     public async Task<List<PlanItemDto>> GetProjectPlanAsync(string repository, CancellationToken cancellationToken = default)
     {
-        using var response = await _httpClient.GetAsync($"api/brain/plan?repository={Uri.EscapeDataString(repository)}", cancellationToken);
+        using var response = await _httpClient.GetAsync($"api/team/plan?repository={Uri.EscapeDataString(repository)}", cancellationToken);
         await EnsureSuccessAsync(response, cancellationToken);
         return await response.Content.ReadFromJsonAsync<List<PlanItemDto>>(JsonOptions, cancellationToken) ?? [];
     }
 
     public Task<List<PlanItemDto>> SyncProjectPlanAsync(string repository, string markdown, CancellationToken cancellationToken = default)
         => PostAsync<ImportMarkdownPlanRequestDto, List<PlanItemDto>>(
-            $"api/brain/plan/sync?repository={Uri.EscapeDataString(repository)}",
+            $"api/team/plan/sync?repository={Uri.EscapeDataString(repository)}",
             new ImportMarkdownPlanRequestDto(markdown),
             cancellationToken);
 
@@ -96,10 +96,10 @@ public class BrainApiClient : IBrainApiClient
         UpdatePlanItemRequestDto request,
         CancellationToken cancellationToken = default)
     {
-        using var response = await _httpClient.PatchAsJsonAsync($"api/brain/plan/{itemId}", request, JsonOptions, cancellationToken);
+        using var response = await _httpClient.PatchAsJsonAsync($"api/team/plan/{itemId}", request, JsonOptions, cancellationToken);
         await EnsureSuccessAsync(response, cancellationToken);
         return await response.Content.ReadFromJsonAsync<PlanItemDto>(JsonOptions, cancellationToken)
-               ?? throw new InvalidOperationException($"Empty response from /api/brain/plan/{itemId}.");
+               ?? throw new InvalidOperationException($"Empty response from /api/team/plan/{itemId}.");
     }
 
     private async Task<TResponse> PostAsync<TRequest, TResponse>(
@@ -121,7 +121,7 @@ public class BrainApiClient : IBrainApiClient
 
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         throw new HttpRequestException(
-            $"Project Brain API returned {(int)response.StatusCode} ({response.ReasonPhrase}): {body}",
+            $"MSM API returned {(int)response.StatusCode} ({response.ReasonPhrase}): {body}",
             null,
             response.StatusCode);
     }

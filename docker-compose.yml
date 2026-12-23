@@ -4,7 +4,7 @@ services:
     container_name: msm-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_DB: msm_brain
+      POSTGRES_DB: msm
       POSTGRES_USER: msm
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     ports:
@@ -12,7 +12,7 @@ services:
     volumes:
       - msm_postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U msm -d msm_brain"]
+      test: ["CMD-SHELL", "pg_isready -U msm -d msm"]
       interval: 5s
       timeout: 5s
       retries: 10

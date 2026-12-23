@@ -15,7 +15,7 @@ public class PersonalAccessTokenAuthHandler(
     ILoggerFactory logger,
     UrlEncoder encoder,
     IAuthService authService,
-    IOptions<BrainOptions> brainOptions)
+    IOptions<MsmOptions> msmOptions)
     : AuthenticationHandler<AuthenticationSchemeOptions>(schemeOptions, logger, encoder)
 {
     public const string SchemeName = "PAT";
@@ -48,7 +48,7 @@ public class PersonalAccessTokenAuthHandler(
             return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName));
         }
 
-        var configuredApiKey = brainOptions.Value.ApiKey;
+        var configuredApiKey = msmOptions.Value.ApiKey;
         if (!string.IsNullOrWhiteSpace(configuredApiKey) && ConstantTimeEquals(token, configuredApiKey))
         {
             var claims = new List<Claim>

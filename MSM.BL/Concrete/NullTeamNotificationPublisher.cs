@@ -3,7 +3,7 @@ using MSM.COMMON.Dtos;
 
 namespace MSM.BL.Concrete;
 
-public sealed class NullBrainNotificationPublisher : IBrainNotificationPublisher
+public sealed class NullTeamNotificationPublisher : ITeamNotificationPublisher
 {
     public Task PublishActivityUpdatedAsync(DeveloperActivitySummaryDto activity, CancellationToken cancellationToken = default)
         => Task.CompletedTask;

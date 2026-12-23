@@ -1,4 +1,4 @@
-# MyScrumMaster (MSM) Project Brain — Development & Architecture Rules
+# MyScrumMaster (MSM) — Development & Architecture Rules
 
 This document defines the Backend (.NET 10) and Frontend (`MSM.WEB` React + TypeScript) development standards, folder/layer structure, design system, and verification rules for the **myscrummaster** repository. All AI agents and developers must follow these rules when writing new code or modifying existing code.
 

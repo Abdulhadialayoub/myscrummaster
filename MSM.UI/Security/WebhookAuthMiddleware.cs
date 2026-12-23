@@ -7,21 +7,21 @@ using MSM.COMMON.Errors;
 
 namespace MSM.UI.Security;
 
-public class BrainAuthMiddleware(RequestDelegate next)
+public class WebhookAuthMiddleware(RequestDelegate next)
 {
     public const string WebhookSecretHeaderName = "X-MSM-Webhook-Secret";
 
     public async Task InvokeAsync(
         HttpContext context,
-        IOptions<BrainOptions> options,
+        IOptions<MsmOptions> options,
         IHostEnvironment environment)
     {
         var path = context.Request.Path.Value ?? string.Empty;
-        var brainOptions = options.Value;
+        var msmOptions = options.Value;
 
         if (path.StartsWith("/api/webhooks/azure-devops", StringComparison.OrdinalIgnoreCase))
         {
-            if (string.IsNullOrWhiteSpace(brainOptions.WebhookSecret))
+            if (string.IsNullOrWhiteSpace(msmOptions.WebhookSecret))
             {
                 if (environment.IsProduction())
                 {
@@ -37,11 +37,11 @@ public class BrainAuthMiddleware(RequestDelegate next)
             else
             {
                 var headerAuthorized = context.Request.Headers.TryGetValue(WebhookSecretHeaderName, out var providedSecret)
-                    && ConstantTimeEquals(providedSecret.ToString(), brainOptions.WebhookSecret);
+                    && ConstantTimeEquals(providedSecret.ToString(), msmOptions.WebhookSecret);
 
                 var basicAuthorized = TryValidateBasicAuthPassword(
                     context.Request.Headers.Authorization.ToString(),
-                    brainOptions.WebhookSecret);
+                    msmOptions.WebhookSecret);
 
                 if (!headerAuthorized && !basicAuthorized)
                 {

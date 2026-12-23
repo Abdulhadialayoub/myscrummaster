@@ -2,9 +2,9 @@ using System.Text;
 
 namespace MSM.BL.Options;
 
-public class BrainOptions
+public class MsmOptions
 {
-    public const string SectionName = "Brain";
+    public const string SectionName = "Msm";
     public const string DefaultDevSigningKey = "MSM_DEV_ONLY_SIGNING_KEY_CHANGE_IN_PRODUCTION_2026!";
 
     public bool RequireAuth { get; set; } = true;
@@ -48,13 +48,13 @@ public class BrainOptions
             || Encoding.UTF8.GetByteCount(JwtSigningKey) < 32)
         {
             throw new InvalidOperationException(
-                "Production requires Brain:JwtSigningKey to be a unique secret of at least 32 UTF-8 bytes (default dev key is not allowed).");
+                "Production requires Msm:JwtSigningKey to be a unique secret of at least 32 UTF-8 bytes (default dev key is not allowed).");
         }
 
         if (SeedDefaultAdmin && DefaultAdminPassword.Trim().Length < 12)
         {
             throw new InvalidOperationException(
-                "Production requires Brain:DefaultAdminPassword to have at least 12 characters when Brain:SeedDefaultAdmin is enabled.");
+                "Production requires Msm:DefaultAdminPassword to have at least 12 characters when Msm:SeedDefaultAdmin is enabled.");
         }
     }
 }

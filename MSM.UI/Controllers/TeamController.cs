@@ -12,10 +12,10 @@ using MSM.DAL.Abstract;
 namespace MSM.UI.Controllers;
 
 [ApiController]
-[Route("api/brain")]
-[Authorize(Policy = "BrainAccess")]
-[EnableRateLimiting("brain-api")]
-public class BrainController(
+[Route("api/team")]
+[Authorize(Policy = "MsmAccess")]
+[EnableRateLimiting("msm-api")]
+public class TeamController(
     IActiveWorkStore activeWorkStore,
     IOverlapEngine overlapEngine,
     IContextService contextService,
@@ -23,7 +23,7 @@ public class BrainController(
     IProjectRepository projectRepository,
     IDeveloperRepository developerRepository,
     ITaskClaimService taskClaimService,
-    IBrainNotificationPublisher notificationPublisher,
+    ITeamNotificationPublisher notificationPublisher,
     TimeProvider timeProvider,
     IValidator<DeveloperHeartbeatDto> heartbeatValidator,
     IValidator<TaskClaimRequestDto> taskClaimValidator,

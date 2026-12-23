@@ -25,7 +25,7 @@ public class McpStdioServerTests
         var output = new StringWriter();
         var error = new StringWriter();
 
-        var fakeClient = new FakeBrainApiClient
+        var fakeClient = new FakeMsmApiClient
         {
             OverlapResponse = new OverlapCheckResponseDto(
                 true,
@@ -100,7 +100,7 @@ public class McpStdioServerTests
         var item = new PlanItemDto(
             Guid.NewGuid(), Guid.NewGuid(), "shop", "Login API", null, "Returns a JWT", PlanItemStatus.Todo, "High",
             null, null, null, null, ["Services/AuthService.cs"], DateTime.UtcNow, DateTime.UtcNow);
-        var client = new FakeBrainApiClient { Plan = [item, item with { Id = Guid.NewGuid(), Title = "Old", Status = PlanItemStatus.Done }] };
+        var client = new FakeMsmApiClient { Plan = [item, item with { Id = Guid.NewGuid(), Title = "Old", Status = PlanItemStatus.Done }] };
         var git = new FakeGitInspector(new RepoContext("C:/repo", "shop", "feature/login", []));
         var server = new McpStdioServer(".", new CliConfig { DeveloperEmail = "me@company.com" }, git, client, error: new StringWriter());
 
@@ -179,7 +179,7 @@ public class McpStdioServerTests
             ".",
             new CliConfig { DeveloperEmail = "dev@company.com" },
             new FakeGitInspector(new RepoContext("C:/repo", "MyScrumMasterApi", "main", [])),
-            new FakeBrainApiClient(),
+            new FakeMsmApiClient(),
             new StringReader(inputLines),
             output,
             new StringWriter());

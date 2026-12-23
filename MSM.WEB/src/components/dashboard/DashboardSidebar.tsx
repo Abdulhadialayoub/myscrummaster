@@ -74,7 +74,7 @@ export function DashboardSidebar({
                 MyScrumMaster
               </div>
               <div className="truncate text-[11px]">
-                <ShinyText text="Project Brain" />
+                <ShinyText text="Project Hub" />
               </div>
             </div>
           )}

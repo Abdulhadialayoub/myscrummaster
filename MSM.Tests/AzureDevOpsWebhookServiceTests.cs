@@ -13,7 +13,7 @@ public class AzureDevOpsWebhookServiceTests
         var devs = new InMemoryDeveloperRepository();
         var events = new InMemoryRepositoryEventRepository();
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 14, 0, 0, TimeSpan.Zero));
-        var service = new AzureDevOpsWebhookService(devs, events, new NullBrainNotificationPublisher(), time);
+        var service = new AzureDevOpsWebhookService(devs, events, new NullTeamNotificationPublisher(), time);
         return (service, devs, events);
     }
 

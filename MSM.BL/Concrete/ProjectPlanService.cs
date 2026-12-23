@@ -16,7 +16,7 @@ public partial class ProjectPlanService(
     IProjectPlanRepository planRepository,
     IProjectRepository projectRepository,
     IDeveloperRepository developerRepository,
-    IBrainNotificationPublisher notificationPublisher,
+    ITeamNotificationPublisher notificationPublisher,
     TimeProvider timeProvider) : IProjectPlanService
 {
     public async Task<ServiceResult<List<PlanItemDto>>> GetPlanByProjectAsync(
@@ -488,7 +488,7 @@ public partial class ProjectPlanService(
                 AssigneeEmail = "admin@msm.local",
                 AssigneeName = "MSM Admin",
                 LinkedBranch = "main",
-                TargetFilesJson = JsonSerializer.Serialize(new[] { "Hubs/ProjectBrainHub.cs" }),
+                TargetFilesJson = JsonSerializer.Serialize(new[] { "Hubs/TeamHub.cs" }),
                 CreatedAtUtc = utcNow.AddDays(-1),
                 UpdatedAtUtc = utcNow.AddHours(-6)
             }

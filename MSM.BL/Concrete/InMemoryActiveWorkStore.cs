@@ -9,11 +9,11 @@ using MSM.BL.Abstract;
 namespace MSM.BL.Concrete;
 
 public class InMemoryActiveWorkStore(
-    IOptions<BrainOptions> options,
+    IOptions<MsmOptions> options,
     TimeProvider timeProvider) : IActiveWorkStore
 {
     private readonly ConcurrentDictionary<string, StoredDeveloperState> _states = new(StringComparer.OrdinalIgnoreCase);
-    private readonly BrainOptions _options = options.Value;
+    private readonly MsmOptions _options = options.Value;
 
     public Task<DeveloperActivitySummaryDto> RecordHeartbeatAsync(
         DeveloperHeartbeatDto heartbeat,

@@ -8,7 +8,7 @@ namespace MSM.UI.Controllers;
 
 [ApiController]
 [Route("api/webhooks")]
-[EnableRateLimiting("brain-api")]
+[EnableRateLimiting("msm-api")]
 public class WebhooksController(IAzureDevOpsWebhookService webhookService) : ControllerBase
 {
     [HttpPost("azure-devops")]

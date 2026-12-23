@@ -56,7 +56,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     }
 
     /// <summary>Everything tied to one signed-in account, replaced as a whole when the account changes.</summary>
-    private sealed record Session(string Key, HttpClient Http, BrainApiClient Api, LiveUpdatesClient Live, RepositoryWatchers Watchers)
+    private sealed record Session(string Key, HttpClient Http, MsmApiClient Api, LiveUpdatesClient Live, RepositoryWatchers Watchers)
     {
         public List<string> Projects { get; set; } = [];
 
@@ -94,7 +94,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
         _notifyIcon = new NotifyIcon
         {
-            Text = "MyScrumMaster Project Brain",
+            Text = "MyScrumMaster",
             ContextMenuStrip = _contextMenu,
             Visible = true
         };
@@ -287,7 +287,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
         CloseSession();
         var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
-        var api = new BrainApiClient(http, _config);
+        var api = new MsmApiClient(http, _config);
         _planChanged = true;
         return _session = new Session(key, http, api, new LiveUpdatesClient(_config, OnLiveChange), new RepositoryWatchers(_config, api));
     }

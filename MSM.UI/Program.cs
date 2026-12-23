@@ -31,10 +31,10 @@ public class Program
         var builder = WebApplication.CreateBuilder(args);
 
         builder.Services.AddSingleton(TimeProvider.System);
-        var brainSection = builder.Configuration.GetSection(BrainOptions.SectionName);
-        builder.Services.Configure<BrainOptions>(brainSection);
-        var brainOptions = brainSection.Get<BrainOptions>() ?? new BrainOptions();
-        brainOptions.ValidateForEnvironment(builder.Environment.IsProduction());
+        var msmSection = builder.Configuration.GetSection(MsmOptions.SectionName);
+        builder.Services.Configure<MsmOptions>(msmSection);
+        var msmOptions = msmSection.Get<MsmOptions>() ?? new MsmOptions();
+        msmOptions.ValidateForEnvironment(builder.Environment.IsProduction());
 
         builder.Services.Configure<SmtpOptions>(builder.Configuration.GetSection(SmtpOptions.SectionName));
         builder.Services.PostConfigure<SmtpOptions>(opts =>
@@ -49,7 +49,7 @@ public class Program
             }
         });
 
-        if (brainOptions.TrustForwardedHeaders)
+        if (msmOptions.TrustForwardedHeaders)
         {
             builder.Services.Configure<ForwardedHeadersOptions>(options =>
             {
@@ -57,9 +57,9 @@ public class Program
                 options.KnownIPNetworks.Clear();
                 options.KnownProxies.Clear();
 
-                if (brainOptions.KnownProxies is { Length: > 0 })
+                if (msmOptions.KnownProxies is { Length: > 0 })
                 {
-                    foreach (var proxy in brainOptions.KnownProxies)
+                    foreach (var proxy in msmOptions.KnownProxies)
                     {
                         if (IPAddress.TryParse(proxy, out var ip))
                             options.KnownProxies.Add(ip);
@@ -84,8 +84,8 @@ public class Program
         builder.Services.AddOpenApi();
         builder.Services.AddSignalR();
 
-        var allowedOrigins = brainOptions.AllowedOrigins is { Length: > 0 }
-            ? brainOptions.AllowedOrigins
+        var allowedOrigins = msmOptions.AllowedOrigins is { Length: > 0 }
+            ? msmOptions.AllowedOrigins
             : builder.Environment.IsDevelopment()
                 ? ["http://localhost:5173", "http://localhost:3000"]
                 : [];
@@ -118,7 +118,7 @@ public class Program
                 await context.HttpContext.Response.WriteAsJsonAsync(problem, cancellationToken);
             };
 
-            options.AddPolicy("brain-api", httpContext =>
+            options.AddPolicy("msm-api", httpContext =>
                 RateLimitPartition.GetFixedWindowLimiter(
                     partitionKey: httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
                                   ?? httpContext.User.FindFirstValue(ClaimTypes.Email)
@@ -177,7 +177,7 @@ public class Program
             builder.Services.AddSingleton<IActiveWorkStore, InMemoryActiveWorkStore>();
         }
 
-        builder.Services.AddSingleton<IBrainNotificationPublisher, SignalRNotificationPublisher>();
+        builder.Services.AddSingleton<ITeamNotificationPublisher, SignalRNotificationPublisher>();
         builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
         builder.Services.AddScoped<IAuthService, AuthService>();
         builder.Services.AddScoped<IAdminService, AdminService>();
@@ -220,7 +220,7 @@ public class Program
         builder.Services.AddScoped<IValidator<AzureDevOpsConfigRequestDto>, AzureDevOpsConfigRequestValidator>();
         builder.Services.AddScoped<IValidator<UpdateUserRoleRequestDto>, UpdateUserRoleRequestValidator>();
 
-        var signingKey = AuthService.GetSigningKey(brainOptions.JwtSigningKey);
+        var signingKey = AuthService.GetSigningKey(msmOptions.JwtSigningKey);
         builder.Services.AddAuthentication(options =>
             {
                 options.DefaultScheme = "MsmSmartAuth";
@@ -247,9 +247,9 @@ public class Program
                     ValidateIssuerSigningKey = true,
                     IssuerSigningKey = signingKey,
                     ValidateIssuer = true,
-                    ValidIssuer = brainOptions.JwtIssuer,
+                    ValidIssuer = msmOptions.JwtIssuer,
                     ValidateAudience = true,
-                    ValidAudience = brainOptions.JwtAudience,
+                    ValidAudience = msmOptions.JwtAudience,
                     ValidateLifetime = true,
                     ClockSkew = TimeSpan.FromMinutes(1)
                 };
@@ -261,7 +261,7 @@ public class Program
                         var accessToken = context.Request.Query["access_token"];
                         var path = context.HttpContext.Request.Path;
                         if (!string.IsNullOrEmpty(accessToken)
-                            && path.StartsWithSegments("/hubs/project-brain"))
+                            && path.StartsWithSegments("/hubs/team"))
                         {
                             context.Token = accessToken;
                         }
@@ -310,9 +310,9 @@ public class Program
         builder.Services.AddAuthorizationBuilder()
             .AddPolicy("AuthenticatedUser", policy => policy.RequireAuthenticatedUser())
             .AddPolicy("AdminOnly", policy => policy.RequireRole("Admin"))
-            .AddPolicy("BrainAccess", policy =>
+            .AddPolicy("MsmAccess", policy =>
             {
-                if (brainOptions.RequireAuth)
+                if (msmOptions.RequireAuth)
                     policy.RequireAuthenticatedUser();
                 else
                     policy.RequireAssertion(_ => true);
@@ -322,7 +322,7 @@ public class Program
 
         using (var scope = app.Services.CreateScope())
         {
-            if (!string.IsNullOrWhiteSpace(postgresConnection) && brainOptions.AutoMigrate)
+            if (!string.IsNullOrWhiteSpace(postgresConnection) && msmOptions.AutoMigrate)
             {
                 app.Logger.LogInformation("Applying pending PostgreSQL EF Core migrations...");
                 var dbContext = scope.ServiceProvider.GetRequiredService<MsmDbContext>();
@@ -330,7 +330,7 @@ public class Program
                 app.Logger.LogInformation("PostgreSQL EF Core migrations applied successfully.");
             }
 
-            if (brainOptions.SeedDefaultAdmin && !string.IsNullOrWhiteSpace(brainOptions.DefaultAdminPassword))
+            if (msmOptions.SeedDefaultAdmin && !string.IsNullOrWhiteSpace(msmOptions.DefaultAdminPassword))
             {
                 var authService = scope.ServiceProvider.GetRequiredService<IAuthService>();
                 await authService.EnsureDefaultAdminAsync();
@@ -346,13 +346,13 @@ public class Program
         if (string.IsNullOrWhiteSpace(postgresConnection) || string.IsNullOrWhiteSpace(redisConnection))
         {
             app.Logger.LogInformation(
-                "MSM Project Brain running with fallback mode (Storage: {Storage}, Cache: {Cache}, RequireAuth: {RequireAuth}).",
+                "MSM running with fallback mode (Storage: {Storage}, Cache: {Cache}, RequireAuth: {RequireAuth}).",
                 string.IsNullOrWhiteSpace(postgresConnection) ? "InMemory" : "PostgreSQL",
                 string.IsNullOrWhiteSpace(redisConnection) ? "InMemory" : "Redis",
-                brainOptions.RequireAuth);
+                msmOptions.RequireAuth);
         }
 
-        if (brainOptions.TrustForwardedHeaders)
+        if (msmOptions.TrustForwardedHeaders)
         {
             app.UseForwardedHeaders();
         }
@@ -373,7 +373,7 @@ public class Program
         {
             app.MapOpenApi();
         }
-        else if (brainOptions.ForceHttpsRedirection)
+        else if (msmOptions.ForceHttpsRedirection)
         {
             app.UseHttpsRedirection();
         }
@@ -382,13 +382,13 @@ public class Program
         app.UseStaticFiles();
 
         app.UseCors();
-        app.UseMiddleware<BrainAuthMiddleware>();
+        app.UseMiddleware<WebhookAuthMiddleware>();
         app.UseAuthentication();
         app.UseAuthorization();
         app.UseRateLimiter();
 
         app.MapControllers();
-        app.MapHub<ProjectBrainHub>("/hubs/project-brain");
+        app.MapHub<TeamHub>("/hubs/team");
         app.MapFallback("/api/{**path}", () => Results.Problem(statusCode: StatusCodes.Status404NotFound));
 
         var webRoot = app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot");

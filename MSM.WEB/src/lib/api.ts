@@ -275,7 +275,7 @@ export const api = {
 
   getActivity(token: string, repository?: string) {
     const query = repository ? `?repository=${encodeURIComponent(repository)}` : '';
-    return requestJson<TeamActivityResponseDto>(`/api/brain/activity${query}`, token);
+    return requestJson<TeamActivityResponseDto>(`/api/team/activity${query}`, token);
   },
 
   checkOverlap(
@@ -288,7 +288,7 @@ export const api = {
       plannedFiles: string[];
     }
   ) {
-    return requestJson<OverlapCheckResponseDto>('/api/brain/overlap/check', token, {
+    return requestJson<OverlapCheckResponseDto>('/api/team/overlap/check', token, {
       method: 'POST',
       body: JSON.stringify(payload),
     });
@@ -305,7 +305,7 @@ export const api = {
       plannedFiles: string[];
     }
   ) {
-    return requestJson<TaskClaimResponseDto>('/api/brain/tasks/claim', token, {
+    return requestJson<TaskClaimResponseDto>('/api/team/tasks/claim', token, {
       method: 'POST',
       body: JSON.stringify(payload),
     });
@@ -315,7 +315,7 @@ export const api = {
     token: string,
     payload: { repositoryName: string; query: string; files?: string[]; maxItems?: number }
   ) {
-    return requestJson<ContextResponseDto>('/api/brain/context', token, {
+    return requestJson<ContextResponseDto>('/api/team/context', token, {
       method: 'POST',
       body: JSON.stringify(payload),
     });

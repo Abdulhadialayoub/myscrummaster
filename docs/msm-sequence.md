@@ -33,13 +33,13 @@ sequenceDiagram
 
     Dev->>CLI: Creates branch & edits code locally
     Note over CLI: Git inspect (read-only): branch · file path · +/− lines · symbols<br/>Source code contents are never sent
-    CLI->>API: POST /api/brain/heartbeat (PAT / JWT)
+    CLI->>API: POST /api/team/heartbeat (PAT / JWT)
     API->>BL: Validate heartbeat & update active session
     BL->>DB: Persist active work & file metadata
     API->>Web: SignalR: ActivityUpdated
     Web-->>Dev: Live radar + sound alert on conflict
     Dev->>CLI: MCP: msm_check_overlap(task, files)
-    CLI->>API: POST /api/brain/overlap/check
+    CLI->>API: POST /api/team/overlap/check
     API->>BL: OverlapEngine: files + plan + pgvector
     BL->>DB: Query active sessions + plan + embeddings
     DB-->>BL: Candidate overlaps + similarity score
@@ -56,9 +56,9 @@ sequenceDiagram
 |---|------|-----------|
 | 1 | Developer or AI agent switches branch and edits code locally | Developer / AI agent |
 | 2 | Git changes are inspected read-only (files, branch, line diff, symbols) | `MSM.CLI` Git inspector |
-| 3 | Active work is reported via `POST /api/brain/heartbeat` | `MSM.UI` `BrainController` |
+| 3 | Active work is reported via `POST /api/team/heartbeat` | `MSM.UI` `TeamController` |
 | 4–5 | Heartbeat is validated and active session/file metadata is stored | `MSM.BL` + `MSM.DAL` |
-| 6 | SignalR broadcasts `ActivityUpdated` | `/hubs/project-brain` |
+| 6 | SignalR broadcasts `ActivityUpdated` | `/hubs/team` |
 | 7–9 | Before pushing, the agent calls `msm_check_overlap`; the overlap engine evaluates file, plan, and `pgvector` similarity | MCP → API → `MSM.BL` |
 | 10–12 | Active sessions, plan items, and embeddings are queried; results identify who is working on which files | `MSM.DAL` + PostgreSQL |
 | 13 | Agent acts on the response: builds on existing code or coordinates | MCP response |

@@ -12,12 +12,12 @@ namespace MSM.BL.Concrete;
 // shortcut: locks are in-process; switch IDistributedCache to Redis Sets/Hashes (SADD/HSET) when running 2+ API replicas.
 public class DistributedActiveWorkStore(
     IDistributedCache cache,
-    IOptions<BrainOptions> options,
+    IOptions<MsmOptions> options,
     TimeProvider timeProvider) : IActiveWorkStore
 {
     private const string IndexKey = "msm:active_work:keys";
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
-    private readonly BrainOptions _options = options.Value;
+    private readonly MsmOptions _options = options.Value;
     private readonly SemaphoreSlim _indexLock = new(1, 1);
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _keyLocks = new(StringComparer.OrdinalIgnoreCase);
 

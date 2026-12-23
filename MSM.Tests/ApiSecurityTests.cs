@@ -21,20 +21,20 @@ using Xunit;
 
 namespace MSM.Tests;
 
-public class BrainSecurityTests
+public class ApiSecurityTests
 {
     [Fact]
-    public async Task BrainController_OverridesSpoofedEmailWithAuthenticatedUserEmail()
+    public async Task TeamController_OverridesSpoofedEmailWithAuthenticatedUserEmail()
     {
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 16, 0, 0, TimeSpan.Zero));
-        var options = Options.Create(new BrainOptions());
+        var options = Options.Create(new MsmOptions());
         var store = new InMemoryActiveWorkStore(options, time);
         var devs = new InMemoryDeveloperRepository();
         var events = new InMemoryRepositoryEventRepository();
         var claimsRepo = new InMemoryTaskClaimRepository();
         var projectsRepo = new InMemoryProjectRepository();
         var planRepo = new InMemoryProjectPlanRepository();
-        var planService = new ProjectPlanService(planRepo, projectsRepo, devs, new NullBrainNotificationPublisher(), time);
+        var planService = new ProjectPlanService(planRepo, projectsRepo, devs, new NullTeamNotificationPublisher(), time);
 
         var userId = Guid.NewGuid();
         var projectId = Guid.NewGuid();
@@ -60,15 +60,15 @@ public class BrainSecurityTests
                 JoinedAtUtc = time.GetUtcNow().UtcDateTime
             });
 
-        var controller = new BrainController(
+        var controller = new TeamController(
             store,
             new OverlapEngine(store),
             new ContextService(store, events),
             planService,
             projectsRepo,
             devs,
-            new TaskClaimService(claimsRepo, devs, store, new NullBrainNotificationPublisher(), options, time),
-            new NullBrainNotificationPublisher(),
+            new TaskClaimService(claimsRepo, devs, store, new NullTeamNotificationPublisher(), options, time),
+            new NullTeamNotificationPublisher(),
             time,
             new DeveloperHeartbeatValidator(),
             new TaskClaimRequestValidator(),
@@ -107,17 +107,17 @@ public class BrainSecurityTests
     }
 
     [Fact]
-    public async Task BrainController_BlocksNonMemberFromAccessingAnotherRepository()
+    public async Task TeamController_BlocksNonMemberFromAccessingAnotherRepository()
     {
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 16, 0, 0, TimeSpan.Zero));
-        var options = Options.Create(new BrainOptions());
+        var options = Options.Create(new MsmOptions());
         var store = new InMemoryActiveWorkStore(options, time);
         var devs = new InMemoryDeveloperRepository();
         var events = new InMemoryRepositoryEventRepository();
         var claimsRepo = new InMemoryTaskClaimRepository();
         var projectsRepo = new InMemoryProjectRepository();
         var planRepo = new InMemoryProjectPlanRepository();
-        var planService = new ProjectPlanService(planRepo, projectsRepo, devs, new NullBrainNotificationPublisher(), time);
+        var planService = new ProjectPlanService(planRepo, projectsRepo, devs, new NullTeamNotificationPublisher(), time);
 
         await store.RecordHeartbeatAsync(new DeveloperHeartbeatDto(
             "secret.dev@company.com",
@@ -127,15 +127,15 @@ public class BrainSecurityTests
             [],
             time.GetUtcNow().UtcDateTime));
 
-        var controller = new BrainController(
+        var controller = new TeamController(
             store,
             new OverlapEngine(store),
             new ContextService(store, events),
             planService,
             projectsRepo,
             devs,
-            new TaskClaimService(claimsRepo, devs, store, new NullBrainNotificationPublisher(), options, time),
-            new NullBrainNotificationPublisher(),
+            new TaskClaimService(claimsRepo, devs, store, new NullTeamNotificationPublisher(), options, time),
+            new NullTeamNotificationPublisher(),
             time,
             new DeveloperHeartbeatValidator(),
             new TaskClaimRequestValidator(),
@@ -175,16 +175,16 @@ public class BrainSecurityTests
     }
 
     [Fact]
-    public async Task BrainAuthMiddleware_EnforcesWebhookSecretAndAcceptsBasicOrHeader()
+    public async Task WebhookAuthMiddleware_EnforcesWebhookSecretAndAcceptsBasicOrHeader()
     {
         var called = false;
-        var middleware = new BrainAuthMiddleware(_ =>
+        var middleware = new WebhookAuthMiddleware(_ =>
         {
             called = true;
             return Task.CompletedTask;
         });
 
-        var options = Options.Create(new BrainOptions { WebhookSecret = TestSecrets.Get("webhook") });
+        var options = Options.Create(new MsmOptions { WebhookSecret = TestSecrets.Get("webhook") });
         var devEnv = new TestHostEnvironment { EnvironmentName = Environments.Development };
 
         // 1. Missing secret -> 401
@@ -198,7 +198,7 @@ public class BrainSecurityTests
         called = false;
         var headerCtx = new DefaultHttpContext();
         headerCtx.Request.Path = "/api/webhooks/azure-devops";
-        headerCtx.Request.Headers[BrainAuthMiddleware.WebhookSecretHeaderName] = TestSecrets.Get("webhook");
+        headerCtx.Request.Headers[WebhookAuthMiddleware.WebhookSecretHeaderName] = TestSecrets.Get("webhook");
         await middleware.InvokeAsync(headerCtx, options, devEnv);
         Assert.True(called);
 
@@ -216,29 +216,29 @@ public class BrainSecurityTests
         var prodEnv = new TestHostEnvironment { EnvironmentName = Environments.Production };
         var prodCtx = new DefaultHttpContext();
         prodCtx.Request.Path = "/api/webhooks/azure-devops";
-        await middleware.InvokeAsync(prodCtx, Options.Create(new BrainOptions { WebhookSecret = "" }), prodEnv);
+        await middleware.InvokeAsync(prodCtx, Options.Create(new MsmOptions { WebhookSecret = "" }), prodEnv);
         Assert.Equal(StatusCodes.Status503ServiceUnavailable, prodCtx.Response.StatusCode);
         Assert.False(called);
     }
 
     [Fact]
-    public void BrainOptions_ValidateForEnvironment_RejectsUnsafeProductionDefaults()
+    public void MsmOptions_ValidateForEnvironment_RejectsUnsafeProductionDefaults()
     {
-        var defaultKeyOptions = new BrainOptions();
+        var defaultKeyOptions = new MsmOptions();
         defaultKeyOptions.ValidateForEnvironment(isProduction: false);
         Assert.Throws<InvalidOperationException>(() => defaultKeyOptions.ValidateForEnvironment(isProduction: true));
 
-        var shortKeyOptions = new BrainOptions { JwtSigningKey = "short" };
+        var shortKeyOptions = new MsmOptions { JwtSigningKey = "short" };
         Assert.Throws<InvalidOperationException>(() => shortKeyOptions.ValidateForEnvironment(isProduction: true));
 
-        var defaultAdminOptions = new BrainOptions
+        var defaultAdminOptions = new MsmOptions
         {
             JwtSigningKey = TestSecrets.Get("production-signing-key"),
             SeedDefaultAdmin = true
         };
         Assert.Throws<InvalidOperationException>(() => defaultAdminOptions.ValidateForEnvironment(isProduction: true));
 
-        var validProductionOptions = new BrainOptions
+        var validProductionOptions = new MsmOptions
         {
             JwtSigningKey = TestSecrets.Get("production-signing-key"),
             SeedDefaultAdmin = false
@@ -252,12 +252,12 @@ public class BrainSecurityTests
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 16, 0, 0, TimeSpan.Zero));
         var devs = new InMemoryDeveloperRepository();
         var pats = new InMemoryPersonalAccessTokenRepository();
-        var brainOpts = new BrainOptions
+        var msmOpts = new MsmOptions
         {
             JwtSigningKey = TestSecrets.Get("signing-key"),
             ApiKey = TestSecrets.Get("api-key")
         };
-        var options = Options.Create(brainOpts);
+        var options = Options.Create(msmOpts);
         var auth = new AuthService(
             devs,
             pats,
@@ -304,7 +304,7 @@ public class BrainSecurityTests
     public async Task ContextService_RanksRelevantEventsAndSurvivesMalformedChangedFilesJson()
     {
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 16, 0, 0, TimeSpan.Zero));
-        var store = new InMemoryActiveWorkStore(Options.Create(new BrainOptions()), time);
+        var store = new InMemoryActiveWorkStore(Options.Create(new MsmOptions()), time);
         var events = new InMemoryRepositoryEventRepository();
         var now = time.GetUtcNow().UtcDateTime;
 

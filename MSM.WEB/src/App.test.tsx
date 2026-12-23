@@ -3,12 +3,12 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 import { TAB_STORAGE_KEY, TOKEN_STORAGE_KEY } from './lib/navigation';
-import type { BrainHubCallbacks } from './lib/signalr';
+import type { TeamHubCallbacks } from './lib/signalr';
 import { developer, errorReply, mockApi, planItem, project, projectDetail, user } from './test/helpers';
 
-let hub: BrainHubCallbacks;
+let hub: TeamHubCallbacks;
 vi.mock('./lib/signalr', () => ({
-  createBrainHubConnection: (_token: string, _repo: string, callbacks: BrainHubCallbacks) => {
+  createTeamHubConnection: (_token: string, _repo: string, callbacks: TeamHubCallbacks) => {
     hub = callbacks;
     return { start: async () => undefined, invoke: async () => undefined, stop: async () => undefined };
   },
@@ -20,8 +20,8 @@ const routes = {
   'GET /api/projects': [project],
   'GET /api/projects/p1': projectDetail(),
   'GET /api/projects/p1/plan': [planItem({ title: 'Login page' })],
-  'GET /api/brain/activity': { generatedAtUtc: '', activeDevelopers: [developer('Ann', ['src/Auth.cs'])] },
-  'POST /api/brain/context': { repositoryName: 'shop', query: '', relevantActiveWork: [], historicalContext: [] },
+  'GET /api/team/activity': { generatedAtUtc: '', activeDevelopers: [developer('Ann', ['src/Auth.cs'])] },
+  'POST /api/team/context': { repositoryName: 'shop', query: '', relevantActiveWork: [], historicalContext: [] },
 };
 
 describe('App session', () => {

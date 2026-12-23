@@ -12,7 +12,7 @@ dotnet run --project MSM.UI
 | :--- | :--- |
 | `http://localhost:5126/health` | Health check |
 | `http://localhost:5126/openapi/v1.json` | All endpoints (Development only) |
-| `/hubs/project-brain` | SignalR live updates |
+| `/hubs/team` | SignalR live updates |
 
 ### With PostgreSQL and Redis
 
@@ -25,7 +25,7 @@ docker compose up -d
 Keep connection strings in .NET User Secrets, never in a tracked file:
 
 ```bash
-dotnet user-secrets set "ConnectionStrings:Postgres" "Host=localhost;Port=5432;Database=msm_brain;Username=msm;Password=<your-password>" --project MSM.UI
+dotnet user-secrets set "ConnectionStrings:Postgres" "Host=localhost;Port=5432;Database=msm;Username=msm;Password=<your-password>" --project MSM.UI
 dotnet user-secrets set "ConnectionStrings:Redis" "localhost:6379" --project MSM.UI
 ```
 
@@ -58,7 +58,7 @@ Register new services in `MSM.UI/Program.cs`.
 
 ## Azure DevOps
 
-**Webhooks:** in **Project Settings > Service hooks**, create a Web Hooks subscription for *Code pushed*, *Pull request created*, and *Pull request updated*, with the URL `https://<your-server>/api/webhooks/azure-devops`. Send the value of `Brain:WebhookSecret` in the `X-MSM-Webhook-Secret` header or as the Basic Auth password.
+**Webhooks:** in **Project Settings > Service hooks**, create a Web Hooks subscription for *Code pushed*, *Pull request created*, and *Pull request updated*, with the URL `https://<your-server>/api/webhooks/azure-devops`. Send the value of `Msm:WebhookSecret` in the `X-MSM-Webhook-Secret` header or as the Basic Auth password.
 
 **Manual sync:** open **Azure DevOps Stream** in the dashboard, choose **Connect Azure DevOps**, then **Sync Now**.
 

@@ -5,8 +5,8 @@ using MSM.DAL.Abstract;
 
 namespace MSM.UI.Hubs;
 
-[Authorize(Policy = "BrainAccess")]
-public class ProjectBrainHub(IProjectRepository projectRepository) : Hub
+[Authorize(Policy = "MsmAccess")]
+public class TeamHub(IProjectRepository projectRepository) : Hub
 {
     public static string NormalizeGroupName(string repositoryName)
         => $"repo:{repositoryName.Trim().ToLowerInvariant()}";

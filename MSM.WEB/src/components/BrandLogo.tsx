@@ -4,7 +4,7 @@ interface BrandLogoProps {
 
 /**
  * Geometric Git branch-merge sync emblem representing parallel developers & AI agents
- * converging cleanly on a shared Project Brain without collision.
+ * converging cleanly on a shared Project Hub without collision.
  */
 export function BrandLogo({ className = 'h-4 w-4' }: BrandLogoProps) {
   return (

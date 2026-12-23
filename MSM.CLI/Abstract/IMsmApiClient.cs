@@ -2,7 +2,7 @@ using MSM.COMMON.Dtos;
 
 namespace MSM.CLI.Abstract;
 
-public interface IBrainApiClient
+public interface IMsmApiClient
 {
     Task<UserProfileDto> GetMeAsync(CancellationToken cancellationToken = default);
     Task<List<ProjectSummaryDto>> GetProjectsAsync(CancellationToken cancellationToken = default);

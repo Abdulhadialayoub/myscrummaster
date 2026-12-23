@@ -23,7 +23,7 @@ internal sealed class StoredDeveloperState
            && (string.IsNullOrWhiteSpace(branch)
                || string.Equals(ActiveBranch, branch.Trim(), StringComparison.OrdinalIgnoreCase));
 
-    public DeveloperActivitySummaryDto ToSummary(DateTime utcNow, BrainOptions options)
+    public DeveloperActivitySummaryDto ToSummary(DateTime utcNow, MsmOptions options)
     {
         var claimActive = ClaimExpiresAtUtc.HasValue && ClaimExpiresAtUtc.Value > utcNow;
         var status = ComputeStatus(LastHeartbeatUtc, utcNow, options);
@@ -40,7 +40,7 @@ internal sealed class StoredDeveloperState
             LastHeartbeatUtc);
     }
 
-    public static ActivityStatus ComputeStatus(DateTime lastHeartbeatUtc, DateTime utcNow, BrainOptions options)
+    public static ActivityStatus ComputeStatus(DateTime lastHeartbeatUtc, DateTime utcNow, MsmOptions options)
     {
         var age = utcNow - lastHeartbeatUtc;
         if (age <= TimeSpan.FromMinutes(options.ActiveWindowMinutes))

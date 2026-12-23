@@ -9,9 +9,9 @@ namespace MSM.UI.Controllers;
 [AllowAnonymous]
 public class DownloadsController(
     IWebHostEnvironment environment,
-    IOptions<BrainOptions> options) : ControllerBase
+    IOptions<MsmOptions> options) : ControllerBase
 {
-    private readonly BrainOptions _options = options.Value;
+    private readonly MsmOptions _options = options.Value;
 
     [HttpGet("/api/downloads/info")]
     public IActionResult GetInfo()

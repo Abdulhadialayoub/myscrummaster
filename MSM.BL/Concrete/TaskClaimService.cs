@@ -13,8 +13,8 @@ public class TaskClaimService(
     ITaskClaimRepository taskClaimRepository,
     IDeveloperRepository developerRepository,
     IActiveWorkStore activeWorkStore,
-    IBrainNotificationPublisher notificationPublisher,
-    IOptions<BrainOptions> brainOptions,
+    ITeamNotificationPublisher notificationPublisher,
+    IOptions<MsmOptions> msmOptions,
     TimeProvider timeProvider) : ITaskClaimService
 {
     public async Task<TaskClaimResponseDto> ClaimAsync(
@@ -22,7 +22,7 @@ public class TaskClaimService(
         CancellationToken cancellationToken = default)
     {
         var utcNow = timeProvider.GetUtcNow().UtcDateTime;
-        var expiresAt = utcNow.AddHours(Math.Max(1, brainOptions.Value.DefaultTaskClaimHours));
+        var expiresAt = utcNow.AddHours(Math.Max(1, msmOptions.Value.DefaultTaskClaimHours));
         var normalizedFiles = (request.PlannedFiles ?? [])
             .Select(PathAndTextHelper.NormalizePath)
             .Where(f => !string.IsNullOrWhiteSpace(f))

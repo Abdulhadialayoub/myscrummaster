@@ -22,8 +22,8 @@ public class AzureDevOpsSyncService(
     IProjectRepository projectRepository,
     IRepositoryEventRepository eventRepository,
     IDeveloperRepository developerRepository,
-    IBrainNotificationPublisher notificationPublisher,
-    IOptions<BrainOptions> brainOptions,
+    ITeamNotificationPublisher notificationPublisher,
+    IOptions<MsmOptions> msmOptions,
     TimeProvider timeProvider) : IAzureDevOpsSyncService
 {
     public async Task<ServiceResult<AzureDevOpsSyncResultDto>> SyncProjectAsync(
@@ -264,13 +264,13 @@ public class AzureDevOpsSyncService(
         if (!storedPat.StartsWith("v1:", StringComparison.Ordinal))
             return storedPat;
 
-        var key = brainOptions.Value.GetSecretEncryptionKey();
+        var key = msmOptions.Value.GetSecretEncryptionKey();
         if (TotpHelper.TryUnprotectSecret(storedPat, key, out var decrypted))
             return decrypted;
 
         // Fallback to JwtSigningKey if DataProtectionKey was rotated after PAT storage
-        if (!string.Equals(key, brainOptions.Value.JwtSigningKey, StringComparison.Ordinal)
-            && TotpHelper.TryUnprotectSecret(storedPat, brainOptions.Value.JwtSigningKey, out decrypted))
+        if (!string.Equals(key, msmOptions.Value.JwtSigningKey, StringComparison.Ordinal)
+            && TotpHelper.TryUnprotectSecret(storedPat, msmOptions.Value.JwtSigningKey, out decrypted))
         {
             return decrypted;
         }

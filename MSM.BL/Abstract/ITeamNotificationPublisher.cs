@@ -2,7 +2,7 @@ using MSM.COMMON.Dtos;
 
 namespace MSM.BL.Abstract;
 
-public interface IBrainNotificationPublisher
+public interface ITeamNotificationPublisher
 {
     Task PublishActivityUpdatedAsync(DeveloperActivitySummaryDto activity, CancellationToken cancellationToken = default);
     Task PublishTaskClaimedAsync(TaskClaimResponseDto claim, CancellationToken cancellationToken = default);

@@ -134,7 +134,7 @@ export function PublicLayout({
             </div>
             <div>
               <span className="text-sm font-semibold tracking-tight text-zinc-100">MyScrumMaster</span>{' '}
-              <ShinyText text="Project Brain" className="text-xs font-medium" />
+              <ShinyText text="Project Hub" className="text-xs font-medium" />
             </div>
           </button>
 
@@ -223,7 +223,7 @@ export function PublicLayout({
               </div>
               <div>
                 <span className="text-sm font-semibold tracking-tight text-zinc-100">MyScrumMaster</span>{' '}
-                <ShinyText text="Project Brain" className="text-xs font-medium" />
+                <ShinyText text="Project Hub" className="text-xs font-medium" />
               </div>
             </button>
 
@@ -365,7 +365,7 @@ export function PublicLayout({
                 </div>
                 <div>
                   <span className="text-sm font-semibold tracking-tight text-zinc-100">MyScrumMaster</span>{' '}
-                  <ShinyText text="Project Brain" className="text-xs font-medium" />
+                  <ShinyText text="Project Hub" className="text-xs font-medium" />
                 </div>
               </button>
               <p className="max-w-xs text-xs leading-relaxed text-zinc-500">
@@ -426,7 +426,7 @@ export function PublicLayout({
 
           <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-6 text-[11px] text-zinc-500">
             <span>© 2026 MyScrumMaster</span>
-            <span>MyScrumMaster — AI Team Project Brain</span>
+            <span>MyScrumMaster — AI Team Project Hub</span>
           </div>
         </div>
       </footer>

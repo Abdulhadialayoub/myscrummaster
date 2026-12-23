@@ -10,7 +10,7 @@ public class SmtpOptions
     public string? Username { get; set; }
     public string? Password { get; set; }
     public string FromAddress { get; set; } = "noreply@myscrummaster.local";
-    public string FromName { get; set; } = "MyScrumMaster Project Brain";
+    public string FromName { get; set; } = "MyScrumMaster";
     public bool AllowDevPreviewCode { get; set; }
 
     public bool IsConfigured => !string.IsNullOrWhiteSpace(Host);

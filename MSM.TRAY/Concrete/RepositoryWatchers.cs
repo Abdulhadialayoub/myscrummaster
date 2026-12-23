@@ -8,7 +8,7 @@ using MSM.CLI.Watcher;
 namespace MSM.TRAY.Concrete;
 
 /// <summary>Runs one read-only watcher per remembered repository inside the tray process.</summary>
-internal sealed class RepositoryWatchers(CliConfig config, IBrainApiClient apiClient) : IDisposable
+internal sealed class RepositoryWatchers(CliConfig config, IMsmApiClient apiClient) : IDisposable
 {
     private readonly ConcurrentDictionary<string, Watcher> _watchers = new(StringComparer.OrdinalIgnoreCase);
 

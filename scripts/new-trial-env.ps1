@@ -26,12 +26,12 @@ $isHttps = $PublicUrl.Scheme -eq 'https'
 $lines = @(
     "APP_PORT=$(if ($isHttps) { 8080 } else { $PublicUrl.Port })"
     "APP_BIND_HOST=$(if ($isHttps) { '127.0.0.1' } else { '0.0.0.0' })"
-    "BRAIN_PUBLIC_URL=$($PublicUrl.GetLeftPart([UriPartial]::Authority))"
-    'POSTGRES_DB=msm_brain'
+    "MSM_PUBLIC_URL=$($PublicUrl.GetLeftPart([UriPartial]::Authority))"
+    'POSTGRES_DB=msm'
     'POSTGRES_USER=msm'
     "POSTGRES_PASSWORD=$(New-Secret)"
-    "BRAIN_JWT_SIGNING_KEY=$(New-Secret)"
-    "BRAIN_WEBHOOK_SECRET=$(New-Secret)"
+    "MSM_JWT_SIGNING_KEY=$(New-Secret)"
+    "MSM_WEBHOOK_SECRET=$(New-Secret)"
 )
 [IO.File]::WriteAllLines($path, $lines)
 Write-Host "Created $path. Keep it private and backed up." -ForegroundColor Green

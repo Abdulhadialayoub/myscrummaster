@@ -10,7 +10,7 @@ namespace MSM.UI.Controllers;
 [ApiController]
 [Route("api/admin")]
 [Authorize(Policy = "AdminOnly")]
-[EnableRateLimiting("brain-api")]
+[EnableRateLimiting("msm-api")]
 public class AdminController(
     IAdminService adminService,
     IValidator<UpdateUserRoleRequestDto> roleValidator) : MsmControllerBase

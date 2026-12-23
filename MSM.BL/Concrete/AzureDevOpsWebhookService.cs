@@ -13,7 +13,7 @@ namespace MSM.BL.Concrete;
 public class AzureDevOpsWebhookService(
     IDeveloperRepository developerRepository,
     IRepositoryEventRepository eventRepository,
-    IBrainNotificationPublisher notificationPublisher,
+    ITeamNotificationPublisher notificationPublisher,
     TimeProvider timeProvider) : IAzureDevOpsWebhookService
 {
     public async Task<WebhookAckDto> ProcessAsync(

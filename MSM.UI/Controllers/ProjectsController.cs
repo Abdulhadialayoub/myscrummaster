@@ -10,7 +10,7 @@ namespace MSM.UI.Controllers;
 [ApiController]
 [Route("api/projects")]
 [Authorize(Policy = "AuthenticatedUser")]
-[EnableRateLimiting("brain-api")]
+[EnableRateLimiting("msm-api")]
 public class ProjectsController(
     IProjectService projectService,
     IAzureDevOpsSyncService devOpsSyncService,

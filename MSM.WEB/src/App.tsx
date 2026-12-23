@@ -700,7 +700,7 @@ export default function App() {
 
         <footer className="border-t border-white/[0.06] bg-[#0B0B0D] px-5 py-3.5 sm:px-8">
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500">
-            <span>© 2026 MyScrumMaster · AI Team Project Brain</span>
+            <span>© 2026 MyScrumMaster · AI Team Project Hub</span>
             <span>
               Active Project:{' '}
               <span className="font-medium text-zinc-300">

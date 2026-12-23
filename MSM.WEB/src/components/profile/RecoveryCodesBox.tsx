@@ -27,7 +27,7 @@ export function RecoveryCodesBox({ codes, userEmail, onDismiss, onNotify }: Reco
 
   function handleDownload() {
     const content = [
-      'MyScrumMaster Project Brain — 2FA Recovery Codes',
+      'MyScrumMaster — 2FA Recovery Codes',
       `Account: ${userEmail}`,
       `Generated: ${new Date().toISOString()}`,
       '',

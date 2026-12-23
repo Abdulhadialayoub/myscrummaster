@@ -16,7 +16,7 @@ public class AdminServiceTests
         var pats = new InMemoryPersonalAccessTokenRepository();
         var projectsRepo = new InMemoryProjectRepository();
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 9, 10, 0, 0, TimeSpan.Zero));
-        var options = Options.Create(new BrainOptions
+        var options = Options.Create(new MsmOptions
         {
             JwtSigningKey = TestSecrets.Get("signing-key")
         });
@@ -30,7 +30,7 @@ public class AdminServiceTests
             options,
             Options.Create(new SmtpOptions { AllowDevPreviewCode = true }),
             time);
-        var projects = new ProjectService(projectsRepo, devs, new NullBrainNotificationPublisher(), new InMemoryActiveWorkStore(options, time), options, time);
+        var projects = new ProjectService(projectsRepo, devs, new NullTeamNotificationPublisher(), new InMemoryActiveWorkStore(options, time), options, time);
         var admin = new AdminService(devs, projectsRepo, workStore);
         return (admin, auth, projects);
     }

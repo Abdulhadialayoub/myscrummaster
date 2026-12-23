@@ -22,12 +22,12 @@ Copy-Item .env.example .env
 Open `.env` and replace at least the following values with strong secrets:
 
 * `POSTGRES_PASSWORD`: Strong database password
-* `BRAIN_JWT_SIGNING_KEY`: Random secret key of **at least 32 bytes** (generate via PowerShell):
+* `MSM_JWT_SIGNING_KEY`: Random secret key of **at least 32 bytes** (generate via PowerShell):
   ```powershell
   [Convert]::ToBase64String((1..48 | ForEach-Object { Get-Random -Maximum 256 }))
   ```
-* `BRAIN_WEBHOOK_SECRET`: Azure DevOps Service Hook verification secret (optional but recommended)
-* `BRAIN_PUBLIC_URL`: Public browser URL (e.g., `https://brain.company.com` or `http://localhost:8080`)
+* `MSM_WEBHOOK_SECRET`: Azure DevOps Service Hook verification secret (optional but recommended)
+* `MSM_PUBLIC_URL`: Public browser URL (e.g., `https://msm.company.com` or `http://localhost:8080`)
 
 > [!IMPORTANT]
 > In `Production`, `MSM.UI` **fails fast** on startup if the default development key (`MSM_DEV_ONLY_...`) is used or if `JwtSigningKey` is shorter than 32 bytes. `SeedDefaultAdmin` is also disabled—no demo data or default admin account is created.
@@ -41,7 +41,7 @@ docker compose -f docker-compose.prod.yml up -d --build
 This command:
 1. Starts `pgvector/pgvector:pg17` (PostgreSQL 17 + `pgvector`) and `redis:7-alpine` containers and waits for health checks.
 2. Uses the multi-stage `Dockerfile` to build the `MSM.WEB` Vite SPA and package it inside the `MSM.UI` .NET 10 API container.
-3. On first startup, `Brain__AutoMigrate=true` automatically applies EF Core migrations to PostgreSQL (`vector` extension + tables).
+3. On first startup, `Msm__AutoMigrate=true` automatically applies EF Core migrations to PostgreSQL (`vector` extension + tables).
 
 ### 1.3. Running with an External Managed PostgreSQL (`databaseasp.net`, Neon, RDS, etc.)
 
@@ -75,12 +75,12 @@ For security, Production does not seed a default `admin@msm.local` user:
 
 ## 4. HTTPS Reverse Proxy (Production Server / Domain)
 
-The `msm-app` container serves HTTP on port `8080` and honors `X-Forwarded-For` / `X-Forwarded-Proto` headers behind a reverse proxy when `Brain__TrustForwardedHeaders=true`.
+The `msm-app` container serves HTTP on port `8080` and honors `X-Forwarded-For` / `X-Forwarded-Proto` headers behind a reverse proxy when `Msm__TrustForwardedHeaders=true`.
 
 ### Caddy Example (Automatic Let's Encrypt HTTPS)
 
 ```caddy
-brain.company.com {
+msm.company.com {
     reverse_proxy msm-app:8080
 }
 ```
@@ -90,7 +90,7 @@ brain.company.com {
 ```nginx
 server {
     listen 443 ssl http2;
-    server_name brain.company.com;
+    server_name msm.company.com;
 
     # ssl_certificate ...;
     # ssl_certificate_key ...;
@@ -118,7 +118,7 @@ Once the central server is running, each developer completes a one-time setup:
 3. Authenticate with the central server and auto-configure your IDE in one command:
 
 ```powershell
-msm login --server https://brain.company.com --token msm_pat_...
+msm login --server https://msm.company.com --token msm_pat_...
 msm setup --ide all --repo C:\projects\CompanyRepo
 ```
 
@@ -128,7 +128,7 @@ Supported IDE flags: `--ide antigravity`, `--ide cursor`, `--ide claude`, `--ide
 
 ## 6. Azure DevOps Integration (Read-Only)
 
-* **Real-Time Webhook:** In Azure DevOps → *Project Settings > Service hooks > Web Hooks*, send `Code pushed`, `Pull request created`, and `Pull request updated` events to `https://brain.company.com/api/webhooks/azure-devops`. Add the header `X-MSM-Webhook-Secret: <BRAIN_WEBHOOK_SECRET>`.
+* **Real-Time Webhook:** In Azure DevOps → *Project Settings > Service hooks > Web Hooks*, send `Code pushed`, `Pull request created`, and `Pull request updated` events to `https://msm.company.com/api/webhooks/azure-devops`. Add the header `X-MSM-Webhook-Secret: <MSM_WEBHOOK_SECRET>`.
 * **History & PR Sync:** In the project card's **Connect Azure DevOps** section, save your `Organization URL`, `Project`, `Repository`, and a read-only (*Code: Read*) PAT, then click **Sync Now**.
 
 ---
@@ -137,12 +137,12 @@ Supported IDE flags: `--ide antigravity`, `--ide cursor`, `--ide claude`, `--ide
 
 ```powershell
 # Backup
-docker exec msm-postgres-prod pg_dump -U msm -d msm_brain -F c -f /tmp/msm_backup.dump
+docker exec msm-postgres-prod pg_dump -U msm -d msm -F c -f /tmp/msm_backup.dump
 docker cp msm-postgres-prod:/tmp/msm_backup.dump .\msm_backup.dump
 
 # Restore
 docker cp .\msm_backup.dump msm-postgres-prod:/tmp/msm_backup.dump
-docker exec msm-postgres-prod pg_restore -U msm -d msm_brain --clean --if-exists /tmp/msm_backup.dump
+docker exec msm-postgres-prod pg_restore -U msm -d msm --clean --if-exists /tmp/msm_backup.dump
 ```
 
 ---
@@ -163,10 +163,10 @@ Redis is not needed: with one server the app keeps live activity in memory. It s
    | Name | Value |
    |---|---|
    | `ConnectionStrings__Postgres` | The connection string from the control panel |
-   | `Brain__JwtSigningKey` | A random secret of at least 32 characters. Changing it later signs everyone out and breaks stored 2FA and Azure DevOps secrets |
-   | `Brain__AutoMigrate` | `true` (creates and updates the tables at startup) |
-   | `Brain__PublicUrl` | The site address, e.g. `https://msm.example.com` |
-   | `Brain__ForceHttpsRedirection` | `true`, but only after HTTPS works |
+   | `Msm__JwtSigningKey` | A random secret of at least 32 characters. Changing it later signs everyone out and breaks stored 2FA and Azure DevOps secrets |
+   | `Msm__AutoMigrate` | `true` (creates and updates the tables at startup) |
+   | `Msm__PublicUrl` | The site address, e.g. `https://msm.example.com` |
+   | `Msm__ForceHttpsRedirection` | `true`, but only after HTTPS works |
 
 4. Upload the contents of `iis.zip` to the website folder and restart the website.
 5. Turn on HTTPS **before anyone signs in**. Some hosts only turn it on when you ask their support.

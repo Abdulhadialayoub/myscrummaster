@@ -8,7 +8,7 @@ import type {
   TaskClaimResponseDto,
 } from './types';
 
-export interface BrainHubCallbacks {
+export interface TeamHubCallbacks {
   onStateChange: (state: HubState) => void;
   onActivityUpdated: (activity: DeveloperActivitySummaryDto) => void;
   onTaskClaimed: (claim: TaskClaimResponseDto) => void;
@@ -17,13 +17,13 @@ export interface BrainHubCallbacks {
   onMemberJoined?: (memberEvent: ProjectMemberEventDto) => void;
 }
 
-export function createBrainHubConnection(
+export function createTeamHubConnection(
   token: string,
   repositoryName: string,
-  callbacks: BrainHubCallbacks
+  callbacks: TeamHubCallbacks
 ): signalR.HubConnection {
   const connection = new signalR.HubConnectionBuilder()
-    .withUrl('/hubs/project-brain', {
+    .withUrl('/hubs/team', {
       accessTokenFactory: () => token,
     })
     .withAutomaticReconnect()

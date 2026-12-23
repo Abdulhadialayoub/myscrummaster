@@ -191,7 +191,7 @@ export function AuthView({
                 <BlurText text="MyScrumMaster" />
               </h1>
               <p className="text-xs">
-                <ShinyText text="AI Team Project Brain" />
+                <ShinyText text="AI Team Project Hub" />
               </p>
             </div>
           </div>

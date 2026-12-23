@@ -22,7 +22,7 @@ public class AuthService(
     IPersonalAccessTokenRepository patRepository,
     IPasswordResetRepository passwordResetRepository,
     IEmailSender emailSender,
-    IOptions<BrainOptions> options,
+    IOptions<MsmOptions> options,
     IOptions<SmtpOptions> smtpOptions,
     TimeProvider timeProvider) : IAuthService
 {
@@ -32,7 +32,7 @@ public class AuthService(
     public static readonly Guid DefaultAdminId = Guid.Parse("00000000-0000-0000-0000-000000000001");
 
     private const int MaxResetFailedAttempts = 5;
-    private readonly BrainOptions _options = options.Value;
+    private readonly MsmOptions _options = options.Value;
     private readonly SmtpOptions _smtpOptions = smtpOptions.Value;
 
     public async Task<ServiceResult<AuthResponseDto>> RegisterAsync(
@@ -862,7 +862,7 @@ public class AuthService(
     public static SymmetricSecurityKey GetSigningKey(string key)
     {
         if (string.IsNullOrWhiteSpace(key) || Encoding.UTF8.GetByteCount(key) < 32)
-            throw new InvalidOperationException("Brain:JwtSigningKey must be at least 32 bytes long.");
+            throw new InvalidOperationException("Msm:JwtSigningKey must be at least 32 bytes long.");
 
         return new SymmetricSecurityKey(Encoding.UTF8.GetBytes(key));
     }

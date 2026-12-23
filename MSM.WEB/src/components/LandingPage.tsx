@@ -306,7 +306,7 @@ export function LandingPage({
               What Changes? (Before vs After)
             </h2>
             <p className="mt-1.5 text-sm text-zinc-400">
-              Turns your team’s isolated AI agents into a synchronized engineering brain.
+              Turns your team’s isolated AI agents into a synchronized engineering team.
             </p>
           </div>
 
@@ -316,7 +316,7 @@ export function LandingPage({
                 <tr>
                   <th className="px-5 py-3.5 font-medium">Area</th>
                   <th className="px-5 py-3.5 font-medium">Isolated AI Agents</th>
-                  <th className="px-5 py-3.5 font-medium text-zinc-200">MyScrumMaster Project Brain</th>
+                  <th className="px-5 py-3.5 font-medium text-zinc-200">MyScrumMaster</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/[0.06]">

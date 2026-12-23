@@ -34,10 +34,10 @@ public class SharedHelpersTests
     [Fact]
     public async Task ClaimAsync_NormalizesFiles_AndShowsTheClaimInActiveWork()
     {
-        var options = Options.Create(new BrainOptions());
+        var options = Options.Create(new MsmOptions());
         var store = new InMemoryActiveWorkStore(options, Time);
         var service = new TaskClaimService(
-            new InMemoryTaskClaimRepository(), new InMemoryDeveloperRepository(), store, new NullBrainNotificationPublisher(), options, Time);
+            new InMemoryTaskClaimRepository(), new InMemoryDeveloperRepository(), store, new NullTeamNotificationPublisher(), options, Time);
 
         var claim = await service.ClaimAsync(new TaskClaimRequestDto(
             "Dev@Example.test", "Dev", "shop-app", "", " Login ", ["src\\Login.cs", "src/Login.cs"]));
@@ -71,7 +71,7 @@ public class SharedHelpersTests
         });
         var service = new AzureDevOpsSyncService(
             new HttpClient(new FakeDevOps()), projects, events, new InMemoryDeveloperRepository(),
-            new NullBrainNotificationPublisher(), Options.Create(new BrainOptions()), Time);
+            new NullTeamNotificationPublisher(), Options.Create(new MsmOptions()), Time);
 
         var denied = await service.SyncProjectAsync(project.Id, Guid.NewGuid(), "x@example.test", false);
         var first = await service.SyncProjectAsync(project.Id, owner, "o@example.test", false);

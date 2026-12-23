@@ -15,7 +15,7 @@ public class ActiveWorkStoreTests
     public async Task ActivityStatus_TransitionsFromActiveToIdleToStale_AndExpires()
     {
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 10, 0, 0, TimeSpan.Zero));
-        var store = new InMemoryActiveWorkStore(Options.Create(new BrainOptions()), time);
+        var store = new InMemoryActiveWorkStore(Options.Create(new MsmOptions()), time);
 
         await store.RecordHeartbeatAsync(new DeveloperHeartbeatDto(
             "dev@company.com",
@@ -46,7 +46,7 @@ public class ActiveWorkStoreTests
     public async Task FiltersByRepositoryAndBranch_AndMergesTaskClaim()
     {
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 10, 0, 0, TimeSpan.Zero));
-        var store = new InMemoryActiveWorkStore(Options.Create(new BrainOptions()), time);
+        var store = new InMemoryActiveWorkStore(Options.Create(new MsmOptions()), time);
         var now = time.GetUtcNow().UtcDateTime;
 
         await store.RecordHeartbeatAsync(new DeveloperHeartbeatDto(
@@ -87,7 +87,7 @@ public class ActiveWorkStoreTests
     public async Task InMemoryStore_ClampsFutureHeartbeatTimestamp_SoEntryExpiresNormally()
     {
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 10, 0, 0, TimeSpan.Zero));
-        var store = new InMemoryActiveWorkStore(Options.Create(new BrainOptions()), time);
+        var store = new InMemoryActiveWorkStore(Options.Create(new MsmOptions()), time);
 
         var summary = await store.RecordHeartbeatAsync(new DeveloperHeartbeatDto(
             "future@company.com",
@@ -109,7 +109,7 @@ public class ActiveWorkStoreTests
     {
         var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 10, 0, 0, TimeSpan.Zero));
         var cache = new FakeDistributedCache();
-        var store = new DistributedActiveWorkStore(cache, Options.Create(new BrainOptions()), time);
+        var store = new DistributedActiveWorkStore(cache, Options.Create(new MsmOptions()), time);
         var now = time.GetUtcNow().UtcDateTime;
 
         await store.RecordHeartbeatAsync(new DeveloperHeartbeatDto(
