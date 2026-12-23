@@ -28,7 +28,7 @@ Run both checks and confirm **0 warnings, 0 errors**, and all tests passing:
 
 ```powershell
 # Backend (Release avoids Debug file locks when IDE is running)
-dotnet build MyScrumMasterApi.slnx -c Release --no-restore --disable-build-servers -m:1
+dotnet build MyScrumMaster.slnx -c Release --no-restore --disable-build-servers -m:1
 dotnet test MSM.Tests/MSM.Tests.csproj -c Release --no-build --disable-build-servers
 
 # Frontend (use npm.cmd on Windows PowerShell)

@@ -6,7 +6,7 @@ This document defines the Backend (.NET 10) and Frontend (`MSM.WEB` React + Type
 
 ## 1. General Project Rules
 
-- **Solution and Project Names**: Preserve `MyScrumMasterApi.slnx` and the `MSM.*` naming scheme (`MSM.COMMON`, `MSM.DAL`, `MSM.BL`, `MSM.UI`, `MSM.CLI`, `MSM.TRAY`, `MSM.Tests`, `MSM.WEB`).
+- **Solution and Project Names**: Preserve `MyScrumMaster.slnx` and the `MSM.*` naming scheme (`MSM.COMMON`, `MSM.DAL`, `MSM.BL`, `MSM.UI`, `MSM.CLI`, `MSM.TRAY`, `MSM.Tests`, `MSM.WEB`).
 - **Secret Security**: Never commit database passwords, connection strings, PAT tokens, or JWT signing keys to Git-tracked files. For local development, use `.NET User Secrets` for `MSM.UI` and `.env` (covered by `.gitignore`).
 - **Language Policy (English Only)**:
   - **English only** across all code, UI copy, error and validation messages (backend API/validators, frontend `api.ts`/forms), Tray alerts, tests, and documentation.
@@ -47,7 +47,7 @@ Interfaces and concrete classes are strictly separated across all projects:
 ### 2.4 Backend Build & Test Verification
 Because Visual Studio may be running `MSM.UI` in Debug mode, always run verifications in **`Release` configuration** to avoid file lock errors:
 ```powershell
-dotnet build MyScrumMasterApi.slnx -c Release --no-restore --disable-build-servers -m:1
+dotnet build MyScrumMaster.slnx -c Release --no-restore --disable-build-servers -m:1
 dotnet test MSM.Tests/MSM.Tests.csproj -c Release --no-build --disable-build-servers
 ```
 Target: **0 Warnings, 0 Errors** and all tests (`MSM.Tests`) passing.
