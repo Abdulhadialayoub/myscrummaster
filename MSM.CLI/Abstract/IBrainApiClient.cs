@@ -11,5 +11,6 @@ public interface IBrainApiClient
     Task<TeamActivityResponseDto> GetTeamActivityAsync(string? repository, string? branch, CancellationToken cancellationToken = default);
     Task<ContextResponseDto> GetContextAsync(ContextRequestDto request, CancellationToken cancellationToken = default);
     Task<List<PlanItemDto>> GetProjectPlanAsync(string repository, CancellationToken cancellationToken = default);
+    Task<List<PlanItemDto>> SyncProjectPlanAsync(string repository, string markdown, CancellationToken cancellationToken = default);
     Task<PlanItemDto> UpdatePlanItemAsync(Guid itemId, UpdatePlanItemRequestDto request, CancellationToken cancellationToken = default);
 }

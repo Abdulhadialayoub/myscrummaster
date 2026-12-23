@@ -81,6 +81,14 @@ internal sealed class FakeBrainApiClient : IBrainApiClient
     public Task<List<PlanItemDto>> GetProjectPlanAsync(string repository, CancellationToken cancellationToken = default)
         => Task.FromResult(new List<PlanItemDto>());
 
+    public string? LastSyncedMarkdown { get; private set; }
+
+    public Task<List<PlanItemDto>> SyncProjectPlanAsync(string repository, string markdown, CancellationToken cancellationToken = default)
+    {
+        LastSyncedMarkdown = markdown;
+        return Task.FromResult(new List<PlanItemDto>());
+    }
+
     public Task<PlanItemDto> UpdatePlanItemAsync(Guid itemId, UpdatePlanItemRequestDto request, CancellationToken cancellationToken = default)
         => Task.FromResult(new PlanItemDto(
             itemId,

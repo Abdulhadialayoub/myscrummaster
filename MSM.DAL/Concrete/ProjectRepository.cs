@@ -28,10 +28,12 @@ public class ProjectRepository(MsmDbContext dbContext) : IProjectRepository
     public Task<ProjectEntity?> GetByIdAsync(Guid projectId, CancellationToken cancellationToken = default)
         => dbContext.Projects.AsNoTracking().FirstOrDefaultAsync(p => p.Id == projectId, cancellationToken);
 
-    public Task<bool> RepositoryNameExistsAsync(string repositoryName, CancellationToken cancellationToken = default)
+    public Task<ProjectEntity?> GetByRepositoryNameAsync(string repositoryName, CancellationToken cancellationToken = default)
     {
         var normalized = repositoryName.Trim().ToUpperInvariant();
-        return dbContext.Projects.AnyAsync(p => p.RepositoryName.ToUpper() == normalized, cancellationToken);
+        return dbContext.Projects
+            .AsNoTracking()
+            .FirstOrDefaultAsync(p => p.RepositoryName.ToUpper() == normalized, cancellationToken);
     }
 
     public Task<ProjectEntity?> GetByInviteCodeAsync(string inviteCode, CancellationToken cancellationToken = default)

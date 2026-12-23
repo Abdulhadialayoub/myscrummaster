@@ -78,6 +78,12 @@ public class BrainApiClient : IBrainApiClient
         return await response.Content.ReadFromJsonAsync<List<PlanItemDto>>(JsonOptions, cancellationToken) ?? [];
     }
 
+    public Task<List<PlanItemDto>> SyncProjectPlanAsync(string repository, string markdown, CancellationToken cancellationToken = default)
+        => PostAsync<ImportMarkdownPlanRequestDto, List<PlanItemDto>>(
+            $"api/brain/plan/sync?repository={Uri.EscapeDataString(repository)}",
+            new ImportMarkdownPlanRequestDto(markdown),
+            cancellationToken);
+
     public async Task<PlanItemDto> UpdatePlanItemAsync(
         Guid itemId,
         UpdatePlanItemRequestDto request,

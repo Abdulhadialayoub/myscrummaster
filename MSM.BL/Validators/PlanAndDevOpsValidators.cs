@@ -21,6 +21,12 @@ public class CreatePlanItemRequestValidator : AbstractValidator<CreatePlanItemRe
         RuleFor(x => x.AcceptanceCriteria)
             .MaximumLength(4000);
 
+        RuleFor(x => x.Milestone)
+            .MaximumLength(200);
+
+        RuleFor(x => x.Section)
+            .MaximumLength(200);
+
         RuleFor(x => x.Priority)
             .NotEmpty()
             .Must(p => AllowedPriorities.Contains(p, StringComparer.OrdinalIgnoreCase))

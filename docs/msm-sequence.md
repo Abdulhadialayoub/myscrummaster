@@ -38,14 +38,14 @@ sequenceDiagram
     BL->>DB: Persist active work & file metadata
     API->>Web: SignalR: ActivityUpdated
     Web-->>Dev: Live radar + sound alert on conflict
-    Dev->>CLI: MCP: brain_check_overlap(task, files)
+    Dev->>CLI: MCP: msm_check_overlap(task, files)
     CLI->>API: POST /api/brain/overlap/check
     API->>BL: OverlapEngine: files + plan + pgvector
     BL->>DB: Query active sessions + plan + embeddings
     DB-->>BL: Candidate overlaps + similarity score
     API-->>CLI: Result: who, which files, recommendation
     CLI-->>Dev: MCP response: reuse existing work / coordinate
-    Dev->>CLI: brain_claim_task / brain_update_plan_item
+    Dev->>CLI: msm_claim_task / msm_update_plan_item
     CLI->>API: POST /tasks/claim · update plan item
     API->>Web: SignalR: TaskClaimed / PlanItemUpdated
 ```
@@ -59,10 +59,10 @@ sequenceDiagram
 | 3 | Active work is reported via `POST /api/brain/heartbeat` | `MSM.UI` `BrainController` |
 | 4–5 | Heartbeat is validated and active session/file metadata is stored | `MSM.BL` + `MSM.DAL` |
 | 6 | SignalR broadcasts `ActivityUpdated` | `/hubs/project-brain` |
-| 7–9 | Before pushing, the agent calls `brain_check_overlap`; the overlap engine evaluates file, plan, and `pgvector` similarity | MCP → API → `MSM.BL` |
+| 7–9 | Before pushing, the agent calls `msm_check_overlap`; the overlap engine evaluates file, plan, and `pgvector` similarity | MCP → API → `MSM.BL` |
 | 10–12 | Active sessions, plan items, and embeddings are queried; results identify who is working on which files | `MSM.DAL` + PostgreSQL |
 | 13 | Agent acts on the response: builds on existing code or coordinates | MCP response |
-| 14–16 | `brain_claim_task` / `brain_update_plan_item` claims work, updates the plan, and broadcasts live updates | MCP → API → SignalR |
+| 14–16 | `msm_claim_task` / `msm_update_plan_item` claims work, updates the plan, and broadcasts live updates | MCP → API → SignalR |
 
 ## Layers
 

@@ -135,7 +135,8 @@ public class ProjectPlanServiceTests
         var first = imported[0];
         Assert.Equal(PlanItemStatus.InProgress, first.Status);
         Assert.Equal("Critical", first.Priority);
-        Assert.Equal("Section: Backend API", first.Description);
+        Assert.Equal("Backend API", first.Section);
+        Assert.Null(first.Milestone);
         Assert.DoesNotContain("[Critical]", first.Title, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(["Services/AuthService.cs"], first.TargetFiles);
 
@@ -148,6 +149,54 @@ public class ProjectPlanServiceTests
         Assert.Equal(PlanItemStatus.Done, third.Status);
         Assert.Equal("Low", third.Priority);
         Assert.Empty(third.TargetFiles);
+    }
+
+    [Fact]
+    public async Task ResyncingPlanFile_UpdatesTasksWithoutDuplicatesOrLosingBoardProgress()
+    {
+        var (planService, projectService, _) = CreateSut();
+        var ownerId = Guid.NewGuid();
+        const string email = "owner@company.com";
+        var project = (await projectService.CreateProjectAsync(
+            ownerId, email, "Owner", new CreateProjectRequestDto("Shop", "shop", null))).Value!;
+        async Task<List<PlanItemDto>> SyncAsync(string markdown)
+            => (await planService.ImportFromMarkdownAsync(project.Id, ownerId, email, false, markdown)).Value!;
+
+        var first = await SyncAsync("""
+            ## Milestone: Login
+            ### Backend
+            - [ ] [High] Write tests
+            ### Frontend
+            - [ ] Write tests
+            - [ ] Login page
+            ## Notes
+            - [ ] Unrelated
+            """);
+
+        Assert.Equal(4, first.Count);
+        Assert.Equal(("Login", "Backend"), (first[0].Milestone, first[0].Section));
+        Assert.Equal(("Login", "Frontend"), (first[1].Milestone, first[1].Section));
+        Assert.Equal((null, "Notes"), (first[3].Milestone, first[3].Section));
+
+        await planService.UpdateItemAsync(project.Id, first[0].Id, ownerId, email, "Owner", false,
+            new UpdatePlanItemRequestDto(PlanItemStatus.InReview, null, null, null));
+
+        // Untagged and unchecked on the second sync; "Login page" moved to another milestone and finished.
+        var second = await SyncAsync("""
+            ## Milestone: Login
+            ### Backend
+            - [ ] Write tests
+            ### Frontend
+            - [ ] Write tests
+            ## Milestone 2: Polish
+            ### Frontend
+            - [x] Login page
+            """);
+
+        Assert.Equal([first[0].Id, first[1].Id, first[2].Id], second.Select(i => i.Id));
+        Assert.Equal((PlanItemStatus.InReview, "High"), (second[0].Status, second[0].Priority));
+        Assert.Equal((PlanItemStatus.Done, "Milestone 2: Polish"), (second[2].Status, second[2].Milestone));
+        Assert.Equal(4, (await planService.GetPlanByRepositoryAsync("shop")).Count);
     }
 
     [Fact]

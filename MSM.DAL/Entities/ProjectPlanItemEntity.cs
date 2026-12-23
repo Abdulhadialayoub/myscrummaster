@@ -10,6 +10,8 @@ public class ProjectPlanItemEntity
     public string Title { get; set; } = string.Empty;
     public string? Description { get; set; }
     public string? AcceptanceCriteria { get; set; }
+    public string? Milestone { get; set; }
+    public string? Section { get; set; }
     public PlanItemStatus Status { get; set; } = PlanItemStatus.Todo;
     public string Priority { get; set; } = "Medium";
     public string? AssigneeEmail { get; set; }

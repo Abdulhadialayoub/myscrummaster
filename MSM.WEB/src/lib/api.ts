@@ -406,6 +406,8 @@ export const api = {
       assigneeEmail?: string;
       linkedBranch?: string;
       targetFiles?: string[];
+      milestone?: string;
+      section?: string;
     }
   ) {
     return requestJson<PlanItemDto>(`/api/projects/${projectId}/plan`, token, {

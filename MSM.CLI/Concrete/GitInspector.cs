@@ -9,6 +9,7 @@ namespace MSM.CLI.Concrete;
 public class GitInspector(TimeProvider? timeProvider = null) : IGitInspector
 {
     private static readonly TimeSpan GitCommandTimeout = TimeSpan.FromSeconds(15);
+    public const string RepositoryLinkFile = ".msm/repository";
     private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
 
     public async Task<RepoContext> InspectAsync(string repoPath, CancellationToken cancellationToken = default)
@@ -149,6 +150,15 @@ public class GitInspector(TimeProvider? timeProvider = null) : IGitInspector
 
     private static async Task<string> ResolveRepositoryNameAsync(string repoRoot, CancellationToken cancellationToken)
     {
+        // The committed link file keeps a project attached to its MSM data when the Git remote is renamed or moved.
+        var linkPath = Path.Combine(repoRoot, RepositoryLinkFile);
+        if (File.Exists(linkPath))
+        {
+            var linkedName = (await File.ReadAllTextAsync(linkPath, cancellationToken)).Trim();
+            if (linkedName.Length > 0)
+                return linkedName;
+        }
+
         var remoteResult = await RunGitAsync(repoRoot, "remote get-url origin", cancellationToken);
         if (remoteResult.ExitCode == 0 && !string.IsNullOrWhiteSpace(remoteResult.Output))
         {

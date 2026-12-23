@@ -189,7 +189,7 @@ public class OverlapEngine(IActiveWorkStore activeWorkStore) : IOverlapEngine
     private static string BuildRecommendation(List<OverlapMatchDto> matches)
     {
         if (matches.Count == 0)
-            return "No active or conflicting team work found. Announce your task with brain_claim_task and proceed.";
+            return "No active or conflicting team work found. Announce your task with msm_claim_task and proceed.";
 
         var top = matches[0];
         var devLabel = string.IsNullOrWhiteSpace(top.DeveloperName)

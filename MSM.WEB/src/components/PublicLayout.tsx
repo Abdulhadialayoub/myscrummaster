@@ -18,7 +18,7 @@ interface PublicLayoutProps {
   children: ReactNode;
 }
 
-const GITHUB_REPO_URL = 'https://github.com/Muratcany001/MyScrumMasterApi';
+const GITHUB_REPO_URL = 'https://github.com/Abdulhadialayoub/myscrummaster';
 
 const NAV_ITEMS: { key: PublicPageKey; label: string; desc: string }[] = [
   { key: 'home', label: 'Home', desc: 'Interactive product demo and overview' },

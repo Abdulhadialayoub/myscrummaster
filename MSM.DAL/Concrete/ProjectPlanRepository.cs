@@ -59,6 +59,8 @@ public class ProjectPlanRepository(MsmDbContext dbContext) : IProjectPlanReposit
         existing.Title = entity.Title;
         existing.Description = entity.Description;
         existing.AcceptanceCriteria = entity.AcceptanceCriteria;
+        existing.Milestone = entity.Milestone;
+        existing.Section = entity.Section;
         existing.Status = entity.Status;
         existing.Priority = entity.Priority;
         existing.AssigneeEmail = entity.AssigneeEmail;

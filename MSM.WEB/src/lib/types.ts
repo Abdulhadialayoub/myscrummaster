@@ -230,6 +230,8 @@ export interface PlanItemDto {
   title: string;
   description?: string | null;
   acceptanceCriteria?: string | null;
+  milestone?: string | null;
+  section?: string | null;
   status: PlanItemStatus;
   priority: string;
   assigneeEmail?: string | null;

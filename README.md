@@ -1,6 +1,6 @@
 # 🧠 MyScrumMaster (MSM) — AI Team Project Brain
 
-[![CI](https://github.com/Muratcany001/MyScrumMasterApi/actions/workflows/ci.yml/badge.svg)](https://github.com/Muratcany001/MyScrumMasterApi/actions/workflows/ci.yml)
+[![CI](https://github.com/Abdulhadialayoub/myscrummaster/actions/workflows/ci.yml/badge.svg)](https://github.com/Abdulhadialayoub/myscrummaster/actions/workflows/ci.yml)
 ![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white)
 ![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=09090B)
 ![MCP stdio](https://img.shields.io/badge/MCP-stdio-10B981)
@@ -57,7 +57,7 @@ Core principle:
 
 | Problem | Traditional AI Agent Workflow | MSM Project Brain Solution |
 | :--- | :--- | :--- |
-| **Duplicate Work** | Developer A and Developer B simultaneously build authentication or order cancellation from scratch. | Before coding, the AI queries active work and claimed intent via `brain_check_overlap` and `brain_claim_task`. |
+| **Duplicate Work** | Developer A and Developer B simultaneously build authentication or order cancellation from scratch. | Before coding, the AI queries active work and claimed intent via `msm_check_overlap` and `msm_claim_task`. |
 | **Late-Discovered Conflicts** | Conflicts only surface when opening a PR or during merge. | The conflict radar triggers the moment local files are saved (while still uncommitted). |
 | **Stale Alerts (Alert Fatigue)** | Files left open days ago continuously trigger false-positive conflicts. | Heartbeat sessions are classified as `Active`, `Idle`, and `Stale`; stale records never emit blocking alerts. |
 | **Context Blindness** | Agents cannot see what other developers are building on their branches or in open PRs. | Project Brain serves relevant branches, active tasks, and recent commit/PR summaries as dynamic context. |
@@ -130,24 +130,27 @@ The platform uses a **"Lightweight Local CLI/Watcher + Central .NET 10 Backend (
 * **SignalR & API Hardening:** `/hubs/project-brain` requires `[Authorize]`; `FluentValidation`, RFC 7807 `ProblemDetails` (`X-Correlation-Id`), constant-time webhook secret validation, `AllowedOrigins` CORS, and Rate Limiting are enforced.
 
 ### 4.4. AI Agent Integration (MCP `stdio` & Shared Project Plan)
-* **6 Core MCP Tools:**
-  1. `brain_check_overlap`: Checks active file, branch, and task-intent overlaps plus domain synonym matches before writing code.
-  2. `brain_claim_task`: Announces the developer's or agent's active task and target files before the first line is written.
-  3. `brain_get_team_activity`: Lists developers actively working in a repository or specific branch.
-  4. `brain_get_context`: Returns task-relevant active team work, open PRs, and recent commit summaries.
-  5. `brain_get_project_plan`: Reads shared project plan items (`To Do`, `In Progress`, `In Review`, `Done`), acceptance criteria, and target files.
-  6. `brain_update_plan_item`: Updates a plan item's status, linked branch, and PR URL as the agent starts or completes work.
-* **`msm init`:** Adds `.cursor/rules/project-brain.mdc` and `AGENTS.md` to your repository so AI agents consistently call `brain_check_overlap` before editing code.
+* **7 Core MCP Tools:**
+  1. `msm_check_overlap`: Checks active file, branch, and task-intent overlaps plus domain synonym matches before writing code.
+  2. `msm_claim_task`: Announces the developer's or agent's active task and target files before the first line is written.
+  3. `msm_get_team_activity`: Lists developers actively working in a repository or specific branch.
+  4. `msm_get_context`: Returns task-relevant active team work, open PRs, and recent commit summaries.
+  5. `msm_get_plan`: Reads shared project plan items (`To Do`, `In Progress`, `In Review`, `Done`), acceptance criteria, and target files.
+  6. `msm_sync_plan`: Sends headings and checklist lines from the repository's `plan.md` to the shared plan. Repeating it updates tasks without duplicating them.
+  7. `msm_update_plan_item`: Updates a plan item's status, linked branch, and PR URL as the agent starts or completes work.
+* **`plan.md` format:** `## Milestone: Login`, then `### Backend`, then `- [ ] [High] Login API`. Board progress is never moved backwards by a sync.
+* **`.msm/repository`:** Commit this file (created by `msm init`). It holds the name MSM knows the project by, so renaming the Git remote does not detach it.
+* **`msm init`:** Adds `.cursor/rules/msm.mdc` and `AGENTS.md` to your repository so AI agents consistently call `msm_check_overlap` before editing code.
 * **`mcp-serve`:** Runs an embedded background file watcher alongside the MCP server when launched by your IDE (disable with `--no-watch`). Keeps `stdout` strictly reserved for JSON-RPC 2.0 frames while writing diagnostics to `stderr`.
 
 ---
 
 ## 5. End-to-End Workflow Scenario
 
-1. **Developer A (Abdulhadi)** starts editing `Services/AuthService.cs` on branch `feature/auth` (or claims the task via `brain_claim_task`). `MSM.CLI` immediately notifies the `MSM.UI` server.
+1. **Developer A (Abdulhadi)** starts editing `Services/AuthService.cs` on branch `feature/auth` (or claims the task via `msm_claim_task`). `MSM.CLI` immediately notifies the `MSM.UI` server.
 2. **Developer B (Mehmet)** gives a prompt to their AI agent in Antigravity or Cursor:
    > *"Implement user sign-in and authentication service."*
-3. **The AI Agent** calls `brain_check_overlap` via local MCP before writing any code.
+3. **The AI Agent** calls `msm_check_overlap` via local MCP before writing any code.
 4. **Project Brain** matches active files, branches, and domain synonyms (`sign-in` / `auth` / `authentication`):
    * **Status:** `InProgress`
    * **Developer:** Abdulhadi
@@ -209,7 +212,7 @@ public record ActiveFileDto(
 );
 ```
 
-### MCP Tool: `brain_check_overlap` Sample Response
+### MCP Tool: `msm_check_overlap` Sample Response
 
 ```json
 {
@@ -287,7 +290,7 @@ dotnet run --project MSM.CLI -- login --server http://localhost:5126 --token msm
 # Verify active token identity
 dotnet run --project MSM.CLI -- whoami
 
-# Initialize AI agent rules in a repository (.cursor/rules/project-brain.mdc & AGENTS.md)
+# Initialize AI agent rules in a repository (.cursor/rules/msm.mdc & AGENTS.md)
 dotnet run --project MSM.CLI -- init --repo .
 
 # Run as a standalone read-only watcher:
@@ -319,7 +322,7 @@ After publishing `msm` (or via `msm setup --ide all --repo <path>`), add it to y
 ```json
 {
   "mcpServers": {
-    "project-brain": {
+    "msm": {
       "command": "msm",
       "args": ["mcp-serve", "--repo", "C:/your-projects/repo"]
     }
@@ -346,7 +349,7 @@ docker compose -f docker-compose.prod.yml up -d --build
 * [x] `.NET 10` central API (`MSM.UI`) and SignalR Hub (`/hubs/project-brain`)
 * [x] Local Watcher CLI (`.git/HEAD` + `FileSystemWatcher` + `git status --porcelain=v2`)
 * [x] Azure DevOps `git.push` & `pullrequest` webhook integration
-* [x] Overlap & Claim engine + core MCP tools (`brain_check_overlap`, `brain_claim_task`, `brain_get_team_activity`, `brain_get_context`, `brain_get_project_plan`, `brain_update_plan_item`)
+* [x] Overlap & Claim engine + core MCP tools (`msm_check_overlap`, `msm_claim_task`, `msm_get_team_activity`, `msm_get_context`, `msm_get_plan`, `msm_update_plan_item`)
 
 ### Phase 2: Team Visibility & Semantic Intelligence
 * [ ] Embedding generation + `pgvector` full semantic code/task matching

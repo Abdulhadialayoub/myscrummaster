@@ -18,7 +18,7 @@ public class McpStdioServerTests
             """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05"}}""",
             """{"jsonrpc":"2.0","method":"notifications/initialized"}""",
             """{"jsonrpc":"2.0","id":2,"method":"tools/list"}""",
-            """{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"brain_check_overlap","arguments":{"task_description":"Auth service","planned_files":["Services/AuthService.cs"]}}}"""
+            """{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"msm_check_overlap","arguments":{"task_description":"Auth service","planned_files":["Services/AuthService.cs"]}}}"""
         ]) + "\n";
 
         var input = new StringReader(inputLines);
@@ -63,7 +63,7 @@ public class McpStdioServerTests
         Assert.Equal(3, lines.Length);
 
         using var initDoc = JsonDocument.Parse(lines[0]);
-        Assert.Equal("msm-project-brain", initDoc.RootElement.GetProperty("result").GetProperty("serverInfo").GetProperty("name").GetString());
+        Assert.Equal("msm", initDoc.RootElement.GetProperty("result").GetProperty("serverInfo").GetProperty("name").GetString());
 
         using var toolsDoc = JsonDocument.Parse(lines[1]);
         var toolNames = toolsDoc.RootElement
@@ -74,12 +74,13 @@ public class McpStdioServerTests
             .ToList();
         Assert.Equal(
             [
-                "brain_check_overlap",
-                "brain_claim_task",
-                "brain_get_team_activity",
-                "brain_get_context",
-                "brain_get_project_plan",
-                "brain_update_plan_item"
+                "msm_check_overlap",
+                "msm_claim_task",
+                "msm_get_team_activity",
+                "msm_get_context",
+                "msm_get_plan",
+                "msm_sync_plan",
+                "msm_update_plan_item"
             ],
             toolNames);
 
@@ -92,13 +93,45 @@ public class McpStdioServerTests
     }
 
     [Fact]
+    public async Task PlanFileReader_SendsOnlyHeadingsAndTasks_AndStaysInsideRepository()
+    {
+        var parent = Directory.CreateTempSubdirectory("msm-plan-");
+        try
+        {
+            var repo = parent.CreateSubdirectory("repo").FullName;
+            await File.WriteAllTextAsync(Path.Combine(repo, "plan.md"), """
+                ## Milestone: Login
+                Private notes about the customer.
+                ```bash
+                # secret comment
+                - [ ] not a task
+                ```
+                ### Backend
+                - [ ] Login API
+                """);
+            await File.WriteAllTextAsync(Path.Combine(parent.FullName, "outside.md"), "- [ ] Outside");
+            await File.WriteAllTextAsync(Path.Combine(repo, "secrets.txt"), "- [ ] Secret");
+
+            var sent = await PlanFileReader.ReadTaskLinesAsync(repo, "plan.md");
+
+            Assert.Equal("## Milestone: Login\n### Backend\n- [ ] Login API", sent);
+            await Assert.ThrowsAsync<ArgumentException>(() => PlanFileReader.ReadTaskLinesAsync(repo, "../outside.md"));
+            await Assert.ThrowsAsync<ArgumentException>(() => PlanFileReader.ReadTaskLinesAsync(repo, "secrets.txt"));
+        }
+        finally
+        {
+            parent.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task MalformedJsonNonObjectAndInvalidEnum_FollowJsonRpc20Spec()
     {
         var inputLines = string.Join('\n',
         [
             "{invalid json",
             "[1, 2, 3]",
-            """{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"brain_update_plan_item","arguments":{"item_id":"11111111-1111-1111-1111-111111111111","status":"999"}}}"""
+            """{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"msm_update_plan_item","arguments":{"item_id":"11111111-1111-1111-1111-111111111111","status":"999"}}}"""
         ]) + "\n";
 
         var output = new StringWriter();

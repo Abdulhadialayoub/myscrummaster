@@ -11,7 +11,7 @@ public interface IProjectRepository
 
     Task<ProjectEntity?> GetByIdAsync(Guid projectId, CancellationToken cancellationToken = default);
 
-    Task<bool> RepositoryNameExistsAsync(string repositoryName, CancellationToken cancellationToken = default);
+    Task<ProjectEntity?> GetByRepositoryNameAsync(string repositoryName, CancellationToken cancellationToken = default);
 
     Task<ProjectEntity?> GetByInviteCodeAsync(string inviteCode, CancellationToken cancellationToken = default);
 

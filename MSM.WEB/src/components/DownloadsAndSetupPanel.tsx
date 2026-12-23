@@ -103,13 +103,13 @@ export function DownloadsAndSetupPanel({
     antigravity: {
       label: 'Antigravity',
       configPath: '~/.gemini/antigravity/mcp_config.json',
-      rulesPath: '.agent/rules/project-brain.md & AGENTS.md',
+      rulesPath: '.agent/rules/msm.md & AGENTS.md',
       setupCmd: `${normalizedExe} setup --ide antigravity --repo "${normalizedRepo}"`,
       extraNote: 'Restart the Antigravity window after setup.',
       snippet: JSON.stringify(
         {
           mcpServers: {
-            'project-brain': {
+            'msm': {
               command: normalizedExe,
               args: ['mcp-serve', '--repo', normalizedRepo],
             },
@@ -122,13 +122,13 @@ export function DownloadsAndSetupPanel({
     cursor: {
       label: 'Cursor',
       configPath: '.cursor/mcp.json (or ~/.cursor/mcp.json)',
-      rulesPath: '.cursor/rules/project-brain.mdc',
+      rulesPath: '.cursor/rules/msm.mdc',
       setupCmd: `${normalizedExe} setup --ide cursor --repo "${normalizedRepo}"`,
-      extraNote: 'project-brain will appear green and active under Cursor Settings → MCP.',
+      extraNote: 'msm will appear green and active under Cursor Settings → MCP.',
       snippet: JSON.stringify(
         {
           mcpServers: {
-            'project-brain': {
+            'msm': {
               command: normalizedExe,
               args: ['mcp-serve', '--repo', normalizedRepo],
             },
@@ -145,13 +145,13 @@ export function DownloadsAndSetupPanel({
       setupCmd: `${normalizedExe} setup --ide claude --repo "${normalizedRepo}"`,
       extraNote: 'For Claude Code, you can also run the "claude mcp add ..." command.',
       snippet: `# Claude Code CLI:
-claude mcp add project-brain -- "${normalizedExe}" mcp-serve --repo "${normalizedRepo}"
+claude mcp add msm -- "${normalizedExe}" mcp-serve --repo "${normalizedRepo}"
 
 # Or claude_desktop_config.json:
 ${JSON.stringify(
   {
     mcpServers: {
-      'project-brain': {
+      'msm': {
         command: normalizedExe,
         args: ['mcp-serve', '--repo', normalizedRepo],
       },
@@ -168,7 +168,7 @@ ${JSON.stringify(
       setupCmd: `${normalizedExe} setup --ide codex --repo "${normalizedRepo}"`,
       extraNote: 'Directly compatible with Codex CLI and VS Code MCP mode.',
       snippet: `# ~/.codex/config.toml
-[mcp_servers.project-brain]
+[mcp_servers.msm]
 command = ${JSON.stringify(normalizedExe)}
 args = ["mcp-serve", "--repo", ${JSON.stringify(normalizedRepo)}]`,
     },
@@ -181,7 +181,7 @@ args = ["mcp-serve", "--repo", ${JSON.stringify(normalizedRepo)}]`,
       snippet: JSON.stringify(
         {
           mcpServers: {
-            'project-brain': {
+            'msm': {
               command: normalizedExe,
               args: ['mcp-serve', '--repo', normalizedRepo],
             },
@@ -209,7 +209,7 @@ args = ["mcp-serve", "--repo", ${JSON.stringify(normalizedRepo)}]`,
       ? [
           '',
           `# (Optional) Register with Claude Code CLI:`,
-          `claude mcp add project-brain -- "${normalizedExe}" mcp-serve --repo "${normalizedRepo}"`,
+          `claude mcp add msm -- "${normalizedExe}" mcp-serve --repo "${normalizedRepo}"`,
         ]
       : []),
   ].join('\n');
@@ -279,7 +279,7 @@ args = ["mcp-serve", "--repo", ${JSON.stringify(normalizedRepo)}]`,
               Runs standalone even on machines without the .NET SDK installed. Sends only local{' '}
               <code className="font-mono text-zinc-300">.git/HEAD</code> and{' '}
               <code className="font-mono text-zinc-300">git diff --numstat</code> metadata to the
-              server and exposes 6 MCP tools to your AI agent.
+              server and exposes 7 MCP tools to your AI agent.
             </p>
           </div>
 

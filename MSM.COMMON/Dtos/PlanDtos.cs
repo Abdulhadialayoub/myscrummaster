@@ -9,7 +9,9 @@ public record CreatePlanItemRequestDto(
     string Priority = "Medium",
     string? AssigneeEmail = null,
     string? LinkedBranch = null,
-    List<string>? TargetFiles = null
+    List<string>? TargetFiles = null,
+    string? Milestone = null,
+    string? Section = null
 );
 
 public record UpdatePlanItemRequestDto(
@@ -40,5 +42,7 @@ public record PlanItemDto(
     string? LinkedPrUrl,
     List<string> TargetFiles,
     DateTime CreatedAtUtc,
-    DateTime UpdatedAtUtc
+    DateTime UpdatedAtUtc,
+    string? Milestone = null,
+    string? Section = null
 );

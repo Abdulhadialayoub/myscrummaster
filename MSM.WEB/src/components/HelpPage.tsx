@@ -39,7 +39,7 @@ const FAQ_ITEMS: FaqItem[] = [
   },
   {
     category: 'AI Agents & MCP',
-    question: 'Antigravity / Cursor / Claude doesn’t see MCP tools (brain_check_overlap). What should I do?',
+    question: 'Antigravity / Cursor / Claude doesn’t see MCP tools (msm_check_overlap). What should I do?',
     answer:
       'After running msm setup --ide antigravity|cursor|claude|codex|all, fully quit and reopen your IDE. If msm.exe is not in PATH, specify the full path to msm.exe in the MCP JSON command field.',
     tip: 'msm setup --ide all --repo C:/path/to/your-repo',
@@ -55,7 +55,7 @@ const FAQ_ITEMS: FaqItem[] = [
     category: 'AI Agents & MCP',
     question: 'Do I have to fill out the Overlap & Tasks panel manually?',
     answer:
-      'No. In normal day-to-day work, you simply prompt your IDE’s AI agent; the agent calls brain_check_overlap and brain_claim_task automatically before coding. The UI forms are only for testing or quick manual announcements.',
+      'No. In normal day-to-day work, you simply prompt your IDE’s AI agent; the agent calls msm_check_overlap and msm_claim_task automatically before coding. The UI forms are only for testing or quick manual announcements.',
   },
   {
     category: 'Server & DB',

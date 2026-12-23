@@ -30,7 +30,7 @@ public class ProjectService(
         CancellationToken cancellationToken = default)
     {
         // Repository access is granted by name, so a second project with the same name would expose the first one's data.
-        if (await projectRepository.RepositoryNameExistsAsync(request.RepositoryName, cancellationToken))
+        if (await projectRepository.GetByRepositoryNameAsync(request.RepositoryName, cancellationToken) is not null)
         {
             return ServiceResult<ProjectDetailDto>.Conflict(
                 ApiErrorCodes.ProjectRepositoryTaken,
@@ -390,7 +390,7 @@ public class ProjectService(
             cancellationToken);
 
         if (existingProjects.Count > 0
-            || await projectRepository.RepositoryNameExistsAsync("MyScrumMasterApi", cancellationToken))
+            || await projectRepository.GetByRepositoryNameAsync("MyScrumMasterApi", cancellationToken) is not null)
             return;
 
         var utcNow = timeProvider.GetUtcNow().UtcDateTime;

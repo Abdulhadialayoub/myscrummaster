@@ -39,7 +39,8 @@ public class BrainController(
     IValidator<TaskClaimRequestDto> taskClaimValidator,
     IValidator<OverlapCheckRequestDto> overlapValidator,
     IValidator<ContextRequestDto> contextValidator,
-    IValidator<UpdatePlanItemRequestDto> updatePlanItemValidator) : MsmControllerBase
+    IValidator<UpdatePlanItemRequestDto> updatePlanItemValidator,
+    IValidator<ImportMarkdownPlanRequestDto> importPlanValidator) : MsmControllerBase
 {
     [HttpPost("heartbeat")]
     public async Task<ActionResult<DeveloperActivitySummaryDto>> PostHeartbeat(
@@ -240,6 +241,40 @@ public class BrainController(
 
         var items = await planService.GetPlanByRepositoryAsync(repository, cancellationToken);
         return Ok(items);
+    }
+
+    [HttpPost("plan/sync")]
+    public async Task<ActionResult<List<PlanItemDto>>> SyncRepositoryPlan(
+        [FromQuery] string repository,
+        [FromBody] ImportMarkdownPlanRequestDto request,
+        CancellationToken cancellationToken)
+    {
+        var validationError = await ValidateRequestAsync(importPlanValidator, request, cancellationToken);
+        if (validationError is not null)
+            return validationError;
+
+        var repoAccessError = await EnsureRepositoryAccessAsync(repository, cancellationToken);
+        if (repoAccessError is not null)
+            return repoAccessError;
+
+        var project = await projectRepository.GetByRepositoryNameAsync(repository, cancellationToken);
+        if (project is null)
+        {
+            return ToProblemResult(new ServiceError(
+                ApiErrorCodes.ProjectNotFound,
+                StatusCodes.Status404NotFound,
+                "No project is linked to this repository. Create it in the dashboard first."));
+        }
+
+        _ = Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId);
+        var (authEmail, _) = GetAuthenticatedIdentity();
+        return ToActionResult(await planService.ImportFromMarkdownAsync(
+            project.Id,
+            userId,
+            authEmail ?? string.Empty,
+            User.IsInRole("Admin") || IsSharedApiKeyAuth(),
+            request.Markdown,
+            cancellationToken));
     }
 
     [HttpPatch("plan/{itemId:guid}")]

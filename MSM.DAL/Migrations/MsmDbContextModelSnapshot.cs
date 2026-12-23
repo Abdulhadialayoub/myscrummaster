@@ -365,6 +365,10 @@ namespace MSM.DAL.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
 
+                    b.Property<string>("Milestone")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<string>("Priority")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -375,6 +379,10 @@ namespace MSM.DAL.Migrations
 
                     b.Property<string>("RepositoryName")
                         .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Section")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 

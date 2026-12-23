@@ -787,9 +787,9 @@ export function LiveRadarPanel({
             )}
 
             <div className="rounded-xl border border-white/[0.07] bg-[#09090B] p-4">
-              <div className="font-semibold text-zinc-100">Claimed Task (`brain_claim_task`)</div>
+              <div className="font-semibold text-zinc-100">Claimed Task (`msm_claim_task`)</div>
               <p className="mt-1.5 leading-relaxed text-zinc-400">
-                {selectedDev.claimedTaskSummary || 'No task claimed via MCP brain_claim_task yet.'}
+                {selectedDev.claimedTaskSummary || 'No task claimed via MCP msm_claim_task yet.'}
               </p>
             </div>
 

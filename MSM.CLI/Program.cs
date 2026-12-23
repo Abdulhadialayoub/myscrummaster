@@ -25,8 +25,8 @@ public static class Program
             "login" => await HandleLoginAsync(options),
             "whoami" => await HandleWhoAmIAsync(),
             "status" => await HandleStatusAsync(options),
-            "init" => HandleInit(options),
-            "setup" => HandleSetup(options),
+            "init" => await HandleInitAsync(options),
+            "setup" => await HandleSetupAsync(options),
             "watch" => await HandleWatchAsync(options),
             "mcp-serve" => await HandleMcpServeAsync(options),
             _ => UnknownCommand(command)
@@ -132,10 +132,25 @@ public static class Program
         return 0;
     }
 
-    private static int HandleInit(Dictionary<string, string?> options)
+    private static async Task<List<string>> InitializeRepositoryAsync(string repoPath)
+    {
+        var created = AgentRulesGenerator.InitializeRepository(repoPath);
+        var repo = await new GitInspector().InspectIdentityAsync(repoPath);
+        var linkPath = Path.GetFullPath(Path.Combine(repo.RepoRoot, GitInspector.RepositoryLinkFile));
+        if (!File.Exists(linkPath))
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(linkPath)!);
+            await File.WriteAllTextAsync(linkPath, repo.RepositoryName + "\n");
+            created.Add(linkPath);
+        }
+
+        return created;
+    }
+
+    private static async Task<int> HandleInitAsync(Dictionary<string, string?> options)
     {
         var repoPath = options.GetValueOrDefault("repo") ?? Directory.GetCurrentDirectory();
-        var created = AgentRulesGenerator.InitializeRepository(repoPath);
+        var created = await InitializeRepositoryAsync(repoPath);
 
         if (created.Count == 0)
         {
@@ -154,11 +169,11 @@ public static class Program
         return 0;
     }
 
-    private static int HandleSetup(Dictionary<string, string?> options)
+    private static async Task<int> HandleSetupAsync(Dictionary<string, string?> options)
     {
         var repoPath = options.GetValueOrDefault("repo") ?? Directory.GetCurrentDirectory();
         var ide = options.GetValueOrDefault("ide") ?? "all";
-        var created = AgentRulesGenerator.InitializeRepository(repoPath);
+        var created = await InitializeRepositoryAsync(repoPath);
 
         if (created.Count > 0)
         {

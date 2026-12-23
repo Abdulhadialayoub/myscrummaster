@@ -96,6 +96,8 @@ public class MsmDbContext(DbContextOptions<MsmDbContext> options) : DbContext(op
             entity.Property(e => e.Title).HasMaxLength(200).IsRequired();
             entity.Property(e => e.Description).HasMaxLength(4000);
             entity.Property(e => e.AcceptanceCriteria).HasMaxLength(4000);
+            entity.Property(e => e.Milestone).HasMaxLength(200);
+            entity.Property(e => e.Section).HasMaxLength(200);
             entity.Property(e => e.Priority).HasMaxLength(30).IsRequired();
             entity.Property(e => e.AssigneeEmail).HasMaxLength(320);
             entity.Property(e => e.AssigneeName).HasMaxLength(200);

@@ -77,7 +77,8 @@ public class BrainSecurityTests
             new TaskClaimRequestValidator(),
             new OverlapCheckRequestValidator(),
             new ContextRequestValidator(),
-            new UpdatePlanItemRequestValidator());
+            new UpdatePlanItemRequestValidator(),
+            new ImportMarkdownPlanRequestValidator());
 
         var identity = new ClaimsIdentity(
         [
@@ -146,7 +147,8 @@ public class BrainSecurityTests
             new TaskClaimRequestValidator(),
             new OverlapCheckRequestValidator(),
             new ContextRequestValidator(),
-            new UpdatePlanItemRequestValidator());
+            new UpdatePlanItemRequestValidator(),
+            new ImportMarkdownPlanRequestValidator());
 
         var outsiderId = Guid.NewGuid();
         var identity = new ClaimsIdentity(

@@ -4,7 +4,7 @@
 
 Please **do not** report security vulnerabilities through public GitHub issues.
 
-Use [GitHub Private Vulnerability Reporting](https://github.com/Muratcany001/MyScrumMasterApi/security/advisories/new) to submit a confidential report with steps to reproduce and potential impact. We will acknowledge reports promptly and coordinate a fix before public disclosure.
+Use [GitHub Private Vulnerability Reporting](https://github.com/Abdulhadialayoub/myscrummaster/security/advisories/new) to submit a confidential report with steps to reproduce and potential impact. We will acknowledge reports promptly and coordinate a fix before public disclosure.
 
 ## Security Architecture
 

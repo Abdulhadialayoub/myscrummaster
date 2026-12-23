@@ -247,7 +247,7 @@ const TOUR_STEPS: DemoTourStep[] = [
   },
   {
     view: 'mcp',
-    caption: '2/4 · AI Agent calls brain_check_overlap and prevents duplicate implementation',
+    caption: '2/4 · AI Agent calls msm_check_overlap and prevents duplicate implementation',
   },
   {
     view: 'plan',
@@ -263,7 +263,7 @@ const MCP_SCENARIOS: DemoPromptScenario[] = [
   {
     id: 'auth',
     prompt: '"Before adding 2FA token validation to AuthService, is anyone else touching it?"',
-    toolName: 'brain_check_overlap',
+    toolName: 'msm_check_overlap',
     score: '94%',
     matchedOwner: 'Abdulhadi & Furkan Melih',
     matchedBranch: 'feature/auth · feature/2fa-recovery',
@@ -273,7 +273,7 @@ const MCP_SCENARIOS: DemoPromptScenario[] = [
   {
     id: 'kanban',
     prompt: '"Add drag-and-drop cards to the Project Plan view—whose branch does that touch?"',
-    toolName: 'brain_check_overlap',
+    toolName: 'msm_check_overlap',
     score: '88%',
     matchedOwner: 'Furkan Melih',
     matchedBranch: 'feature/project-plan-kanban',
@@ -283,7 +283,7 @@ const MCP_SCENARIOS: DemoPromptScenario[] = [
   {
     id: 'webhook',
     prompt: '"Has anyone already claimed the payment webhook controller endpoint?"',
-    toolName: 'brain_claim_task + brain_get_project_plan',
+    toolName: 'msm_claim_task + msm_get_plan',
     score: '79%',
     matchedOwner: 'Muratcan',
     matchedBranch: 'feature/payment-webhook',

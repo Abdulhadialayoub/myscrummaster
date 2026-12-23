@@ -85,6 +85,8 @@ public partial class ProjectPlanService(
             AcceptanceCriteria = string.IsNullOrWhiteSpace(request.AcceptanceCriteria)
                 ? null
                 : request.AcceptanceCriteria.Trim(),
+            Milestone = string.IsNullOrWhiteSpace(request.Milestone) ? null : request.Milestone.Trim(),
+            Section = string.IsNullOrWhiteSpace(request.Section) ? null : request.Section.Trim(),
             Status = PlanItemStatus.Todo,
             Priority = NormalizePriority(request.Priority),
             AssigneeEmail = assigneeEmail,
@@ -118,7 +120,9 @@ public partial class ProjectPlanService(
 
         var utcNow = timeProvider.GetUtcNow().UtcDateTime;
         var parsedEntities = new List<ProjectPlanItemEntity>();
+        string? currentMilestone = null;
         string? currentSection = null;
+        var milestoneLevel = 0;
 
         using var reader = new StringReader(markdown);
         string? line;
@@ -131,7 +135,22 @@ public partial class ProjectPlanService(
             var headingMatch = HeadingLineRegex().Match(trimmed);
             if (headingMatch.Success)
             {
-                currentSection = headingMatch.Groups[1].Value.Trim();
+                var level = headingMatch.Groups[1].Length;
+                var heading = Truncate(headingMatch.Groups[2].Value.Trim());
+                var milestoneMatch = MilestoneHeadingRegex().Match(heading);
+                if (milestoneMatch.Success)
+                {
+                    currentMilestone = milestoneMatch.Groups[1].Success ? milestoneMatch.Groups[1].Value : heading;
+                    currentSection = null;
+                    milestoneLevel = level;
+                }
+                else
+                {
+                    // A heading at the milestone's own level or above closes that milestone.
+                    if (level <= milestoneLevel)
+                        currentMilestone = null;
+                    currentSection = heading;
+                }
                 continue;
             }
 
@@ -148,7 +167,7 @@ public partial class ProjectPlanService(
             };
 
             var rawTitle = match.Groups[2].Value.Trim();
-            var priority = "Medium";
+            var priority = string.Empty; // Empty = no tag in the file, so a sync keeps the priority set on the board.
             var priorityMatch = PriorityTagRegex().Match(rawTitle);
             if (priorityMatch.Success)
             {
@@ -179,8 +198,9 @@ public partial class ProjectPlanService(
                 Id = Guid.NewGuid(),
                 ProjectId = project.Id,
                 RepositoryName = project.RepositoryName,
-                Title = cleanTitle.Length <= 200 ? cleanTitle : cleanTitle[..200],
-                Description = string.IsNullOrWhiteSpace(currentSection) ? null : $"Section: {currentSection}",
+                Title = Truncate(cleanTitle),
+                Milestone = currentMilestone,
+                Section = currentSection,
                 Status = status,
                 Priority = priority,
                 TargetFilesJson = JsonSerializer.Serialize(targetFiles),
@@ -192,13 +212,90 @@ public partial class ProjectPlanService(
         if (parsedEntities.Count == 0)
             return ServiceResult<List<PlanItemDto>>.Ok([]);
 
-        await planRepository.AddRangeAsync(parsedEntities, cancellationToken);
-        var dtos = parsedEntities.Select(ToDto).ToList();
-        foreach (var dto in dtos)
-            await notificationPublisher.PublishPlanItemUpdatedAsync(dto, cancellationToken);
+        // shortcut: matching is read-then-write, so two simultaneous first syncs can duplicate tasks; add a unique key if teams hit it.
+        var boardItems = await planRepository.GetByProjectAsync(project.Id, cancellationToken);
+        var matches = MatchToBoard(parsedEntities, boardItems);
 
-        return ServiceResult<List<PlanItemDto>>.Ok(dtos);
+        var created = parsedEntities.Where(p => !matches.ContainsKey(p)).ToList();
+        foreach (var item in created.Where(i => i.Priority.Length == 0))
+            item.Priority = "Medium";
+        await planRepository.AddRangeAsync(created, cancellationToken);
+
+        var synced = new List<PlanItemDto>();
+        foreach (var parsed in parsedEntities)
+        {
+            var isExisting = matches.TryGetValue(parsed, out var boardItem);
+            var item = boardItem ?? parsed;
+            if (isExisting)
+            {
+                if (!ApplyPlanFile(item, parsed))
+                {
+                    synced.Add(ToDto(item));
+                    continue;
+                }
+
+                item.UpdatedAtUtc = utcNow;
+                await planRepository.UpdateAsync(item, cancellationToken);
+            }
+
+            var dto = ToDto(item);
+            synced.Add(dto);
+            await notificationPublisher.PublishPlanItemUpdatedAsync(dto, cancellationToken);
+        }
+
+        return ServiceResult<List<PlanItemDto>>.Ok(synced);
     }
+
+    private static Dictionary<ProjectPlanItemEntity, ProjectPlanItemEntity> MatchToBoard(
+        List<ProjectPlanItemEntity> parsedItems,
+        List<ProjectPlanItemEntity> boardItems)
+    {
+        var available = boardItems.ToList();
+        var matches = new Dictionary<ProjectPlanItemEntity, ProjectPlanItemEntity>();
+
+        // Exact place first, then title only, so a task moved to another milestone or section is updated, not duplicated.
+        foreach (var requireSamePlace in new[] { true, false })
+        {
+            foreach (var parsed in parsedItems)
+            {
+                if (matches.ContainsKey(parsed))
+                    continue;
+
+                var match = available.Find(b =>
+                    IsSame(b.Title, parsed.Title)
+                    && (!requireSamePlace || (IsSame(b.Milestone, parsed.Milestone) && IsSame(b.Section, parsed.Section))));
+                if (match is null)
+                    continue;
+
+                matches[parsed] = match;
+                available.Remove(match);
+            }
+        }
+
+        return matches;
+    }
+
+    private static bool ApplyPlanFile(ProjectPlanItemEntity item, ProjectPlanItemEntity parsed)
+    {
+        var before = (item.Status, item.Priority, item.Milestone, item.Section, item.TargetFilesJson);
+
+        // Status only moves forward: an unchecked box must not undo progress recorded on the board.
+        if (parsed.Status > item.Status)
+            item.Status = parsed.Status;
+        if (parsed.Priority.Length > 0)
+            item.Priority = parsed.Priority;
+        if (parsed.TargetFilesJson != "[]")
+            item.TargetFilesJson = parsed.TargetFilesJson;
+        item.Milestone = parsed.Milestone ?? item.Milestone;
+        item.Section = parsed.Section ?? item.Section;
+
+        return before != (item.Status, item.Priority, item.Milestone, item.Section, item.TargetFilesJson);
+    }
+
+    private static bool IsSame(string? left, string? right)
+        => string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
+
+    private static string Truncate(string value) => value.Length <= 200 ? value : value[..200];
 
     public async Task<ServiceResult<PlanItemDto>> UpdateItemAsync(
         Guid? expectedProjectId,
@@ -450,14 +547,20 @@ public partial class ProjectPlanService(
             e.LinkedPrUrl,
             files,
             e.CreatedAtUtc,
-            e.UpdatedAtUtc);
+            e.UpdatedAtUtc,
+            e.Milestone,
+            e.Section);
     }
 
     [GeneratedRegex(@"^[-*]\s*\[([ xX/~])\]\s+(.+)$")]
     private static partial Regex ChecklistLineRegex();
 
-    [GeneratedRegex(@"^#{1,6}\s+(.+)$")]
+    [GeneratedRegex(@"^(#{1,6})\s+(.+)$")]
     private static partial Regex HeadingLineRegex();
+
+    // "Milestone: Login" is stored as "Login"; "Milestone 1: Login" keeps its number.
+    [GeneratedRegex(@"^Milestone(?:\s*:\s*(.+)|\s+\d.*)$", RegexOptions.IgnoreCase)]
+    private static partial Regex MilestoneHeadingRegex();
 
     [GeneratedRegex(@"\[(Critical|High|Medium|Low)\]", RegexOptions.IgnoreCase)]
     private static partial Regex PriorityTagRegex();

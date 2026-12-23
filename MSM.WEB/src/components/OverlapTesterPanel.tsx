@@ -180,8 +180,8 @@ export function OverlapTesterPanel({
               <p className="mt-1 max-w-2xl text-xs leading-relaxed text-zinc-400">
                 You rarely need to fill this in manually: when a developer assigns a task in Antigravity,
                 Cursor, or Claude, the agent automatically calls{' '}
-                <code className="font-mono text-zinc-200">brain_check_overlap</code> and{' '}
-                <code className="font-mono text-zinc-200">brain_claim_task</code> to report tasks here.
+                <code className="font-mono text-zinc-200">msm_check_overlap</code> and{' '}
+                <code className="font-mono text-zinc-200">msm_claim_task</code> to report tasks here.
               </p>
             </div>
           </div>
@@ -230,8 +230,8 @@ export function OverlapTesterPanel({
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {[
               { step: '01 · Prompt', text: 'A developer assigns a task to the AI agent inside the IDE.' },
-              { step: '02 · Overlap Check', text: 'The agent calls brain_check_overlap first.' },
-              { step: '03 · Task Claim', text: 'If clear, it announces the work via brain_claim_task.' },
+              { step: '02 · Overlap Check', text: 'The agent calls msm_check_overlap first.' },
+              { step: '03 · Task Claim', text: 'If clear, it announces the work via msm_claim_task.' },
               { step: '04 · Live Visibility', text: 'All claimed tasks appear here as live cards.' },
             ].map((item) => (
               <div
@@ -378,7 +378,7 @@ export function OverlapTesterPanel({
       <SlideOverDrawer
         open={drawer === 'check'}
         title="Manual Overlap Check"
-        subtitle="Simulate the brain_check_overlap tool called by AI agents."
+        subtitle="Simulate the msm_check_overlap tool called by AI agents."
         onClose={() => setDrawer(null)}
       >
         <div className="space-y-5">

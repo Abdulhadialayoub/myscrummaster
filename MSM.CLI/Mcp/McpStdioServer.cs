@@ -128,7 +128,7 @@ public class McpStdioServer(
         },
         serverInfo = new
         {
-            name = "msm-project-brain",
+            name = "msm",
             version = "0.1.0"
         }
     };
@@ -139,7 +139,7 @@ public class McpStdioServer(
         {
             new
             {
-                name = "brain_check_overlap",
+                name = "msm_check_overlap",
                 description = "Checks whether another team member or AI agent is already working on a similar task, branch, or files in the repository before you write code.",
                 inputSchema = new
                 {
@@ -155,7 +155,7 @@ public class McpStdioServer(
             },
             new
             {
-                name = "brain_claim_task",
+                name = "msm_claim_task",
                 description = "Announces the task and planned files you are starting to work on so teammates and their AI agents avoid duplicating your work.",
                 inputSchema = new
                 {
@@ -171,7 +171,7 @@ public class McpStdioServer(
             },
             new
             {
-                name = "brain_get_team_activity",
+                name = "msm_get_team_activity",
                 description = "Lists currently active and idle developers, their branches, modified files, and claimed tasks.",
                 inputSchema = new
                 {
@@ -185,7 +185,7 @@ public class McpStdioServer(
             },
             new
             {
-                name = "brain_get_context",
+                name = "msm_get_context",
                 description = "Retrieves filtered active team work, recent Azure DevOps pushes, and pull request summaries relevant to your query or files.",
                 inputSchema = new
                 {
@@ -201,7 +201,7 @@ public class McpStdioServer(
             },
             new
             {
-                name = "brain_get_project_plan",
+                name = "msm_get_plan",
                 description = "Reads the shared project plan (Todo, InProgress, InReview, Done) including acceptance criteria, assignees, and target files.",
                 inputSchema = new
                 {
@@ -214,14 +214,27 @@ public class McpStdioServer(
             },
             new
             {
-                name = "brain_update_plan_item",
+                name = "msm_sync_plan",
+                description = "Sends the tasks in the repository's plan file to the shared project plan. Safe to repeat: existing tasks are updated, never duplicated or deleted. Format: '## Milestone: Name', then '### Section' (e.g. Backend), then '- [ ] [High] Task `path/File.cs`' ([/] in progress, [x] done). Ask the developer to approve the plan before syncing.",
+                inputSchema = new
+                {
+                    type = "object",
+                    properties = new
+                    {
+                        path = new { type = "string", description = "Markdown plan path relative to the repository root. Defaults to plan.md." }
+                    }
+                }
+            },
+            new
+            {
+                name = "msm_update_plan_item",
                 description = "Updates a shared project plan item's status (Todo, InProgress, InReview, Done), linked branch, or linked PR URL.",
                 inputSchema = new
                 {
                     type = "object",
                     properties = new
                     {
-                        item_id = new { type = "string", description = "GUID of the plan item from brain_get_project_plan." },
+                        item_id = new { type = "string", description = "GUID of the plan item from msm_get_plan." },
                         status = new { type = "string", description = "Target status: Todo, InProgress, InReview, or Done." },
                         linked_branch = new { type = "string", description = "Optional branch name implementing this task." },
                         linked_pr_url = new { type = "string", description = "Optional Azure DevOps pull request URL." }
@@ -254,7 +267,7 @@ public class McpStdioServer(
 
             object result = toolName switch
             {
-                "brain_check_overlap" => await apiClient.CheckOverlapAsync(
+                "msm_check_overlap" => await apiClient.CheckOverlapAsync(
                     new OverlapCheckRequestDto(
                         developerEmail,
                         repoName,
@@ -263,7 +276,7 @@ public class McpStdioServer(
                         GetOptionalStringList(args, "planned_files")),
                     cancellationToken),
 
-                "brain_claim_task" => await apiClient.ClaimTaskAsync(
+                "msm_claim_task" => await apiClient.ClaimTaskAsync(
                     new TaskClaimRequestDto(
                         developerEmail,
                         config.DeveloperName,
@@ -273,23 +286,29 @@ public class McpStdioServer(
                         GetOptionalStringList(args, "planned_files")),
                     cancellationToken),
 
-                "brain_get_team_activity" => await apiClient.GetTeamActivityAsync(
+                "msm_get_team_activity" => await apiClient.GetTeamActivityAsync(
                     repoName,
                     GetOptionalString(args, "branch"),
                     cancellationToken),
 
-                "brain_get_context" => await apiClient.GetContextAsync(
+                "msm_get_context" => await apiClient.GetContextAsync(
                     new ContextRequestDto(
                         repoName,
                         GetRequiredString(args, "query"),
                         GetOptionalStringList(args, "files")),
                     cancellationToken),
 
-                "brain_get_project_plan" => await apiClient.GetProjectPlanAsync(
+                "msm_get_plan" => await apiClient.GetProjectPlanAsync(
                     repoName,
                     cancellationToken),
 
-                "brain_update_plan_item" => await apiClient.UpdatePlanItemAsync(
+                "msm_sync_plan" => await SyncPlanAsync(
+                    repoContext.RepoRoot,
+                    repoContext.RepositoryName,
+                    GetOptionalString(args, "path") ?? "plan.md",
+                    cancellationToken),
+
+                "msm_update_plan_item" => await apiClient.UpdatePlanItemAsync(
                     Guid.Parse(GetRequiredString(args, "item_id")),
                     new UpdatePlanItemRequestDto(
                         ParsePlanItemStatus(GetRequiredString(args, "status")),
@@ -320,6 +339,22 @@ public class McpStdioServer(
             await _error.WriteLineAsync($"[msm-mcp] Tool '{toolName}' failed: {ex.Message}");
             return ToolError(ex.Message);
         }
+    }
+
+    private async Task<object> SyncPlanAsync(
+        string repoRoot,
+        string repositoryName,
+        string relativePath,
+        CancellationToken cancellationToken)
+    {
+        var markdown = await PlanFileReader.ReadTaskLinesAsync(repoRoot, relativePath, cancellationToken);
+        var items = await apiClient.SyncProjectPlanAsync(repositoryName, markdown, cancellationToken);
+        return new
+        {
+            syncedTasks = items.Count,
+            milestones = items.Select(i => i.Milestone).Where(m => m is not null).Distinct().ToList(),
+            next = "Call msm_get_plan for task ids."
+        };
     }
 
     private static object ToolError(string message) => new

@@ -3,6 +3,7 @@ export type ParsedTaskPriority = 'Critical' | 'High' | 'Medium' | 'Low';
 
 export interface ParsedMarkdownTask {
   title: string;
+  milestone?: string;
   section?: string;
   status: ParsedTaskStatus;
   priority: ParsedTaskPriority;
@@ -19,22 +20,26 @@ export interface ParsedMarkdownPlanResult {
   };
 }
 
-const HEADING_RE = /^#{1,6}\s+(.+)$/;
+const HEADING_RE = /^(#{1,6})\s+(.+)$/;
+const MILESTONE_RE = /^Milestone(?:\s*:\s*(.+)|\s+\d.*)$/i;
 const CHECKLIST_RE = /^[-*]\s*\[([ xX/~])\]\s+(.+)$/;
 const PRIORITY_RE = /\[(Critical|High|Medium|Low)\]/i;
 const FILE_RE = /`([^`\s]+\.[a-zA-Z0-9]{1,10})`/g;
 
-export const SAMPLE_MARKDOWN_PLAN = `## Backend & Security
+export const SAMPLE_MARKDOWN_PLAN = `## Milestone: Secure sign-in
+### Backend
 - [x] [High] 2FA TOTP & recovery codes \`Controllers/AuthController.cs\` \`Services/AuthService.cs\`
 - [/] [Critical] Password reset SMTP verification \`Concrete/SmtpEmailSender.cs\`
 - [ ] [Medium] Redis cache TTL unit tests \`Tests/ActiveWorkStoreTests.cs\`
 
-## Frontend UI
+### Frontend
 - [ ] [High] Live Markdown plan preview \`components/ProjectPlanPanel.tsx\``;
 
 export function parseMarkdownPlan(markdown: string): ParsedMarkdownPlanResult {
   const tasks: ParsedMarkdownTask[] = [];
+  let currentMilestone: string | undefined;
   let currentSection: string | undefined;
+  let milestoneLevel = 0;
 
   const lines = markdown.split(/\r?\n/);
   for (const line of lines) {
@@ -43,7 +48,17 @@ export function parseMarkdownPlan(markdown: string): ParsedMarkdownPlanResult {
 
     const headingMatch = HEADING_RE.exec(trimmed);
     if (headingMatch) {
-      currentSection = headingMatch[1].trim();
+      const level = headingMatch[1].length;
+      const heading = headingMatch[2].trim().slice(0, 200);
+      const milestoneMatch = MILESTONE_RE.exec(heading);
+      if (milestoneMatch) {
+        currentMilestone = milestoneMatch[1] ?? heading;
+        currentSection = undefined;
+        milestoneLevel = level;
+      } else {
+        if (level <= milestoneLevel) currentMilestone = undefined;
+        currentSection = heading;
+      }
       continue;
     }
 
@@ -87,6 +102,7 @@ export function parseMarkdownPlan(markdown: string): ParsedMarkdownPlanResult {
 
     tasks.push({
       title: cleanTitle.slice(0, 200),
+      milestone: currentMilestone,
       section: currentSection,
       status,
       priority,

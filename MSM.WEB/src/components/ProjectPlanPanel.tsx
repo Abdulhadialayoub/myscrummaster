@@ -37,6 +37,10 @@ interface ProjectPlanPanelProps {
 }
 
 type ColumnKey = 'Todo' | 'InProgress' | 'InReview' | 'Done';
+function distinctNames(values: (string | null | undefined)[]): string[] {
+  return [...new Set(values.filter((v): v is string => Boolean(v)))].sort((a, b) => a.localeCompare(b));
+}
+
 type DrawerMode = 'create' | 'import' | 'detail' | null;
 
 const COLUMNS: { key: ColumnKey; statusValue: 0 | 1 | 2 | 3; label: string; dotClass: string }[] = [
@@ -101,6 +105,8 @@ export function ProjectPlanPanel({
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [assigneeFilter, setAssigneeFilter] = useState<string>('all');
+  const [milestoneFilter, setMilestoneFilter] = useState('');
+  const [sectionFilter, setSectionFilter] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const [members, setMembers] = useState<ProjectMemberDto[]>([]);
@@ -115,6 +121,8 @@ export function ProjectPlanPanel({
   const [assigneeEmail, setAssigneeEmail] = useState('');
   const [linkedBranch, setLinkedBranch] = useState('');
   const [targetFilesText, setTargetFilesText] = useState('');
+  const [milestone, setMilestone] = useState('');
+  const [section, setSection] = useState('');
 
   const [markdown, setMarkdown] = useState<string>(SAMPLE_MARKDOWN_PLAN);
   const [importMode, setImportMode] = useState<'split' | 'edit' | 'preview'>('split');
@@ -133,6 +141,8 @@ export function ProjectPlanPanel({
     setSelectedItemId(null);
     setConfirmDelete(false);
     setDrawer(null);
+    setMilestoneFilter('');
+    setSectionFilter('');
   }, [projectId]);
 
   const selectedItem = useMemo<PlanItemDto | null>(() => {
@@ -168,6 +178,11 @@ export function ProjectPlanPanel({
     };
   }, [token, projectId]);
 
+  const parsedMarkdown = useMemo(
+    () => parseMarkdownPlan(drawer === 'import' ? markdown : ''),
+    [drawer, markdown]
+  );
+
   if (!projectId) {
     return (
       <SpotlightCard className="p-8 text-center">
@@ -200,6 +215,8 @@ export function ProjectPlanPanel({
         assigneeEmail: assigneeEmail || undefined,
         linkedBranch: linkedBranch || undefined,
         targetFiles: files,
+        milestone: milestone || undefined,
+        section: section || undefined,
       });
 
       setTitle('');
@@ -218,11 +235,6 @@ export function ProjectPlanPanel({
       setBusy(false);
     }
   }
-
-  const parsedMarkdown = useMemo(
-    () => parseMarkdownPlan(drawer === 'import' ? markdown : ''),
-    [drawer, markdown]
-  );
 
   async function readMarkdownFile(file: File) {
     setError(null);
@@ -266,7 +278,7 @@ export function ProjectPlanPanel({
     try {
       const created = await api.importMarkdownPlan(token, projectId, markdown);
       setDrawer(null);
-      const msg = `Imported ${created.length} ${created.length === 1 ? 'task' : 'tasks'} from Markdown plan.`;
+      const msg = `Synced ${created.length} ${created.length === 1 ? 'task' : 'tasks'} from Markdown plan.`;
       setFeedback(msg);
       onNotify?.(msg, 'success');
       onRefresh();
@@ -366,6 +378,11 @@ export function ProjectPlanPanel({
     }
   }
 
+  const milestones = distinctNames(items.map((i) => i.milestone));
+  const sections = distinctNames(items.map((i) => i.section));
+  const isFiltered =
+    searchQuery.trim() !== '' || assigneeFilter !== 'all' || milestoneFilter !== '' || sectionFilter !== '';
+
   const normalizedQuery = searchQuery.trim().toLowerCase();
   const filteredItems = items.filter((item) => {
     const matchesSearch =
@@ -386,7 +403,12 @@ export function ProjectPlanPanel({
           ? !item.assigneeEmail
           : (item.assigneeEmail ?? '').toLowerCase() === assigneeFilter.toLowerCase();
 
-    return matchesSearch && matchesAssignee;
+    return (
+      matchesSearch &&
+      matchesAssignee &&
+      (!milestoneFilter || item.milestone === milestoneFilter) &&
+      (!sectionFilter || item.section === sectionFilter)
+    );
   });
 
   return (
@@ -404,7 +426,7 @@ export function ProjectPlanPanel({
               </div>
               <p className="mt-0.5 text-xs text-zinc-400">
                 Drag cards across columns, create new tasks, or assign teammates. AI agents read this
-                board via <code className="font-mono text-zinc-200">brain_get_project_plan</code>.
+                board via <code className="font-mono text-zinc-200">msm_get_plan</code>.
               </p>
             </div>
           </div>
@@ -482,10 +504,40 @@ export function ProjectPlanPanel({
               false
             )}
           />
+
+          {milestones.length > 0 && (
+            <CustomSelect
+              size="sm"
+              surface="elevated"
+              ariaLabel="Filter by milestone"
+              className="w-full sm:w-48"
+              value={milestoneFilter}
+              onChange={setMilestoneFilter}
+              options={[
+                { value: '', label: 'All Milestones' },
+                ...milestones.map((name) => ({ value: name, label: name })),
+              ]}
+            />
+          )}
+
+          {sections.length > 0 && (
+            <CustomSelect
+              size="sm"
+              surface="elevated"
+              ariaLabel="Filter by section"
+              className="w-full sm:w-44"
+              value={sectionFilter}
+              onChange={setSectionFilter}
+              options={[
+                { value: '', label: 'All Sections' },
+                ...sections.map((name) => ({ value: name, label: name })),
+              ]}
+            />
+          )}
         </div>
 
         <span className="tabular-nums text-[11px] text-zinc-500">
-          {normalizedQuery || assigneeFilter !== 'all'
+          {isFiltered
             ? `${filteredItems.length} / ${items.length} tasks matched`
             : `${items.length} ${items.length === 1 ? 'task' : 'tasks'} total`}
         </span>
@@ -615,6 +667,12 @@ export function ProjectPlanPanel({
                           </span>
                         </div>
 
+                        {(item.milestone || item.section) && (
+                          <div className="mt-1.5 text-[11px] break-words text-zinc-400">
+                            {[item.milestone, item.section].filter(Boolean).join(' / ')}
+                          </div>
+                        )}
+
                         {item.description && (
                           <p className="mt-1.5 line-clamp-2 text-[11px] text-zinc-500">{item.description}</p>
                         )}
@@ -727,6 +785,48 @@ export function ProjectPlanPanel({
               />
             </div>
           </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="min-w-0">
+              <label htmlFor="plan-milestone" className="mb-1.5 block text-xs font-medium text-zinc-300">
+                Milestone
+              </label>
+              <input
+                id="plan-milestone"
+                type="text"
+                list="plan-milestones"
+                maxLength={200}
+                value={milestone}
+                onChange={(e) => setMilestone(e.target.value)}
+                placeholder="e.g. Login"
+                className="w-full rounded-lg border border-white/[0.08] bg-[#09090B] px-3 py-2 text-sm text-zinc-100 placeholder-zinc-600 focus:border-zinc-500 focus:outline-none"
+              />
+              <datalist id="plan-milestones">
+                {milestones.map((name) => (
+                  <option key={name} value={name} />
+                ))}
+              </datalist>
+            </div>
+            <div className="min-w-0">
+              <label htmlFor="plan-section" className="mb-1.5 block text-xs font-medium text-zinc-300">
+                Section
+              </label>
+              <input
+                id="plan-section"
+                type="text"
+                list="plan-sections"
+                maxLength={200}
+                value={section}
+                onChange={(e) => setSection(e.target.value)}
+                placeholder="e.g. Backend"
+                className="w-full rounded-lg border border-white/[0.08] bg-[#09090B] px-3 py-2 text-sm text-zinc-100 placeholder-zinc-600 focus:border-zinc-500 focus:outline-none"
+              />
+              <datalist id="plan-sections">
+                {sections.map((name) => (
+                  <option key={name} value={name} />
+                ))}
+              </datalist>
+            </div>
+          </div>
           <div>
             <label className="mb-1.5 block text-xs font-medium text-zinc-300">Target Branch</label>
             <input
@@ -767,7 +867,7 @@ export function ProjectPlanPanel({
         open={drawer === 'import'}
         size="lg"
         title="Import from Markdown Plan"
-        subtitle="Supports - [ ] (To Do), - [/] (In Progress), - [x] (Done), ## Headings, [High] priority, and `file.cs` paths."
+        subtitle="Use ## Milestone: Name, ### Section, then - [ ] (To Do), - [/] (In Progress), or - [x] (Done). Importing again updates tasks instead of duplicating them."
         onClose={() => setDrawer(null)}
       >
         <form onSubmit={handleImportMarkdown} className="space-y-4">
@@ -855,7 +955,7 @@ export function ProjectPlanPanel({
                   rows={11}
                   value={markdown}
                   onChange={(e) => setMarkdown(e.target.value)}
-                  placeholder="## Section&#10;- [ ] [High] Task title `Services/AuthService.cs`"
+                  placeholder="## Milestone: Login&#10;### Backend&#10;- [ ] [High] Task title `Services/AuthService.cs`"
                   className="msm-scrollbar h-[250px] w-full resize-none rounded-xl border border-white/[0.08] bg-[#09090B] p-3 font-mono text-xs leading-relaxed text-zinc-200 placeholder-zinc-600 focus:border-zinc-500 focus:outline-none"
                 />
               </div>
@@ -881,7 +981,7 @@ export function ProjectPlanPanel({
           <div className="rounded-xl border border-white/[0.08] bg-[#09090B] p-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-2.5">
               <div className="text-xs font-medium text-zinc-200">
-                Kanban Cards to Create ({parsedMarkdown.counts.total})
+                Tasks to Sync ({parsedMarkdown.counts.total})
               </div>
               <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
                 <span className="rounded border border-white/[0.08] bg-[#111113] px-2 py-0.5 text-zinc-400">
@@ -924,9 +1024,9 @@ export function ProjectPlanPanel({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-1.5">
-                      {task.section && (
+                      {(task.milestone || task.section) && (
                         <span className="rounded border border-white/[0.06] bg-[#09090B] px-1.5 py-0.5 text-[10px] text-zinc-500">
-                          {task.section}
+                          {[task.milestone, task.section].filter(Boolean).join(' / ')}
                         </span>
                       )}
                       {task.targetFiles.length > 0 && (
@@ -962,7 +1062,7 @@ export function ProjectPlanPanel({
             {busy
               ? 'Importing...'
               : parsedMarkdown.counts.total > 0
-                ? `Import ${parsedMarkdown.counts.total} ${parsedMarkdown.counts.total === 1 ? 'Task' : 'Tasks'} to Plan`
+                ? `Sync ${parsedMarkdown.counts.total} ${parsedMarkdown.counts.total === 1 ? 'Task' : 'Tasks'} to Plan`
                 : 'Import Checklist Items'}
           </button>
         </form>
@@ -972,7 +1072,13 @@ export function ProjectPlanPanel({
       <SlideOverDrawer
         open={drawer === 'detail' && selectedItem !== null}
         title={selectedItem?.title ?? ''}
-        subtitle={selectedItem ? `Priority: ${selectedItem.priority}` : undefined}
+        subtitle={
+          selectedItem
+            ? [`Priority: ${selectedItem.priority}`, selectedItem.milestone, selectedItem.section]
+                .filter(Boolean)
+                .join(' · ')
+            : undefined
+        }
         onClose={() => {
           setConfirmDelete(false);
           setSelectedItemId(null);

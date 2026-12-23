@@ -235,47 +235,53 @@ msm setup --ide all --repo .`}</pre>
           <SpotlightCard className="p-6">
             <div className="flex items-center gap-2 text-sm font-semibold text-zinc-100">
               <Bot className="h-4 w-4 text-zinc-400" />
-              6 Core MCP Tools (JSON-RPC 2.0 `stdio`)
+              7 Core MCP Tools (JSON-RPC 2.0 `stdio`)
             </div>
             <p className="mt-1.5 text-xs text-zinc-400">
-              Antigravity, Cursor, Claude, and Codex automatically discover the following 6 tools via{' '}
+              Antigravity, Cursor, Claude, and Codex automatically discover the following 7 tools via{' '}
               <code className="font-mono text-zinc-200">msm mcp-serve</code>.
             </p>
 
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
               {[
                 {
-                  name: 'brain_check_overlap',
+                  name: 'msm_check_overlap',
                   when: 'Before starting any new task or feature',
                   params: 'task_description, planned_files[], branch',
                   desc: 'Runs 3-layer overlap analysis (direct file match, keyword/semantic matching, and branch/history) and returns Clear / Related / InProgress / DirectConflict.',
                 },
                 {
-                  name: 'brain_claim_task',
+                  name: 'msm_claim_task',
                   when: 'When claiming work after overlap is clear',
                   params: 'summary, planned_files[], branch',
                   desc: 'Broadcasts your intent and target files to the team before the first line is written, pushing instant updates over SignalR.',
                 },
                 {
-                  name: 'brain_get_team_activity',
+                  name: 'msm_get_team_activity',
                   when: 'Checking who is working on what right now',
                   params: 'branch (optional)',
                   desc: 'Lists every teammate’s touched files along with live Active / Idle / Stale status.',
                 },
                 {
-                  name: 'brain_get_context',
+                  name: 'msm_get_context',
                   when: 'Understanding recent architecture changes & PRs',
                   params: 'query, max_items',
                   desc: 'Returns token-efficient summaries of relevant pushes, Pull Requests, and active team context without scanning the whole repo.',
                 },
                 {
-                  name: 'brain_get_project_plan',
+                  name: 'msm_get_plan',
                   when: 'Picking a task from the sprint / backlog',
                   params: 'status_filter (optional)',
                   desc: 'Reads shared Project Plan (Kanban) cards, acceptance criteria, and target files from the Dashboard.',
                 },
                 {
-                  name: 'brain_update_plan_item',
+                  name: 'msm_sync_plan',
+                  when: 'Sharing an approved plan.md with the team',
+                  params: 'path (optional, default plan.md)',
+                  desc: 'Sends only headings and checklist lines. Repeating it updates tasks and never duplicates or deletes them.',
+                },
+                {
+                  name: 'msm_update_plan_item',
                   when: 'Starting, reviewing, or completing a task',
                   params: 'item_id, status, linked_branch, linked_pr_url',
                   desc: 'Moves a plan card to InProgress / InReview / Done, links the branch or PR URL, and updates the board in real time.',

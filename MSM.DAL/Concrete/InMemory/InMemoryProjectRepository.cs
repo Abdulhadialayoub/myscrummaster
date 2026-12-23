@@ -33,8 +33,8 @@ public class InMemoryProjectRepository : IProjectRepository
         return Task.FromResult(project);
     }
 
-    public Task<bool> RepositoryNameExistsAsync(string repositoryName, CancellationToken cancellationToken = default)
-        => Task.FromResult(_projects.Values.Any(p =>
+    public Task<ProjectEntity?> GetByRepositoryNameAsync(string repositoryName, CancellationToken cancellationToken = default)
+        => Task.FromResult(_projects.Values.FirstOrDefault(p =>
             string.Equals(p.RepositoryName, repositoryName.Trim(), StringComparison.OrdinalIgnoreCase)));
 
     public Task<ProjectEntity?> GetByInviteCodeAsync(string inviteCode, CancellationToken cancellationToken = default)

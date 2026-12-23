@@ -31,11 +31,11 @@ interface LandingPageProps {
   onOpenAuth: () => void;
 }
 
-const GITHUB_REPO_URL = 'https://github.com/Muratcany001/MyScrumMasterApi';
+const GITHUB_REPO_URL = 'https://github.com/Abdulhadialayoub/myscrummaster';
 
 const ENGINEERING_PILLS = [
   { label: 'Zero Source Code Transmitted', accent: true },
-  { label: '6 MCP stdio Tools', accent: false },
+  { label: '7 MCP stdio Tools', accent: false },
   { label: '.NET 10 + SignalR', accent: false },
   { label: 'React 19 + Vite 6', accent: false },
   { label: 'MIT Open Source', accent: false },
@@ -45,7 +45,7 @@ const COMPARISON_ROWS = [
   {
     topic: 'Duplicate Work',
     before: 'Two developers unknowingly have their agents build the same service or API endpoint from scratch.',
-    after: 'AI agents call brain_check_overlap before writing code and immediately see active teammate work.',
+    after: 'AI agents call msm_check_overlap before writing code and immediately see active teammate work.',
   },
   {
     topic: 'Conflict Detection',
@@ -55,7 +55,7 @@ const COMPARISON_ROWS = [
   {
     topic: 'Sprint & Context',
     before: 'Agents scan the entire repo, burning tokens while staying blind to open PRs and sprint cards.',
-    after: 'brain_get_project_plan and brain_get_context deliver only the focused, relevant context.',
+    after: 'msm_get_plan and msm_get_context deliver only the focused, relevant context.',
   },
   {
     topic: 'Code Privacy',
@@ -403,7 +403,7 @@ export function LandingPage({
               <h3 className="text-sm font-semibold text-zinc-100">Shared Project Plan (Kanban + MCP)</h3>
               <p className="mt-2 text-xs leading-relaxed text-zinc-400">
                 Generate a sprint board from Markdown checklists in one click. Agents read tasks via{' '}
-                <code className="font-mono text-zinc-300">brain_get_project_plan</code> and update
+                <code className="font-mono text-zinc-300">msm_get_plan</code> and update
                 card status as they progress.
               </p>
             </SpotlightCard>
