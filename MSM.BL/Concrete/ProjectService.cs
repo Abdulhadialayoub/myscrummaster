@@ -1,4 +1,4 @@
-﻿using System.Security.Cryptography;
+using System.Security.Cryptography;
 using Microsoft.Extensions.Options;
 using MSM.BL.Abstract;
 using MSM.BL.Helpers;

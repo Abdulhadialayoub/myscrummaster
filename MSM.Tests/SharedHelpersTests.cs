@@ -67,7 +67,12 @@ public class SharedHelpersTests
         };
         await projects.CreateProjectAsync(project, new ProjectMemberEntity
         {
-            Id = Guid.NewGuid(), ProjectId = project.Id, DeveloperId = owner, Email = "o@example.test", Role = "Owner", Status = "Active"
+            Id = Guid.NewGuid(),
+            ProjectId = project.Id,
+            DeveloperId = owner,
+            Email = "o@example.test",
+            Role = "Owner",
+            Status = "Active"
         });
         var service = new AzureDevOpsSyncService(
             new HttpClient(new FakeDevOps()), projects, events, new InMemoryDeveloperRepository(),
