@@ -9,6 +9,8 @@ MyScrumMaster is a shared project plan and live activity view for teams that cod
 
 Before anyone starts a task, MSM shows whether a teammate, or a teammate's agent, is already working on it. Only file paths, branch names, line counts, and symbol names reach the server. **Source code never does.**
 
+**[Open the live site](https://myscrummaster.vercel.app)**
+
 ![MyScrumMaster home page](docs/images/home.png)
 
 ## What It Does
@@ -18,6 +20,13 @@ Before anyone starts a task, MSM shows whether a teammate, or a teammate's agent
 - **Project Plan and Project Map:** milestones, sections, and tasks, imported from `plan.md` or edited on the board.
 - **AI agent tools (MCP):** agents check for conflicts, claim a task, and update the plan themselves.
 - **Windows tray app:** live alerts and your open tasks without opening the browser.
+
+## Built With
+
+- **Backend:** .NET 10, ASP.NET Core, EF Core, PostgreSQL with pgvector, SignalR
+- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS
+- **Desktop and agents:** Windows tray app (WinForms), `msm` command, MCP server
+- **Quality:** xUnit and Vitest tests, run by GitHub Actions on every push
 
 ## Quick Start
 
