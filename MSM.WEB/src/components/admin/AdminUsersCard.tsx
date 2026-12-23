@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { RefreshCw, Search, ShieldCheck, Trash2, UserPlus, X } from 'lucide-react';
+import { RefreshCw, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
 import { api } from '../../lib/api';
 import { formatDate, getInitials } from '../../lib/format';
 import { roleLabel } from '../../lib/roles';
@@ -7,9 +7,10 @@ import type { AdminUserSummaryDto, NotifyFn } from '../../lib/types';
 import { CustomSelect } from '../reactbits/CustomSelect';
 import { AddUserDrawer } from './AddUserDrawer';
 import { ConfirmButtons } from './ConfirmButtons';
+import { Pager } from './Pager';
+import { paginate } from './paginate';
 import { ROLE_OPTIONS } from './roleOptions';
-
-const PAGE_SIZE = 10;
+import { SearchInput } from './SearchInput';
 
 interface AdminUsersCardProps {
   token: string;
@@ -49,10 +50,7 @@ export function AdminUsersCard({
       (role === 'all' || u.role === role) &&
       (status === 'all' || Boolean(u.disabledAtUtc) === (status === 'disabled'))
   );
-  const pageCount = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
-  const currentPage = Math.min(page, pageCount);
-  const start = (currentPage - 1) * PAGE_SIZE;
-  const visible = matches.slice(start, start + PAGE_SIZE);
+  const paged = paginate(matches, page);
 
   async function run(userId: string, action: () => Promise<unknown>, message: string) {
     setBusyId(userId);
@@ -90,30 +88,15 @@ export function AdminUsersCard({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-40 flex-1">
-            <Search className="pointer-events-none absolute top-2 left-2.5 h-3.5 w-3.5 text-zinc-500" />
-            <input
-              type="text"
-              aria-label="Search users"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-              placeholder="Name or email..."
-              className="w-full rounded-lg border border-white/[0.08] bg-[#09090B] py-1.5 pr-7 pl-8 text-xs text-zinc-100 placeholder-zinc-600 focus:border-zinc-500 focus:outline-none"
-            />
-            {search && (
-              <button
-                type="button"
-                onClick={() => setSearch('')}
-                aria-label="Clear search"
-                className="absolute top-1.5 right-2 rounded p-0.5 text-zinc-500 hover:text-zinc-200"
-              >
-                <X className="h-3 w-3" />
-              </button>
-            )}
-          </div>
+          <SearchInput
+            label="Search users"
+            placeholder="Name or email..."
+            value={search}
+            onChange={(value) => {
+              setSearch(value);
+              setPage(1);
+            }}
+          />
           <CustomSelect
             size="sm"
             surface="base"
@@ -155,10 +138,10 @@ export function AdminUsersCard({
       )}
 
       <div className="divide-y divide-white/[0.06]">
-        {visible.length === 0 && (
+        {matches.length === 0 && (
           <div className="p-8 text-center text-xs text-zinc-500">No users match these filters.</div>
         )}
-        {visible.map((u) => {
+        {paged.visible.map((u) => {
           const label = u.displayName || u.email;
           const isSelf = u.id === currentUserId;
           const disabled = Boolean(u.disabledAtUtc);
@@ -278,40 +261,7 @@ export function AdminUsersCard({
         })}
       </div>
 
-      {matches.length > 0 && (
-        <nav
-          aria-label="User pages"
-          className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] px-5 py-2.5 text-[11px] text-zinc-500"
-        >
-          <span className="tabular-nums">
-            Showing {start + 1}–{start + visible.length} of {matches.length}{' '}
-            {matches.length === 1 ? 'user' : 'users'}
-          </span>
-          {pageCount > 1 && (
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                disabled={currentPage === 1}
-                onClick={() => setPage(currentPage - 1)}
-                className="rounded-md border border-white/[0.08] px-2.5 py-1.5 text-zinc-300 transition hover:border-white/[0.16] disabled:opacity-40"
-              >
-                Previous
-              </button>
-              <span className="tabular-nums">
-                Page {currentPage} of {pageCount}
-              </span>
-              <button
-                type="button"
-                disabled={currentPage === pageCount}
-                onClick={() => setPage(currentPage + 1)}
-                className="rounded-md border border-white/[0.08] px-2.5 py-1.5 text-zinc-300 transition hover:border-white/[0.16] disabled:opacity-40"
-              >
-                Next
-              </button>
-            </div>
-          )}
-        </nav>
-      )}
+      <Pager label="User pages" noun="user" page={paged} onPageChange={setPage} />
     </div>
   );
 }

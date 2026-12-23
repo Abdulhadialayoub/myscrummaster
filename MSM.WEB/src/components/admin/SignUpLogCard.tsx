@@ -2,12 +2,14 @@ import { useState } from 'react';
 import { UserPlus } from 'lucide-react';
 import { formatDate } from '../../lib/format';
 import type { AdminUserSummaryDto } from '../../lib/types';
-
-const STEP = 10;
+import { Pager } from './Pager';
+import { paginate } from './paginate';
+import { SearchInput } from './SearchInput';
 
 /** Accounts by creation date, newest first, with the running total for each day. Deleted accounts are not included. */
 export function SignUpLogCard({ users }: { users: AdminUserSummaryDto[] }) {
-  const [limit, setLimit] = useState(STEP);
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
 
   const newestFirst = [...users].sort((a, b) => Date.parse(b.createdAtUtc) - Date.parse(a.createdAtUtc));
   const days = new Map<string, { added: number; total: number }>();
@@ -17,7 +19,12 @@ export function SignUpLogCard({ users }: { users: AdminUserSummaryDto[] }) {
     day.added += 1;
     days.set(date, day);
   });
-  const visible = newestFirst.slice(0, limit);
+
+  const query = search.trim().toLowerCase();
+  const matches = newestFirst.filter((u) =>
+    [u.displayName ?? '', u.email, formatDate(u.createdAtUtc)].some((text) => text.toLowerCase().includes(query))
+  );
+  const paged = paginate(matches, page);
 
   return (
     <section
@@ -28,9 +35,23 @@ export function SignUpLogCard({ users }: { users: AdminUserSummaryDto[] }) {
         <UserPlus className="h-4 w-4 text-zinc-400" />
         Sign-up Log
       </h2>
+      <div className="flex border-b border-white/[0.06] px-5 py-3">
+        <SearchInput
+          label="Search sign-ups"
+          placeholder="Name, email or date (Dec 23)..."
+          value={search}
+          onChange={(value) => {
+            setSearch(value);
+            setPage(1);
+          }}
+        />
+      </div>
+      {matches.length === 0 && (
+        <p className="p-6 text-center text-zinc-500">No sign-ups match your search.</p>
+      )}
 
       {[...days].map(([date, { added, total }]) => {
-        const entries = visible.filter((u) => formatDate(u.createdAtUtc) === date);
+        const entries = paged.visible.filter((u) => formatDate(u.createdAtUtc) === date);
         if (entries.length === 0) return null;
         return (
           <div key={date} className="border-b border-white/[0.06] px-5 py-3 last:border-b-0">
@@ -59,15 +80,7 @@ export function SignUpLogCard({ users }: { users: AdminUserSummaryDto[] }) {
         );
       })}
 
-      {limit < users.length && (
-        <button
-          type="button"
-          onClick={() => setLimit(limit + STEP)}
-          className="w-full border-t border-white/[0.06] px-5 py-2.5 text-zinc-400 transition hover:bg-white/[0.03] hover:text-zinc-100"
-        >
-          Show Older
-        </button>
-      )}
+      <Pager label="Sign-up pages" noun="account" page={paged} onPageChange={setPage} />
     </section>
   );
 }

@@ -53,6 +53,7 @@ MSM compares file paths, folders, branch names, and words in the task descriptio
 - The server takes the user's identity from the token, never from the request body.
 - A project is visible only to its **active members** and to Admins. An invited person becomes active after entering the invite code.
 - One repository name belongs to one project.
+- Requests are limited per minute: 20 per IP address for sign-in, password and 2FA actions, and 120 per user (or IP address when signed out) for the rest. Health checks are not limited.
 - A disabled account cannot sign in, and its sessions and access tokens stop working at once.
 
 ### Roles

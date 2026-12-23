@@ -39,7 +39,7 @@ it('pages the users and shows how many there are', async () => {
   await renderPanel();
   expect(screen.getByText('Showing 1–10 of 12 users')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Delete User 12' })).toBeNull();
-  await click('Next');
+  await userEvent.click(within(screen.getByRole('navigation', { name: 'User pages' })).getByRole('button', { name: 'Next' }));
   expect(screen.getByText('Showing 11–12 of 12 users')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Delete User 12' })).toBeTruthy();
 
@@ -95,6 +95,10 @@ it('logs how many accounts were created each day and the total up to that day', 
   const headings = log.getAllByRole('heading', { level: 3 }).map((h) => h.parentElement?.textContent);
   expect(headings).toEqual(['Jan 05, 20261 new · 12 total', 'Jan 01, 202611 new · 11 total']);
   expect(log.getAllByRole('listitem')).toHaveLength(10);
-  await userEvent.click(log.getByRole('button', { name: 'Show Older' }));
-  expect(log.getAllByRole('listitem')).toHaveLength(12);
+  await userEvent.click(log.getByRole('button', { name: 'Next' }));
+  expect(log.getAllByRole('listitem')).toHaveLength(2);
+
+  await userEvent.type(log.getByLabelText('Search sign-ups'), 'jan 05');
+  expect(log.getAllByRole('listitem')).toHaveLength(1);
+  expect(log.getByText('User 12')).toBeTruthy();
 });

@@ -20,7 +20,7 @@ Open `http://localhost:5173`. Vite forwards `/api`, `/hubs`, `/health`, and the 
 | `src/App.tsx` | Session, project data, and which page or tab is shown |
 | `src/components/` | One file per page or panel |
 | `src/components/dashboard/` | Dashboard frame: sidebar, header, tab list, loading and connection-error screens |
-| `src/components/admin/` | Super Admin page: user list, sign-up log, add-user drawer, inline confirmation |
+| `src/components/admin/` | Super Admin page: user list, sign-up log, add-user drawer, inline confirmation, search box and pager |
 | `src/components/plan/` | Parts of the Project Plan: board, filters, and the create, import, and detail drawers |
 | `src/components/projects/` | Parts of Projects & Team: workspace list, overview, members, delete card, and drawers |
 | `src/components/radar/` | Parts of the Live Team Radar: metrics, developer card and drawer, summaries |

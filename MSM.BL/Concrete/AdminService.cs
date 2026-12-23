@@ -16,8 +16,6 @@ public class AdminService(
     IActiveWorkStore activeWorkStore,
     TimeProvider timeProvider) : IAdminService
 {
-    // Without look-alike characters, because people may type it by hand.
-    private const string PasswordCharacters = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
 
     public async Task<AdminOverviewDto> GetOverviewAsync(CancellationToken cancellationToken = default)
     {
@@ -115,7 +113,7 @@ public class AdminService(
                 $"A developer with email '{email}' already exists.");
         }
 
-        var password = RandomNumberGenerator.GetString(PasswordCharacters, 16);
+        var password = RandomNumberGenerator.GetHexString(20, lowercase: true);
         var utcNow = timeProvider.GetUtcNow().UtcDateTime;
 
         // An account without a password was recorded from repository activity; the person now gets to sign in to it.

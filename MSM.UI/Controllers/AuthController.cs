@@ -12,6 +12,7 @@ namespace MSM.UI.Controllers;
 
 [ApiController]
 [Route("api/auth")]
+[EnableRateLimiting("msm-api")]
 public class AuthController(
     IAuthService authService,
     IValidator<RegisterRequestDto> registerValidator,

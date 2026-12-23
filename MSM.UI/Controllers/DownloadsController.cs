@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using MSM.BL.Options;
 
@@ -7,6 +8,7 @@ namespace MSM.UI.Controllers;
 
 [ApiController]
 [AllowAnonymous]
+[EnableRateLimiting("msm-api")]
 public class DownloadsController(
     IWebHostEnvironment environment,
     IOptions<MsmOptions> options) : ControllerBase

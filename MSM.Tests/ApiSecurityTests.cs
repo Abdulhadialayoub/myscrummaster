@@ -4,6 +4,7 @@ using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -23,6 +24,17 @@ namespace MSM.Tests;
 
 public class ApiSecurityTests
 {
+    [Fact]
+    public void EveryController_LimitsRequests_ExceptHealthChecks()
+    {
+        var unlimited = typeof(AuthController).Assembly.GetTypes()
+            .Where(type => type.IsSubclassOf(typeof(ControllerBase)) && !type.IsAbstract)
+            .Where(type => !type.IsDefined(typeof(EnableRateLimitingAttribute), inherit: true))
+            .Select(type => type.Name);
+
+        Assert.Equal([nameof(HealthController)], unlimited);
+    }
+
     [Fact]
     public async Task TeamController_OverridesSpoofedEmailWithAuthenticatedUserEmail()
     {
