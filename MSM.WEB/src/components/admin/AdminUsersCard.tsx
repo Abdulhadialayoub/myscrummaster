@@ -5,7 +5,7 @@ import { formatDate, getInitials } from '../../lib/format';
 import { roleLabel } from '../../lib/roles';
 import type { AdminUserSummaryDto, NotifyFn } from '../../lib/types';
 import { CustomSelect } from '../reactbits/CustomSelect';
-import { AddUserForm } from './AddUserForm';
+import { AddUserDrawer } from './AddUserDrawer';
 import { ConfirmButtons } from './ConfirmButtons';
 import { ROLE_OPTIONS } from './roleOptions';
 
@@ -78,16 +78,14 @@ export function AdminUsersCard({
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
             </button>
-            {!adding && (
-              <button
-                type="button"
-                onClick={() => setAdding(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-100 px-3 py-1.5 text-xs font-medium text-zinc-950 transition hover:bg-white"
-              >
-                <UserPlus className="h-3.5 w-3.5" />
-                Add User
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => setAdding(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-100 px-3 py-1.5 text-xs font-medium text-zinc-950 transition hover:bg-white"
+            >
+              <UserPlus className="h-3.5 w-3.5" />
+              Add User
+            </button>
           </div>
         </div>
 
@@ -148,7 +146,7 @@ export function AdminUsersCard({
       </div>
 
       {adding && (
-        <AddUserForm
+        <AddUserDrawer
           token={token}
           onCreated={onReload}
           onClose={() => setAdding(false)}

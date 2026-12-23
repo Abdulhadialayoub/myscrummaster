@@ -15,6 +15,7 @@ import { api, ApiError } from '../lib/api';
 import type { AdminOverviewDto, NotifyFn } from '../lib/types';
 import { AdminUsersCard } from './admin/AdminUsersCard';
 import { ConfirmButtons } from './admin/ConfirmButtons';
+import { SignUpLogCard } from './admin/SignUpLogCard';
 import { CountUp } from './reactbits/CountUp';
 import { SpotlightCard } from './reactbits/SpotlightCard';
 
@@ -213,8 +214,10 @@ export function AdminPanel({ token, currentUserId, onNotify }: AdminPanelProps) 
           </p>
         </div>
 
-        {/* All Platform Projects */}
-        <div className="min-w-0 xl:col-span-4">
+        <div className="min-w-0 space-y-5 xl:col-span-4">
+          <SignUpLogCard users={overview.users} />
+
+          {/* All Platform Projects */}
           <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#111113]">
             <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] px-5 py-3.5">
               <div className="flex items-center gap-2 text-sm font-medium text-zinc-100">
