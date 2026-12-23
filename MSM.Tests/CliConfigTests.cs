@@ -45,6 +45,28 @@ public class CliConfigTests
         Assert.False(config.HasCredentials());
     }
 
+    [Fact]
+    public void Secrets_AreEncryptedOnWindows_AndOldPlainFilesStillLoad()
+    {
+        var config = TwoServers();
+        config.ApiKey = "shared-key";
+        var json = JsonSerializer.Serialize(config);
+
+        var loaded = JsonSerializer.Deserialize<CliConfig>(json)!;
+        Assert.Equal("home", loaded.PersonalAccessToken);
+        Assert.Equal("shared-key", loaded.ApiKey);
+        Assert.Equal("work", Assert.Single(loaded.OtherServers).PersonalAccessToken);
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.DoesNotContain("shared-key", json);
+            Assert.DoesNotContain("\"home\"", json);
+            Assert.DoesNotContain("\"work\"", json);
+        }
+
+        Assert.Equal("old", JsonSerializer.Deserialize<CliConfig>("""{"PersonalAccessToken":"old"}""")!.PersonalAccessToken);
+        Assert.Null(JsonSerializer.Deserialize<CliConfig>("""{"PersonalAccessToken":"dpapi:AAAA"}""")!.PersonalAccessToken);
+    }
+
     [Theory]
     [InlineData("work/src", "https://work.test")]
     [InlineData("home", "https://home.test")]

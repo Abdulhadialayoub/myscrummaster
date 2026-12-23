@@ -82,4 +82,6 @@ The one-line installer on the **CLI & Tray** page saves the server address for y
 
 The **Servers** menu adds servers, switches between them, and changes the address or token of the current one. Each server keeps its own token and repositories. Only the selected server is watched and sends alerts.
 
+On Windows, tokens in `~/.msm/config.json` are encrypted for your Windows account. If you copy the file to another computer or account, sign in again there.
+
 `msm` and AI agents use the server that watches the repository they work in, or the selected server when none does. Restart the AI tool after you move a repository to another server. `msm login --server <url> --token <token>` also adds a server and selects it.

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace MSM.CLI.Config;
 
@@ -8,7 +9,9 @@ public class ServerProfile
     public string ServerUrl { get; set; } = "http://localhost:5126";
     public string DeveloperEmail { get; set; } = string.Empty;
     public string? DeveloperName { get; set; }
+    [JsonConverter(typeof(ProtectedStringConverter))]
     public string? PersonalAccessToken { get; set; }
+    [JsonConverter(typeof(ProtectedStringConverter))]
     public string? ApiKey { get; set; }
     public List<string> WatchedRepositories { get; set; } = [];
 
@@ -91,12 +94,32 @@ public static class CliConfigStore
         try
         {
             var json = File.ReadAllText(path);
-            return JsonSerializer.Deserialize<CliConfig>(json, JsonOptions) ?? new CliConfig();
+            var config = JsonSerializer.Deserialize<CliConfig>(json, JsonOptions) ?? new CliConfig();
+            if (OperatingSystem.IsWindows() && HasPlainSecret(config, json))
+                TryEncryptFile(config);
+            return config;
         }
         catch (Exception ex)
         {
             Console.Error.WriteLine($"Warning: Could not read MSM CLI config '{path}' ({ex.Message}). Using default settings.");
             return new CliConfig();
+        }
+    }
+
+    private static bool HasPlainSecret(CliConfig config, string json)
+        => config.OtherServers.Prepend(config)
+            .SelectMany(server => new[] { server.PersonalAccessToken, server.ApiKey })
+            .Any(secret => !string.IsNullOrEmpty(secret) && json.Contains(secret, StringComparison.Ordinal));
+
+    private static void TryEncryptFile(CliConfig config)
+    {
+        try
+        {
+            Save(config);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"Warning: Could not encrypt the saved token yet ({ex.Message}).");
         }
     }
 
