@@ -1,7 +1,9 @@
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using MSM.CLI.Abstract;
 using MSM.CLI.Config;
+using MSM.CLI.Git;
 using MSM.COMMON.Dtos;
 using MSM.COMMON.Enums;
 
@@ -23,10 +25,21 @@ public class McpStdioServer(
 
     private static readonly JsonSerializerOptions ErrorWireJsonOptions = new(JsonSerializerDefaults.Web);
 
-    private static readonly JsonSerializerOptions PrettyJsonOptions = new(JsonSerializerDefaults.Web)
+    // Tool results are read by a model, so keep them short: no indentation, nulls or escapes, and enum names instead of numbers.
+    private static readonly JsonSerializerOptions ToolJsonOptions = new(JsonSerializerDefaults.Web)
     {
-        WriteIndented = true
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        Converters = { new JsonStringEnumConverter() }
     };
+
+    private const string Instructions =
+        "MSM shares one plan and live work status across this team's developers and AI agents. "
+        + "Before editing code, call msm_start_task with a plan item id (from msm_get_plan) or a short task description plus the files you expect to change. "
+        + "If it returns started=false, or any result carries a TEAM ALERT, tell the developer before editing those files. "
+        + "When finished, call msm_update_plan_item with InReview or Done.";
+
+    private List<string> _startedFiles = [];
 
     private readonly TextReader _input = input ?? Console.In;
     private readonly TextWriter _output = output ?? Console.Out;
@@ -130,13 +143,30 @@ public class McpStdioServer(
         {
             name = "msm",
             version = "0.1.0"
-        }
+        },
+        instructions = Instructions
     };
 
     private static object BuildToolsListResult() => new
     {
         tools = new object[]
         {
+            new
+            {
+                name = "msm_start_task",
+                description = "Call this first, before editing code. In one step it checks for conflicts, announces your work to the team, and moves the plan item to InProgress. Returns started=false without changing anything when a teammate is on the same files or already owns the item.",
+                inputSchema = new
+                {
+                    type = "object",
+                    properties = new
+                    {
+                        item_id = new { type = "string", description = "Plan item id from msm_get_plan. Omit for work that is not in the plan." },
+                        task_description = new { type = "string", description = "Short description of the work. Required when item_id is omitted." },
+                        planned_files = new { type = "array", items = new { type = "string" }, description = "File paths you expect to change, relative to the repository root." },
+                        confirm = new { type = "boolean", description = "Set true only after the developer agreed to continue despite a started=false result." }
+                    }
+                }
+            },
             new
             {
                 name = "msm_check_overlap",
@@ -156,7 +186,7 @@ public class McpStdioServer(
             new
             {
                 name = "msm_claim_task",
-                description = "Announces the task and planned files you are starting to work on so teammates and their AI agents avoid duplicating your work.",
+                description = "Announces a task without checking conflicts or updating the plan. Prefer msm_start_task.",
                 inputSchema = new
                 {
                     type = "object",
@@ -202,12 +232,16 @@ public class McpStdioServer(
             new
             {
                 name = "msm_get_plan",
-                description = "Reads the shared project plan (Todo, InProgress, InReview, Done) including acceptance criteria, assignees, and target files.",
+                description = "Lists open tasks in the shared project plan. Done tasks are counted but listed only with status=Done. Pass item_id for one task's description and acceptance criteria.",
                 inputSchema = new
                 {
                     type = "object",
                     properties = new
                     {
+                        item_id = new { type = "string", description = "Return only this item, with full details." },
+                        status = new { type = "string", description = "Optional filter: Todo, InProgress, InReview, or Done." },
+                        milestone = new { type = "string", description = "Optional exact milestone name." },
+                        section = new { type = "string", description = "Optional exact section name, e.g. Backend." },
                         repository = new { type = "string", description = "Optional repository name override." }
                     }
                 }
@@ -267,23 +301,23 @@ public class McpStdioServer(
 
             object result = toolName switch
             {
-                "msm_check_overlap" => await apiClient.CheckOverlapAsync(
+                "msm_start_task" => await StartTaskAsync(args, repoContext, developerEmail, cancellationToken),
+
+                "msm_check_overlap" => ToSummary(await apiClient.CheckOverlapAsync(
                     new OverlapCheckRequestDto(
                         developerEmail,
                         repoName,
                         repoContext.Branch,
                         GetRequiredString(args, "task_description"),
                         GetOptionalStringList(args, "planned_files")),
-                    cancellationToken),
+                    cancellationToken)),
 
-                "msm_claim_task" => await apiClient.ClaimTaskAsync(
-                    new TaskClaimRequestDto(
-                        developerEmail,
-                        config.DeveloperName,
-                        repoName,
-                        repoContext.Branch,
-                        GetRequiredString(args, "summary"),
-                        GetOptionalStringList(args, "planned_files")),
+                "msm_claim_task" => await ClaimTaskAsync(
+                    developerEmail,
+                    repoName,
+                    repoContext.Branch,
+                    GetRequiredString(args, "summary"),
+                    GetOptionalStringList(args, "planned_files"),
                     cancellationToken),
 
                 "msm_get_team_activity" => await apiClient.GetTeamActivityAsync(
@@ -298,9 +332,9 @@ public class McpStdioServer(
                         GetOptionalStringList(args, "files")),
                     cancellationToken),
 
-                "msm_get_plan" => await apiClient.GetProjectPlanAsync(
-                    repoName,
-                    cancellationToken),
+                "msm_get_plan" => FilterPlan(
+                    await apiClient.GetProjectPlanAsync(repoName, cancellationToken),
+                    args),
 
                 "msm_sync_plan" => await SyncPlanAsync(
                     repoContext.RepoRoot,
@@ -308,27 +342,28 @@ public class McpStdioServer(
                     GetOptionalString(args, "path") ?? "plan.md",
                     cancellationToken),
 
-                "msm_update_plan_item" => await apiClient.UpdatePlanItemAsync(
-                    Guid.Parse(GetRequiredString(args, "item_id")),
+                "msm_update_plan_item" => ToSummary(await apiClient.UpdatePlanItemAsync(
+                    ParseItemId(GetRequiredString(args, "item_id")),
                     new UpdatePlanItemRequestDto(
                         ParsePlanItemStatus(GetRequiredString(args, "status")),
                         AssigneeEmail: null,
                         LinkedBranch: GetOptionalString(args, "linked_branch") ?? repoContext.Branch,
                         LinkedPrUrl: GetOptionalString(args, "linked_pr_url")),
-                    cancellationToken),
+                    cancellationToken)),
 
                 _ => throw new InvalidOperationException($"Unknown tool '{toolName}'.")
             };
 
-            var text = JsonSerializer.Serialize(result, PrettyJsonOptions);
-            return new
+            var content = new List<object> { new { type = "text", text = JsonSerializer.Serialize(result, ToolJsonOptions) } };
+
+            // These two already report conflicts themselves.
+            if (toolName is not ("msm_start_task" or "msm_check_overlap")
+                && await BuildTeamAlertAsync(repoContext, developerEmail, cancellationToken) is { } alert)
             {
-                content = new[]
-                {
-                    new { type = "text", text }
-                },
-                isError = false
-            };
+                content.Add(new { type = "text", text = alert });
+            }
+
+            return new { content, isError = false };
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -340,6 +375,200 @@ public class McpStdioServer(
             return ToolError(ex.Message);
         }
     }
+
+    private async Task<object> StartTaskAsync(
+        JsonElement args,
+        RepoContext repo,
+        string developerEmail,
+        CancellationToken cancellationToken)
+    {
+        PlanItemDto? item = null;
+        if (GetOptionalString(args, "item_id") is { } rawItemId)
+        {
+            var itemId = ParseItemId(rawItemId);
+            var plan = await apiClient.GetProjectPlanAsync(repo.RepositoryName, cancellationToken);
+            item = plan.Find(i => i.Id == itemId)
+                ?? throw new ArgumentException($"Plan item '{itemId}' is not in this repository's plan. Call msm_get_plan for current ids.");
+        }
+
+        var summary = GetOptionalString(args, "task_description")
+            ?? item?.Title
+            ?? throw new ArgumentException("Provide item_id or task_description.");
+        var files = GetOptionalStringList(args, "planned_files")
+            .Concat(item?.TargetFiles ?? [])
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var overlap = await apiClient.CheckOverlapAsync(
+            new OverlapCheckRequestDto(developerEmail, repo.RepositoryName, repo.Branch, summary, files),
+            cancellationToken);
+
+        var reasons = new List<string>();
+        if (overlap.Status == OverlapStatus.DirectConflict)
+            reasons.Add(overlap.Recommendation);
+        if (item?.Status == PlanItemStatus.Done)
+            reasons.Add("This plan item is already Done.");
+        if (!string.IsNullOrWhiteSpace(item?.AssigneeEmail)
+            && !string.Equals(item.AssigneeEmail, developerEmail, StringComparison.OrdinalIgnoreCase))
+        {
+            reasons.Add($"This plan item is assigned to {item.AssigneeName ?? item.AssigneeEmail}.");
+        }
+
+        if (reasons.Count > 0 && !GetOptionalBool(args, "confirm"))
+        {
+            return new
+            {
+                started = false,
+                reasons,
+                conflicts = ToConflicts(overlap),
+                next = "Tell the developer. Call again with confirm=true only if they agree to continue."
+            };
+        }
+
+        await ClaimTaskAsync(developerEmail, repo.RepositoryName, repo.Branch, summary, files, cancellationToken);
+        if (item is not null)
+        {
+            item = await apiClient.UpdatePlanItemAsync(
+                item.Id,
+                new UpdatePlanItemRequestDto(PlanItemStatus.InProgress, AssigneeEmail: null, LinkedBranch: repo.Branch, LinkedPrUrl: null),
+                cancellationToken);
+        }
+
+        return new
+        {
+            started = true,
+            branch = repo.Branch,
+            item = item is null ? null : ToDetails(item),
+            advice = overlap.HasOverlap ? overlap.Recommendation : null,
+            conflicts = ToConflicts(overlap)
+        };
+    }
+
+    private async Task<object> ClaimTaskAsync(
+        string developerEmail,
+        string repositoryName,
+        string branch,
+        string summary,
+        List<string> files,
+        CancellationToken cancellationToken)
+    {
+        var claim = await apiClient.ClaimTaskAsync(
+            new TaskClaimRequestDto(developerEmail, config.DeveloperName, repositoryName, branch, summary, files),
+            cancellationToken);
+        _startedFiles = files;
+        return new { claimed = claim.Summary, claim.PlannedFiles, claim.ExpiresAtUtc };
+    }
+
+    private async Task<string?> BuildTeamAlertAsync(
+        RepoContext repo,
+        string developerEmail,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var local = await gitInspector.InspectAsync(repoPath, cancellationToken);
+            var files = local.ModifiedFiles.Select(f => f.RelativePath)
+                .Concat(_startedFiles)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Take(100)
+                .ToList();
+            if (files.Count == 0)
+                return null;
+
+            var overlap = await apiClient.CheckOverlapAsync(
+                new OverlapCheckRequestDto(developerEmail, repo.RepositoryName, repo.Branch, "Files being edited", files),
+                cancellationToken);
+
+            // Same-file conflicts only: similar-topic matches on every call would train agents to ignore the alert.
+            var conflicts = overlap.Matches
+                .Where(m => m.Severity == OverlapStatus.DirectConflict)
+                .Select(m => $"{m.DeveloperName ?? m.DeveloperEmail} on '{m.Branch}': {string.Join(", ", m.MatchedFiles)}")
+                .ToList();
+            return conflicts.Count == 0
+                ? null
+                : $"TEAM ALERT: teammates are changing files you are also working on. Tell the developer before editing them. {string.Join("; ", conflicts)}";
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            // The requested tool already succeeded, so a failed extra check must not turn it into an error.
+            await _error.WriteLineAsync($"[msm-mcp] Conflict alert check failed: {ex.Message}");
+            return null;
+        }
+    }
+
+    private static object FilterPlan(List<PlanItemDto> plan, JsonElement args)
+    {
+        if (GetOptionalString(args, "item_id") is { } rawItemId)
+        {
+            var itemId = ParseItemId(rawItemId);
+            return ToDetails(plan.Find(i => i.Id == itemId)
+                ?? throw new ArgumentException($"Plan item '{itemId}' is not in this repository's plan."));
+        }
+
+        var status = GetOptionalString(args, "status") is { } rawStatus ? ParsePlanItemStatus(rawStatus) : (PlanItemStatus?)null;
+        var milestone = GetOptionalString(args, "milestone");
+        var section = GetOptionalString(args, "section");
+        return new
+        {
+            total = plan.Count,
+            done = plan.Count(i => i.Status == PlanItemStatus.Done),
+            items = plan
+                .Where(i => status is null ? i.Status != PlanItemStatus.Done : i.Status == status)
+                .Where(i => milestone is null || string.Equals(i.Milestone, milestone, StringComparison.OrdinalIgnoreCase))
+                .Where(i => section is null || string.Equals(i.Section, section, StringComparison.OrdinalIgnoreCase))
+                .Select(ToSummary)
+                .ToList()
+        };
+    }
+
+    private static object ToSummary(PlanItemDto item) => new
+    {
+        item.Id,
+        item.Title,
+        item.Status,
+        item.Priority,
+        item.Milestone,
+        item.Section,
+        assignee = item.AssigneeName ?? item.AssigneeEmail,
+        branch = item.LinkedBranch,
+        files = item.TargetFiles.Count == 0 ? null : item.TargetFiles
+    };
+
+    private static object ToDetails(PlanItemDto item) => new
+    {
+        item.Id,
+        item.Title,
+        item.Status,
+        item.Priority,
+        item.Milestone,
+        item.Section,
+        item.Description,
+        item.AcceptanceCriteria,
+        assignee = item.AssigneeName ?? item.AssigneeEmail,
+        branch = item.LinkedBranch,
+        pullRequest = item.LinkedPrUrl,
+        files = item.TargetFiles.Count == 0 ? null : item.TargetFiles
+    };
+
+    private static object ToSummary(OverlapCheckResponseDto overlap) => new
+    {
+        overlap.Status,
+        overlap.Recommendation,
+        conflicts = ToConflicts(overlap)
+    };
+
+    private static List<object>? ToConflicts(OverlapCheckResponseDto overlap)
+        => overlap.Matches.Count == 0
+            ? null
+            : overlap.Matches.Select(m => (object)new
+            {
+                m.Severity,
+                developer = m.DeveloperName ?? m.DeveloperEmail,
+                m.Branch,
+                activity = m.ActivityStatus,
+                task = m.ActiveTaskSummary,
+                files = m.MatchedFiles
+            }).ToList();
 
     private async Task<object> SyncPlanAsync(
         string repoRoot,
@@ -385,6 +614,16 @@ public class McpStdioServer(
         }
         return null;
     }
+
+    private static bool GetOptionalBool(JsonElement args, string propertyName)
+        => args.ValueKind == JsonValueKind.Object
+            && args.TryGetProperty(propertyName, out var prop)
+            && prop.ValueKind == JsonValueKind.True;
+
+    private static Guid ParseItemId(string raw)
+        => Guid.TryParse(raw, out var id)
+            ? id
+            : throw new ArgumentException($"Invalid item_id '{raw}'. Use an id from msm_get_plan.");
 
     private static List<string> GetOptionalStringList(JsonElement args, string propertyName)
     {

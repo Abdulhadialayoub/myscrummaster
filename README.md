@@ -130,17 +130,19 @@ The platform uses a **"Lightweight Local CLI/Watcher + Central .NET 10 Backend (
 * **SignalR & API Hardening:** `/hubs/project-brain` requires `[Authorize]`; `FluentValidation`, RFC 7807 `ProblemDetails` (`X-Correlation-Id`), constant-time webhook secret validation, `AllowedOrigins` CORS, and Rate Limiting are enforced.
 
 ### 4.4. AI Agent Integration (MCP `stdio` & Shared Project Plan)
-* **7 Core MCP Tools:**
-  1. `msm_check_overlap`: Checks active file, branch, and task-intent overlaps plus domain synonym matches before writing code.
-  2. `msm_claim_task`: Announces the developer's or agent's active task and target files before the first line is written.
-  3. `msm_get_team_activity`: Lists developers actively working in a repository or specific branch.
-  4. `msm_get_context`: Returns task-relevant active team work, open PRs, and recent commit summaries.
-  5. `msm_get_plan`: Reads shared project plan items (`To Do`, `In Progress`, `In Review`, `Done`), acceptance criteria, and target files.
-  6. `msm_sync_plan`: Sends headings and checklist lines from the repository's `plan.md` to the shared plan. Repeating it updates tasks without duplicating them.
-  7. `msm_update_plan_item`: Updates a plan item's status, linked branch, and PR URL as the agent starts or completes work.
+* **8 Core MCP Tools** (results carry a `TEAM ALERT` when a teammate changes a file you are working on):
+  1. `msm_start_task`: The one call to make before editing. Checks conflicts, announces the work, and moves the plan item to `In Progress`; stops when a teammate is on the same files.
+  2. `msm_check_overlap`: Checks active file, branch, and task-intent overlaps plus domain synonym matches before writing code.
+  3. `msm_claim_task`: Announces the developer's or agent's active task and target files before the first line is written.
+  4. `msm_get_team_activity`: Lists developers actively working in a repository or specific branch.
+  5. `msm_get_context`: Returns task-relevant active team work, open PRs, and recent commit summaries.
+  6. `msm_get_plan`: Reads shared project plan items (`To Do`, `In Progress`, `In Review`, `Done`), acceptance criteria, and target files.
+  7. `msm_sync_plan`: Sends headings and checklist lines from the repository's `plan.md` to the shared plan. Repeating it updates tasks without duplicating them.
+  8. `msm_update_plan_item`: Updates a plan item's status, linked branch, and PR URL as the agent starts or completes work.
 * **`plan.md` format:** `## Milestone: Login`, then `### Backend`, then `- [ ] [High] Login API`. Board progress is never moved backwards by a sync.
 * **`.msm/repository`:** Commit this file (created by `msm init`). It holds the name MSM knows the project by, so renaming the Git remote does not detach it.
-* **`msm init`:** Adds `.cursor/rules/msm.mdc` and `AGENTS.md` to your repository so AI agents consistently call `msm_check_overlap` before editing code.
+* **`msm init`:** Adds or refreshes an MSM section in `AGENTS.md` and `CLAUDE.md` (your own text stays) plus `.cursor/rules/msm.mdc` and `.agents/rules/msm.md`, so AI agents call `msm_start_task` before editing code.
+* **`msm setup`:** Runs `init` and writes the project-level MCP config for Antigravity, Cursor, Claude Code, Codex, and OpenCode 2.x. It lists every change and asks first (`--yes` skips the question), backs up existing files to `~/.msm/backups`, and hides new config files through `.git/info/exclude`.
 * **`mcp-serve`:** Runs an embedded background file watcher alongside the MCP server when launched by your IDE (disable with `--no-watch`). Keeps `stdout` strictly reserved for JSON-RPC 2.0 frames while writing diagnostics to `stderr`.
 
 ---
@@ -308,9 +310,9 @@ Open `http://localhost:5173` to explore the **Landing Page**, and sign in to acc
 * **Overlap & Tasks**, **Azure DevOps Feed** (Webhook + REST Sync + PR links), and **CLI & Tokens (PAT)** management.  
 See [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) for visual language and **GSAP + Lenis + React Bits** animation standards.
 
-### 6. AI Agent MCP Configuration (Antigravity / Cursor / Claude)
+### 6. AI Agent MCP Configuration
 
-After publishing `msm` (or via `msm setup --ide all --repo <path>`), add it to your MCP configuration:
+Run `msm setup --repo <path>` to write it for you. To do it by hand (Antigravity / Cursor / Claude format):
 
 ```json
 {

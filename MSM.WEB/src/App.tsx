@@ -840,7 +840,7 @@ export default function App() {
               Documentation &amp; Architecture Guide
             </h1>
             <p className="mt-2 text-sm text-zinc-400">
-              Quickstart guide, 100% read-only Git privacy guarantee, 7 MCP tools, and CLI reference.
+              Quickstart guide, 100% read-only Git privacy guarantee, 8 MCP tools, and CLI reference.
             </p>
           </div>
           <div data-page-stagger="">

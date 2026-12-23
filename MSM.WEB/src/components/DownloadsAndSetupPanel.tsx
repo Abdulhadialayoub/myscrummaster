@@ -4,7 +4,7 @@ import { api, ApiError } from '../lib/api';
 import type { DownloadInfoDto } from '../lib/types';
 import { SpotlightCard } from './reactbits/SpotlightCard';
 
-type IdeKey = 'antigravity' | 'cursor' | 'claude' | 'codex' | 'all';
+type IdeKey = 'antigravity' | 'cursor' | 'claude' | 'codex' | 'opencode' | 'all';
 type OutputTab = 'quick' | 'steps' | 'config';
 
 export interface DownloadsAndSetupPanelProps {
@@ -102,8 +102,8 @@ export function DownloadsAndSetupPanel({
   > = {
     antigravity: {
       label: 'Antigravity',
-      configPath: '~/.gemini/antigravity/mcp_config.json',
-      rulesPath: '.agent/rules/msm.md & AGENTS.md',
+      configPath: '.agents/mcp_config.json',
+      rulesPath: '.agents/rules/msm.md & AGENTS.md',
       setupCmd: `${normalizedExe} setup --ide antigravity --repo "${normalizedRepo}"`,
       extraNote: 'Restart the Antigravity window after setup.',
       snippet: JSON.stringify(
@@ -121,7 +121,7 @@ export function DownloadsAndSetupPanel({
     },
     cursor: {
       label: 'Cursor',
-      configPath: '.cursor/mcp.json (or ~/.cursor/mcp.json)',
+      configPath: '.cursor/mcp.json',
       rulesPath: '.cursor/rules/msm.mdc',
       setupCmd: `${normalizedExe} setup --ide cursor --repo "${normalizedRepo}"`,
       extraNote: 'msm will appear green and active under Cursor Settings → MCP.',
@@ -140,44 +140,61 @@ export function DownloadsAndSetupPanel({
     },
     claude: {
       label: 'Claude',
-      configPath: 'Claude Code CLI or claude_desktop_config.json',
+      configPath: '.mcp.json',
       rulesPath: 'CLAUDE.md',
       setupCmd: `${normalizedExe} setup --ide claude --repo "${normalizedRepo}"`,
-      extraNote: 'For Claude Code, you can also run the "claude mcp add ..." command.',
-      snippet: `# Claude Code CLI:
-claude mcp add msm -- "${normalizedExe}" mcp-serve --repo "${normalizedRepo}"
-
-# Or claude_desktop_config.json:
-${JSON.stringify(
-  {
-    mcpServers: {
-      'msm': {
-        command: normalizedExe,
-        args: ['mcp-serve', '--repo', normalizedRepo],
-      },
-    },
-  },
-  null,
-  2
-)}`,
+      extraNote: 'Claude Code asks you to approve the msm server the first time it starts in the project.',
+      snippet: JSON.stringify(
+        {
+          mcpServers: {
+            'msm': {
+              command: normalizedExe,
+              args: ['mcp-serve', '--repo', normalizedRepo],
+            },
+          },
+        },
+        null,
+        2
+      ),
     },
     codex: {
-      label: 'Codex / VS Code',
-      configPath: '~/.codex/config.toml (or .vscode/mcp.json)',
+      label: 'Codex',
+      configPath: '.codex/config.toml',
       rulesPath: 'AGENTS.md',
       setupCmd: `${normalizedExe} setup --ide codex --repo "${normalizedRepo}"`,
-      extraNote: 'Directly compatible with Codex CLI and VS Code MCP mode.',
-      snippet: `# ~/.codex/config.toml
+      extraNote: 'Codex loads project settings only in projects you marked as trusted.',
+      snippet: `# .codex/config.toml
 [mcp_servers.msm]
 command = ${JSON.stringify(normalizedExe)}
 args = ["mcp-serve", "--repo", ${JSON.stringify(normalizedRepo)}]`,
     },
+    opencode: {
+      label: 'OpenCode',
+      configPath: 'opencode.json',
+      rulesPath: 'AGENTS.md',
+      setupCmd: `${normalizedExe} setup --ide opencode --repo "${normalizedRepo}"`,
+      extraNote: 'Uses the OpenCode 2.x format (mcp.servers).',
+      snippet: JSON.stringify(
+        {
+          mcp: {
+            servers: {
+              msm: {
+                type: 'local',
+                command: [normalizedExe, 'mcp-serve', '--repo', normalizedRepo],
+              },
+            },
+          },
+        },
+        null,
+        2
+      ),
+    },
     all: {
       label: 'All',
-      configPath: 'Antigravity · Cursor · Claude · Codex',
-      rulesPath: '.agent/rules + .cursor/rules + AGENTS.md + CLAUDE.md',
+      configPath: 'Antigravity · Cursor · Claude · Codex · OpenCode',
+      rulesPath: '.agents/rules + .cursor/rules + AGENTS.md + CLAUDE.md',
       setupCmd: `${normalizedExe} setup --ide all --repo "${normalizedRepo}"`,
-      extraNote: 'Writes configuration files for all supported IDEs at once.',
+      extraNote: 'Shows every change and asks before writing. The snippet shown here fits Antigravity, Cursor, and Claude.',
       snippet: JSON.stringify(
         {
           mcpServers: {
@@ -205,13 +222,6 @@ args = ["mcp-serve", "--repo", ${JSON.stringify(normalizedRepo)}]`,
     '',
     `# 3. Write ${activeIde.label} MCP config and agent rules:`,
     activeIde.setupCmd,
-    ...(selectedIde === 'claude'
-      ? [
-          '',
-          `# (Optional) Register with Claude Code CLI:`,
-          `claude mcp add msm -- "${normalizedExe}" mcp-serve --repo "${normalizedRepo}"`,
-        ]
-      : []),
   ].join('\n');
 
   const steps = [
@@ -279,7 +289,7 @@ args = ["mcp-serve", "--repo", ${JSON.stringify(normalizedRepo)}]`,
               Runs standalone even on machines without the .NET SDK installed. Sends only local{' '}
               <code className="font-mono text-zinc-300">.git/HEAD</code> and{' '}
               <code className="font-mono text-zinc-300">git diff --numstat</code> metadata to the
-              server and exposes 7 MCP tools to your AI agent.
+              server and exposes 8 MCP tools to your AI agent.
             </p>
           </div>
 

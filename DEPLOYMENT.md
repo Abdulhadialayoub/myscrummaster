@@ -122,7 +122,7 @@ msm login --server https://brain.company.com --token msm_pat_...
 msm setup --ide all --repo C:\projects\CompanyRepo
 ```
 
-Supported IDE flags: `--ide antigravity`, `--ide cursor`, `--ide claude`, `--ide codex`, `--ide all`.
+Supported IDE flags: `--ide antigravity`, `--ide cursor`, `--ide claude`, `--ide codex`, `--ide opencode`, `--ide all`.
 
 ---
 

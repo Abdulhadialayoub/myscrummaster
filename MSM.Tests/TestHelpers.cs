@@ -60,8 +60,13 @@ internal sealed class FakeBrainApiClient : IBrainApiClient
         return Task.FromResult(OverlapResponse);
     }
 
+    public TaskClaimRequestDto? LastClaim { get; private set; }
+    public List<PlanItemDto> Plan { get; set; } = [];
+
     public Task<TaskClaimResponseDto> ClaimTaskAsync(TaskClaimRequestDto request, CancellationToken cancellationToken = default)
-        => Task.FromResult(new TaskClaimResponseDto(
+    {
+        LastClaim = request;
+        return Task.FromResult(new TaskClaimResponseDto(
             Guid.NewGuid(),
             request.DeveloperEmail,
             request.DeveloperName,
@@ -71,6 +76,7 @@ internal sealed class FakeBrainApiClient : IBrainApiClient
             request.PlannedFiles,
             DateTime.UtcNow,
             DateTime.UtcNow.AddHours(8)));
+    }
 
     public Task<TeamActivityResponseDto> GetTeamActivityAsync(string? repository, string? branch, CancellationToken cancellationToken = default)
         => Task.FromResult(new TeamActivityResponseDto(repository, DateTime.UtcNow, []));
@@ -79,7 +85,7 @@ internal sealed class FakeBrainApiClient : IBrainApiClient
         => Task.FromResult(new ContextResponseDto(request.RepositoryName, request.Query, [], []));
 
     public Task<List<PlanItemDto>> GetProjectPlanAsync(string repository, CancellationToken cancellationToken = default)
-        => Task.FromResult(new List<PlanItemDto>());
+        => Task.FromResult(Plan);
 
     public string? LastSyncedMarkdown { get; private set; }
 

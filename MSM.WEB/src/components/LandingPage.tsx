@@ -35,7 +35,7 @@ const GITHUB_REPO_URL = 'https://github.com/Abdulhadialayoub/myscrummaster';
 
 const ENGINEERING_PILLS = [
   { label: 'Zero Source Code Transmitted', accent: true },
-  { label: '7 MCP stdio Tools', accent: false },
+  { label: '8 MCP stdio Tools', accent: false },
   { label: '.NET 10 + SignalR', accent: false },
   { label: 'React 19 + Vite 6', accent: false },
   { label: 'MIT Open Source', accent: false },
@@ -278,14 +278,14 @@ export function LandingPage({
                 One-Command MCP Setup
               </div>
               <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">
-                First-class support for Antigravity, Cursor, Claude Code, and Codex
+                First-class support for Antigravity, Cursor, Claude Code, Codex, and OpenCode
               </p>
             </SpotlightCard>
 
             <SpotlightCard className="p-5 sm:p-6">
               <div className="flex items-baseline gap-1.5 tabular-nums">
                 <span className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
-                  <CountUp value={6} />
+                  <CountUp value={8} />
                 </span>
                 <span className="text-sm font-medium text-zinc-400">tools</span>
               </div>
@@ -448,7 +448,7 @@ export function LandingPage({
               <h3 className="mt-1.5 text-sm font-semibold text-zinc-100">Install &amp; Connect IDE</h3>
               <p className="mt-2 text-xs leading-relaxed text-zinc-400">
                 Run <code className="font-mono text-zinc-300">install.ps1</code> from the Download
-                page, then wire up Antigravity, Cursor, Claude, or Codex with{' '}
+                page, then wire up Antigravity, Cursor, Claude, Codex, or OpenCode with{' '}
                 <code className="font-mono text-zinc-300">msm setup --ide all</code>.
               </p>
             </SpotlightCard>

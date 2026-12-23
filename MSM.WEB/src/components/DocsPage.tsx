@@ -235,24 +235,30 @@ msm setup --ide all --repo .`}</pre>
           <SpotlightCard className="p-6">
             <div className="flex items-center gap-2 text-sm font-semibold text-zinc-100">
               <Bot className="h-4 w-4 text-zinc-400" />
-              7 Core MCP Tools (JSON-RPC 2.0 `stdio`)
+              8 Core MCP Tools (JSON-RPC 2.0 `stdio`)
             </div>
             <p className="mt-1.5 text-xs text-zinc-400">
-              Antigravity, Cursor, Claude, and Codex automatically discover the following 7 tools via{' '}
+              Antigravity, Cursor, Claude, Codex, and OpenCode automatically discover the following 8 tools via{' '}
               <code className="font-mono text-zinc-200">msm mcp-serve</code>.
             </p>
 
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
               {[
                 {
+                  name: 'msm_start_task',
+                  when: 'First, before editing any code',
+                  params: 'item_id or task_description, planned_files[], confirm',
+                  desc: 'Checks for conflicts, announces the work, and moves the plan card to InProgress in one step. Stops and asks when a teammate is on the same files.',
+                },
+                {
                   name: 'msm_check_overlap',
-                  when: 'Before starting any new task or feature',
+                  when: 'Exploring an idea without starting it',
                   params: 'task_description, planned_files[], branch',
                   desc: 'Runs 3-layer overlap analysis (direct file match, keyword/semantic matching, and branch/history) and returns Clear / Related / InProgress / DirectConflict.',
                 },
                 {
                   name: 'msm_claim_task',
-                  when: 'When claiming work after overlap is clear',
+                  when: 'Announcing work without a conflict check',
                   params: 'summary, planned_files[], branch',
                   desc: 'Broadcasts your intent and target files to the team before the first line is written, pushing instant updates over SignalR.',
                 },
@@ -271,7 +277,7 @@ msm setup --ide all --repo .`}</pre>
                 {
                   name: 'msm_get_plan',
                   when: 'Picking a task from the sprint / backlog',
-                  params: 'status_filter (optional)',
+                  params: 'item_id, status, milestone, section (all optional)',
                   desc: 'Reads shared Project Plan (Kanban) cards, acceptance criteria, and target files from the Dashboard.',
                 },
                 {
@@ -324,7 +330,7 @@ msm setup --ide all --repo .`}</pre>
                   desc: 'Displays the detected Git repository name, active branch, and staged/unstaged changes locally.',
                 },
                 {
-                  cmd: 'msm setup --ide antigravity|cursor|claude|codex|all --repo .',
+                  cmd: 'msm setup --ide antigravity|cursor|claude|codex|opencode|all --repo .',
                   desc: 'Writes both the MCP server config and mandatory agent overlap-check rules for the selected IDE(s).',
                 },
                 {

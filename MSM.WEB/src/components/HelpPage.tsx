@@ -41,7 +41,7 @@ const FAQ_ITEMS: FaqItem[] = [
     category: 'AI Agents & MCP',
     question: 'Antigravity / Cursor / Claude doesn’t see MCP tools (msm_check_overlap). What should I do?',
     answer:
-      'After running msm setup --ide antigravity|cursor|claude|codex|all, fully quit and reopen your IDE. If msm.exe is not in PATH, specify the full path to msm.exe in the MCP JSON command field.',
+      'After running msm setup --ide antigravity|cursor|claude|codex|opencode|all, fully quit and reopen your IDE. If msm.exe is not in PATH, specify the full path to msm.exe in the MCP JSON command field.',
     tip: 'msm setup --ide all --repo C:/path/to/your-repo',
   },
   {

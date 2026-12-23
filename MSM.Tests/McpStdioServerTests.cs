@@ -74,6 +74,7 @@ public class McpStdioServerTests
             .ToList();
         Assert.Equal(
             [
+                "msm_start_task",
                 "msm_check_overlap",
                 "msm_claim_task",
                 "msm_get_team_activity",
@@ -87,9 +88,48 @@ public class McpStdioServerTests
         using var callDoc = JsonDocument.Parse(lines[2]);
         Assert.False(callDoc.RootElement.GetProperty("result").GetProperty("isError").GetBoolean());
         var textPayload = callDoc.RootElement.GetProperty("result").GetProperty("content")[0].GetProperty("text").GetString();
-        Assert.Contains("abdulhadi@company.com", textPayload);
+        Assert.Contains("\"developer\":\"Abdulhadi\"", textPayload);
+        Assert.Contains("\"status\":\"InProgress\"", textPayload);
         Assert.Equal("mehmet@company.com", fakeClient.LastOverlapRequest?.RequesterEmail);
         Assert.Equal("MyScrumMasterApi", fakeClient.LastOverlapRequest?.RepositoryName);
+    }
+
+    [Fact]
+    public async Task StartTask_StopsOnConflictUntilConfirmed_ThenAlertsOnLaterCalls()
+    {
+        var item = new PlanItemDto(
+            Guid.NewGuid(), Guid.NewGuid(), "shop", "Login API", null, "Returns a JWT", PlanItemStatus.Todo, "High",
+            null, null, null, null, ["Services/AuthService.cs"], DateTime.UtcNow, DateTime.UtcNow);
+        var client = new FakeBrainApiClient { Plan = [item, item with { Id = Guid.NewGuid(), Title = "Old", Status = PlanItemStatus.Done }] };
+        var git = new FakeGitInspector(new RepoContext("C:/repo", "shop", "feature/login", []));
+        var server = new McpStdioServer(".", new CliConfig { DeveloperEmail = "me@company.com" }, git, client, error: new StringWriter());
+
+        async Task<string> CallAsync(string tool, string args)
+        {
+            using var doc = JsonDocument.Parse($$$"""{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"{{{tool}}}","arguments":{{{args}}}}}""");
+            using var response = JsonDocument.Parse((await server.HandleMessageAsync(doc.RootElement))!);
+            return string.Join("\n", response.RootElement.GetProperty("result").GetProperty("content")
+                .EnumerateArray().Select(c => c.GetProperty("text").GetString()));
+        }
+
+        var plan = await CallAsync("msm_get_plan", "{}");
+        Assert.Contains("Login API", plan);
+        Assert.Contains("\"done\":1", plan);
+        Assert.DoesNotContain("Old", plan);
+        Assert.DoesNotContain("TEAM ALERT", plan);
+
+        client.OverlapResponse = new OverlapCheckResponseDto(true, OverlapStatus.DirectConflict,
+            [new OverlapMatchDto("ali@company.com", "Ali", "feature/x", ActivityStatus.Active, OverlapStatus.DirectConflict,
+                0.95, ["Services/AuthService.cs"], null, DateTime.UtcNow)],
+            "Ali is on the same file.");
+
+        Assert.Contains("\"started\":false", await CallAsync("msm_start_task", $$"""{"item_id":"{{item.Id}}"}"""));
+        Assert.Null(client.LastClaim);
+
+        Assert.Contains("\"started\":true", await CallAsync("msm_start_task", $$"""{"item_id":"{{item.Id}}","confirm":true}"""));
+        Assert.Equal(["Services/AuthService.cs"], client.LastClaim!.PlannedFiles);
+
+        Assert.Contains("TEAM ALERT", await CallAsync("msm_get_plan", "{}"));
     }
 
     [Fact]
