@@ -145,6 +145,30 @@ internal sealed class TrayApplicationContext : ApplicationContext
             await RefreshAsync();
         }, null);
 
+    private void OnTaskAssigned(TaskAssignedDto task)
+        => NotifyLive($"{task.ProjectName}: {task.AssignedBy} gave you a task", task.Title);
+
+    private void OnMessage(ProjectMessageDto message)
+    {
+        if (string.Equals(message.AuthorEmail, _config.DeveloperEmail, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        var author = message.AuthorName ?? message.AuthorEmail;
+        NotifyLive(
+            message.PlanItemTitle is null ? $"{message.ProjectName}: message from {author}" : $"{author} on {message.PlanItemTitle}",
+            message.Text);
+    }
+
+    private void NotifyLive(string title, string text)
+        => _uiContext.Post(_ =>
+        {
+            if (_isDisposed)
+                return;
+            if (_soundItem.Checked)
+                SystemSounds.Asterisk.Play();
+            Notify(title, text, ToolTipIcon.Info, () => OpenInBrowser(_config.ServerUrl));
+        }, null);
+
     private async Task RefreshAsync()
     {
         if (_isDisposed)
@@ -350,7 +374,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
         var api = new MsmApiClient(http, _config);
         _planChanged = true;
-        return _session = new Session(key, http, api, new LiveUpdatesClient(_config, OnLiveChange), new RepositoryWatchers(_config, api), new TeamDigest(_config.DeveloperEmail));
+        return _session = new Session(key, http, api, new LiveUpdatesClient(_config, OnLiveChange, OnTaskAssigned, OnMessage), new RepositoryWatchers(_config, api), new TeamDigest(_config.DeveloperEmail));
     }
 
     private void CloseSession()

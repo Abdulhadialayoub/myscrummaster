@@ -50,6 +50,7 @@ Register new services in `MSM.UI/Program.cs`. Validators are registered automati
 | Need | Use |
 | :--- | :--- |
 | Is this user in the project? | `ProjectMembershipHelper.FindActiveMember` |
+| Load a project only if this user may use it | `IProjectRepository.EnsureAccessAsync` (in `ProjectMembershipHelper`) |
 | Normalize a path, shorten text, compare words | `PathAndTextHelper` |
 | Read Azure DevOps JSON | `AzureDevOpsJsonHelper` |
 | Turn a stored event into a DTO | `RepositoryEventMapper.ToContextItem` |

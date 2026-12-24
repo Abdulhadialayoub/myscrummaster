@@ -9,4 +9,6 @@ public interface ITeamNotificationPublisher
     Task PublishDevOpsEventAsync(ContextItemDto item, string repositoryName, CancellationToken cancellationToken = default);
     Task PublishPlanItemUpdatedAsync(PlanItemDto item, CancellationToken cancellationToken = default);
     Task PublishMemberJoinedAsync(ProjectMemberEventDto memberEvent, CancellationToken cancellationToken = default);
+    Task PublishTaskAssignedAsync(TaskAssignedDto assignment, Guid assigneeId, CancellationToken cancellationToken = default);
+    Task PublishMessagePostedAsync(ProjectMessageDto message, IReadOnlyCollection<Guid> readerIds, CancellationToken cancellationToken = default);
 }

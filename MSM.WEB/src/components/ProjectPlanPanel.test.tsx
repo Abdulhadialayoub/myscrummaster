@@ -16,6 +16,7 @@ function renderPlan(routes: Parameters<typeof mockApi>[0] = {}) {
       projectId="p1"
       items={[login, planItem({ title: 'Invoice PDF' })]}
       onRefresh={onRefresh}
+      messagesKey=""
       onNotify={onNotify}
     />
   );

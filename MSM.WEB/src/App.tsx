@@ -21,6 +21,7 @@ import { ProjectMapPanel } from './components/ProjectMapPanel';
 import { ProjectPlanPanel } from './components/ProjectPlanPanel';
 import { ProjectsPanel } from './components/ProjectsPanel';
 import { PublicPages } from './components/PublicPages';
+import { TeamChatPanel } from './components/TeamChatPanel';
 import { TokensPanel } from './components/TokensPanel';
 import { AuroraBackground } from './components/reactbits/AuroraBackground';
 import { ToastStack, type ToastItem } from './components/reactbits/ToastStack';
@@ -384,6 +385,7 @@ export default function App() {
     }
   }, [token, loadsProjectData, projectsLoaded, loadDashboardData]);
 
+  const [latestMessageId, setLatestMessageId] = useState('');
   const hubState = useLiveUpdates({
     token,
     user,
@@ -397,8 +399,12 @@ export default function App() {
     setPlanItems,
     reloadDashboard: loadDashboardData,
     reloadProjects: loadProjects,
+    onMessage: (message) => setLatestMessageId(message.id),
+    isReading: (message) =>
+      view === 'dashboard' && activeTab === 'chat' && !message.planItemId && message.projectId === selectedProjectId,
     notify,
   });
+  const messagesKey = `${hubState}:${latestMessageId}`;
 
   useTeamAlerts({
     token,
@@ -664,7 +670,16 @@ export default function App() {
                 items={planItems}
                 loading={loadingData || loadingPlan}
                 onRefresh={() => void loadPlanItems()}
+                messagesKey={messagesKey}
                 onNotify={notify}
+              />
+            )}
+            {resolvedTab === 'chat' && (
+              <TeamChatPanel
+                token={token}
+                projectId={selectedProjectId}
+                projectName={selectedProject?.name}
+                refreshKey={messagesKey}
               />
             )}
             {resolvedTab === 'map' && (

@@ -45,6 +45,11 @@ public class AdminController(
         return Ok(await retentionService.UpdateAsync(request.Hours, cancellationToken));
     }
 
+    [HttpPost("activity-cleanup")]
+    [EndpointSummary("Delete old activity now instead of at the next hourly run")]
+    public async Task<ActionResult<ActivityCleanupResultDto>> DeleteOldActivity(CancellationToken cancellationToken)
+        => Ok(new ActivityCleanupResultDto(await retentionService.DeleteOldActivityAsync(cancellationToken)));
+
     [HttpPatch("users/{id:guid}/role")]
     [EndpointSummary("Change a user's global role")]
     public async Task<ActionResult<AdminUserSummaryDto>> UpdateUserRole(

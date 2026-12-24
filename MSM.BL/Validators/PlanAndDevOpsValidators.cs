@@ -101,3 +101,11 @@ public class AzureDevOpsConfigRequestValidator : AbstractValidator<AzureDevOpsCo
             .MaximumLength(200);
     }
 }
+
+public class PostMessageRequestValidator : AbstractValidator<PostMessageRequestDto>
+{
+    public PostMessageRequestValidator()
+    {
+        RuleFor(x => x.Text).NotEmpty().MaximumLength(2000);
+    }
+}

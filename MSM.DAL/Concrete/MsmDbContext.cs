@@ -11,6 +11,7 @@ public class MsmDbContext(DbContextOptions<MsmDbContext> options) : DbContext(op
     public DbSet<ProjectEntity> Projects => Set<ProjectEntity>();
     public DbSet<ProjectMemberEntity> ProjectMembers => Set<ProjectMemberEntity>();
     public DbSet<ProjectPlanItemEntity> ProjectPlanItems => Set<ProjectPlanItemEntity>();
+    public DbSet<ProjectMessageEntity> ProjectMessages => Set<ProjectMessageEntity>();
     public DbSet<RepositoryActivityEventEntity> RepositoryActivityEvents => Set<RepositoryActivityEventEntity>();
     public DbSet<TaskClaimEntity> TaskClaims => Set<TaskClaimEntity>();
     public DbSet<ArchitecturalMemoryEntity> ArchitecturalMemories => Set<ArchitecturalMemoryEntity>();
@@ -108,6 +109,16 @@ public class MsmDbContext(DbContextOptions<MsmDbContext> options) : DbContext(op
             entity.Property(e => e.TargetFilesJson).IsRequired();
             entity.HasIndex(e => new { e.ProjectId, e.Status });
             entity.HasIndex(e => e.RepositoryName);
+        });
+
+        modelBuilder.Entity<ProjectMessageEntity>(entity =>
+        {
+            entity.ToTable("project_messages");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.AuthorEmail).HasMaxLength(320).IsRequired();
+            entity.Property(e => e.AuthorName).HasMaxLength(200);
+            entity.Property(e => e.Text).HasMaxLength(2000).IsRequired();
+            entity.HasIndex(e => new { e.ProjectId, e.PlanItemId, e.CreatedAtUtc });
         });
 
         modelBuilder.Entity<RepositoryActivityEventEntity>(entity =>

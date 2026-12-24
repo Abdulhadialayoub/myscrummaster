@@ -287,7 +287,7 @@ args = ["mcp-serve", "--repo", ${JSON.stringify(normalizedRepo)}]`,
               Runs standalone even on machines without the .NET SDK installed. Sends only local{' '}
               <code className="font-mono text-zinc-300">.git/HEAD</code> and{' '}
               <code className="font-mono text-zinc-300">git diff --numstat</code> metadata to the
-              server and exposes 11 MCP tools to your AI agent.
+              server and gives the MSM tools (MCP) to your AI agent.
             </p>
           </div>
 

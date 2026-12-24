@@ -39,3 +39,5 @@ public sealed record CreatedUserDto(AdminUserSummaryDto User, string TemporaryPa
 
 /// <summary>How long commits, pull requests and task claims are kept. 0 keeps them forever.</summary>
 public sealed record ActivityRetentionDto(int Hours);
+
+public sealed record ActivityCleanupResultDto(int Deleted);

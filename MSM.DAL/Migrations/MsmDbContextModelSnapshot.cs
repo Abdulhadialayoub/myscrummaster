@@ -335,6 +335,42 @@ namespace MSM.DAL.Migrations
                     b.ToTable("project_members", (string)null);
                 });
 
+            modelBuilder.Entity("MSM.DAL.Entities.ProjectMessageEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AuthorEmail")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)");
+
+                    b.Property<string>("AuthorName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("PlanItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectId", "PlanItemId", "CreatedAtUtc");
+
+                    b.ToTable("project_messages", (string)null);
+                });
+
             modelBuilder.Entity("MSM.DAL.Entities.ProjectPlanItemEntity", b =>
                 {
                     b.Property<Guid>("Id")

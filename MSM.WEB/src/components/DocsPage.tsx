@@ -14,6 +14,7 @@ import {
   Terminal,
 } from 'lucide-react';
 import { AGENTS, AgentIcon } from './AgentIcon';
+import { MCP_TOOL_GROUPS } from './docs/mcpTools';
 import { SpotlightCard } from './reactbits/SpotlightCard';
 import { serverOrigin } from '../lib/serverUrl';
 
@@ -281,10 +282,10 @@ msm setup --ide all --repo . --server ${serverOrigin}`}</pre>
           <SpotlightCard className="p-6">
             <div className="flex items-center gap-2 text-sm font-semibold text-zinc-100">
               <Bot className="h-4 w-4 text-zinc-400" />
-              8 Core MCP Tools (JSON-RPC 2.0 `stdio`)
+              AI Agent Tools (MCP)
             </div>
             <p className="mt-1.5 text-xs text-zinc-400">
-              These agents automatically discover the following 11 tools via{' '}
+              These agents find the tools below by themselves via{' '}
               <code className="font-mono text-zinc-200">msm mcp-serve</code>:
             </p>
             <ul className="mt-3 flex flex-wrap gap-2">
@@ -299,88 +300,35 @@ msm setup --ide all --repo . --server ${serverOrigin}`}</pre>
               ))}
             </ul>
 
-            <div className="mt-5 grid gap-3 sm:grid-cols-2">
-              {[
-                {
-                  name: 'msm_start_task',
-                  when: 'First, before editing any code',
-                  params: 'item_id or task_description, planned_files[], confirm',
-                  desc: 'Checks for conflicts, announces the work, and moves the plan card to InProgress in one step. Stops and asks when a teammate is on the same files.',
-                },
-                {
-                  name: 'msm_check_overlap',
-                  when: 'Exploring an idea without starting it',
-                  params: 'task_description, planned_files[], branch',
-                  desc: 'Runs 3-layer overlap analysis (direct file match, similar task wording, and branch/history) and returns Clear / Related / InProgress / DirectConflict.',
-                },
-                {
-                  name: 'msm_claim_task',
-                  when: 'Announcing work without a conflict check',
-                  params: 'summary, planned_files[], branch',
-                  desc: 'Broadcasts your intent and target files to the team before the first line is written, pushing instant updates over SignalR.',
-                },
-                {
-                  name: 'msm_get_team_activity',
-                  when: 'Checking who is working on what right now',
-                  params: 'branch (optional)',
-                  desc: 'Lists every teammate’s touched files along with live Active / Idle / Stale status.',
-                },
-                {
-                  name: 'msm_get_context',
-                  when: 'Understanding recent architecture changes & PRs',
-                  params: 'query, max_items',
-                  desc: 'Returns token-efficient summaries of relevant pushes, Pull Requests, and active team context without scanning the whole repo.',
-                },
-                {
-                  name: 'msm_get_plan',
-                  when: 'Picking a task from the sprint / backlog',
-                  params: 'item_id, status, milestone, section (all optional)',
-                  desc: 'Reads shared Project Plan (Kanban) cards, acceptance criteria, and target files from the Dashboard.',
-                },
-                {
-                  name: 'msm_sync_plan',
-                  when: 'Sharing an approved plan.md with the team',
-                  params: 'path (optional, default plan.md)',
-                  desc: 'Sends only headings and checklist lines. Repeating it updates tasks and never duplicates or deletes them.',
-                },
-                {
-                  name: 'msm_update_plan_item',
-                  when: 'Starting, reviewing, completing, or editing a task',
-                  params: 'item_id, status, title, description, assignee_email, linked_branch, linked_pr_url',
-                  desc: 'Moves a plan card to InProgress / InReview / Done or edits it, and updates the board in real time. Only the fields you pass change.',
-                },
-                {
-                  name: 'msm_add_plan_item',
-                  when: 'Adding one task to the plan',
-                  params: 'title, description, priority, milestone, section, assignee_email, target_files[]',
-                  desc: 'Adds a single card to the shared plan. For a whole plan, use msm_sync_plan.',
-                },
-                {
-                  name: 'msm_list_projects',
-                  when: 'Checking which projects you belong to',
-                  params: 'none',
-                  desc: 'Lists your projects with your role, and marks the one linked to the open repository.',
-                },
-                {
-                  name: 'msm_create_project',
-                  when: 'Starting a project for a new repository',
-                  params: 'name, description (optional)',
-                  desc: 'Creates the project with you as its owner and returns the invite code for your teammates.',
-                },
-              ].map((tool) => (
-                <div
-                  key={tool.name}
-                  className="rounded-xl border border-white/[0.07] bg-[#09090B] p-4 text-xs"
-                >
-                  <code className="font-mono text-sm font-medium text-zinc-100">{tool.name}</code>
-                  <div className="mt-1 text-[11px] text-zinc-500">When: {tool.when}</div>
-                  <div className="mt-2 rounded border border-white/[0.06] bg-[#111113] px-2 py-1 font-mono text-[10px] text-zinc-400">
-                    {tool.params}
-                  </div>
-                  <p className="mt-2 leading-relaxed text-zinc-400">{tool.desc}</p>
+            <p className="mt-4 text-xs leading-relaxed text-zinc-400">
+              You do not need to remember them: ask in your own words. The agent learns the tools from the{' '}
+              <code className="font-mono text-zinc-200">msm</code> server when it connects, and the rules that{' '}
+              <code className="font-mono text-zinc-200">msm setup</code> adds to{' '}
+              <code className="font-mono text-zinc-200">AGENTS.md</code> and{' '}
+              <code className="font-mono text-zinc-200">CLAUDE.md</code> tell it when to use them.
+            </p>
+
+            {MCP_TOOL_GROUPS.map((group) => (
+              <section key={group.title} className="mt-6">
+                <h3 className="text-sm font-medium text-zinc-100">{group.title}</h3>
+                <p className="mt-0.5 text-xs text-zinc-400">{group.purpose}</p>
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  {group.tools.map((tool) => (
+                    <div
+                      key={tool.name}
+                      className="min-w-0 rounded-xl border border-white/[0.07] bg-[#09090B] p-4 text-xs"
+                    >
+                      <code className="font-mono text-sm font-medium break-words text-zinc-100">{tool.name}</code>
+                      <div className="mt-1 text-[11px] text-zinc-400">When: {tool.when}</div>
+                      <div className="mt-2 rounded border border-white/[0.06] bg-[#111113] px-2 py-1 font-mono text-[10px] break-words text-zinc-400">
+                        {tool.params}
+                      </div>
+                      <p className="mt-2 leading-relaxed text-zinc-400">{tool.desc}</p>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
+              </section>
+            ))}
           </SpotlightCard>
         )}
 

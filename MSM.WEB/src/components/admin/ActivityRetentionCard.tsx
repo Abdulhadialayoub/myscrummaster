@@ -14,6 +14,7 @@ const CHOICES = [24, 72, 168, 720, 0];
 export function ActivityRetentionCard({ token, onNotify }: { token: string; onNotify?: NotifyFn }) {
   const [saved, setSaved] = useState<number | null>(null);
   const [pending, setPending] = useState<number | null>(null);
+  const [confirmNow, setConfirmNow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -43,7 +44,21 @@ export function ActivityRetentionCard({ token, onNotify }: { token: string; onNo
     }
   }
 
+  async function deleteNow() {
+    setBusy(true);
+    try {
+      const { deleted } = await api.deleteOldActivity(token);
+      onNotify?.(deleted === 0 ? 'There was no old activity to delete.' : `Old activity deleted: ${deleted}.`, 'success');
+    } catch (err) {
+      onNotify?.(err instanceof ApiError ? err.message : 'Old activity could not be deleted.', 'error');
+    } finally {
+      setBusy(false);
+      setConfirmNow(false);
+    }
+  }
+
   function choose(hours: number) {
+    setConfirmNow(false);
     if (hours === saved) {
       setPending(null);
     } else if (hours !== 0 && (saved === 0 || hours < (saved ?? 0))) {
@@ -60,12 +75,12 @@ export function ActivityRetentionCard({ token, onNotify }: { token: string; onNo
     <section aria-label="Activity Cleanup" className="rounded-xl border border-white/[0.08] bg-[#111113] text-xs">
       <h2 className="flex items-center gap-2 border-b border-white/[0.06] px-5 py-3.5 text-sm font-medium text-zinc-100">
         <History className="h-4 w-4 text-zinc-400" />
-        Activity Cleanup
+        System Settings · Activity Cleanup
       </h2>
       <div className="space-y-3 px-5 py-3.5">
         <p className="leading-relaxed text-zinc-400">
-          Commits, pull requests and finished task claims older than this are deleted every hour. Accounts, projects and
-          plans always stay.
+          Commits, pull requests and finished task claims older than this are deleted every hour. Accounts, projects,
+          plans and messages always stay.
         </p>
         {error ? (
           <div role="alert" className="flex flex-wrap items-center justify-between gap-2 text-red-400">
@@ -88,6 +103,28 @@ export function ActivityRetentionCard({ token, onNotify }: { token: string; onNo
             disabled={busy}
             onChange={(value) => choose(Number(value))}
           />
+        )}
+        {!!saved && pending === null && !confirmNow && (
+          <button
+            type="button"
+            onClick={() => setConfirmNow(true)}
+            className="rounded-lg border border-white/[0.10] bg-white/[0.03] px-3 py-1.5 font-medium text-zinc-200 transition hover:bg-white/[0.07]"
+          >
+            Clean Up Now
+          </button>
+        )}
+        {confirmNow && saved !== null && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-500/20 bg-red-500/[0.05] px-3 py-2.5">
+            <p className="min-w-0 flex-1 basis-48 text-zinc-300">
+              Delete activity older than {label(saved)} in every project now? This cannot be undone.
+            </p>
+            <ConfirmButtons
+              label="Delete Now"
+              busy={busy}
+              onConfirm={() => void deleteNow()}
+              onCancel={() => setConfirmNow(false)}
+            />
+          </div>
         )}
         {pending !== null && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-500/20 bg-red-500/[0.05] px-3 py-2.5">

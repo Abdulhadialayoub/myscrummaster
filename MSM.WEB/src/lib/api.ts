@@ -15,6 +15,7 @@ import type {
   PatSummaryDto,
   PlanItemDto,
   ProjectDetailDto,
+  ProjectMessageDto,
   ProjectMemberDto,
   ProjectSummaryDto,
   TaskClaimResponseDto,
@@ -440,6 +441,18 @@ export const api = {
     });
   },
 
+  getMessages(token: string, projectId: string, planItemId?: string) {
+    const query = planItemId ? `?planItemId=${planItemId}` : '';
+    return requestJson<ProjectMessageDto[]>(`/api/projects/${projectId}/messages${query}`, token);
+  },
+
+  postMessage(token: string, projectId: string, text: string, planItemId?: string) {
+    return requestJson<ProjectMessageDto>(`/api/projects/${projectId}/messages`, token, {
+      method: 'POST',
+      body: JSON.stringify({ text, planItemId }),
+    });
+  },
+
   updatePlanItem(
     token: string,
     projectId: string,
@@ -482,6 +495,11 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify({ hours }),
     });
+  },
+
+  /** Deletes old activity now instead of at the next hourly run. */
+  deleteOldActivity(token: string) {
+    return requestJson<{ deleted: number }>('/api/admin/activity-cleanup', token, { method: 'POST' });
   },
 
   updateUserRole(token: string, userId: string, role: string) {

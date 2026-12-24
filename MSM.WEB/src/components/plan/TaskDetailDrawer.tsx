@@ -8,6 +8,7 @@ import {
   type PlanItemDto,
   type ProjectMemberDto,
 } from '../../lib/types';
+import { MessageThread } from '../messages/MessageThread';
 import { CustomSelect } from '../reactbits/CustomSelect';
 import { SlideOverDrawer } from '../reactbits/SlideOverDrawer';
 import { buildMemberSelectOptions, PLAN_COLUMNS, type PlanColumn } from './planShared';
@@ -21,6 +22,7 @@ interface TaskDetailDrawerProps {
   onClose: () => void;
   onStatusChanged: (itemId: string, status: PlanColumn['statusValue']) => void;
   onRefresh: () => void;
+  messagesKey: string;
   onNotify?: NotifyFn;
 }
 
@@ -32,6 +34,7 @@ export function TaskDetailDrawer({
   onClose,
   onStatusChanged,
   onRefresh,
+  messagesKey,
   onNotify,
 }: TaskDetailDrawerProps) {
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -207,6 +210,19 @@ export function TaskDetailDrawer({
               </div>
             </div>
           )}
+
+          <div>
+            <div className="mb-2 font-medium text-zinc-300">Notes</div>
+            <MessageThread
+              key={item.id}
+              token={token}
+              projectId={projectId}
+              planItemId={item.id}
+              refreshKey={messagesKey}
+              emptyText="No notes yet."
+              listClassName="max-h-64"
+            />
+          </div>
 
           {error && (
             <div className="rounded-lg border border-red-500/25 bg-red-500/[0.08] px-3 py-2 text-red-400">

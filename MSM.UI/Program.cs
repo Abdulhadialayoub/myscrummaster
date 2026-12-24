@@ -184,6 +184,7 @@ public class Program
             builder.Services.AddScoped<IPasswordResetRepository, PasswordResetRepository>();
             builder.Services.AddScoped<IProjectRepository, ProjectRepository>();
             builder.Services.AddScoped<IProjectPlanRepository, ProjectPlanRepository>();
+            builder.Services.AddScoped<IProjectMessageRepository, ProjectMessageRepository>();
             builder.Services.AddScoped<IRepositoryEventRepository, RepositoryEventRepository>();
             builder.Services.AddScoped<ITaskClaimRepository, TaskClaimRepository>();
             builder.Services.AddScoped<ISystemSettingsRepository, SystemSettingsRepository>();
@@ -195,6 +196,7 @@ public class Program
             builder.Services.AddSingleton<IPasswordResetRepository, InMemoryPasswordResetRepository>();
             builder.Services.AddSingleton<IProjectRepository, InMemoryProjectRepository>();
             builder.Services.AddSingleton<IProjectPlanRepository, InMemoryProjectPlanRepository>();
+            builder.Services.AddSingleton<IProjectMessageRepository, InMemoryProjectMessageRepository>();
             builder.Services.AddSingleton<IRepositoryEventRepository, InMemoryRepositoryEventRepository>();
             builder.Services.AddSingleton<ITaskClaimRepository, InMemoryTaskClaimRepository>();
             builder.Services.AddSingleton<ISystemSettingsRepository, InMemorySystemSettingsRepository>();
@@ -219,6 +221,7 @@ public class Program
         builder.Services.AddHostedService<ActivityCleanupWorker>();
         builder.Services.AddScoped<IProjectService, ProjectService>();
         builder.Services.AddScoped<IProjectPlanService, ProjectPlanService>();
+        builder.Services.AddScoped<IProjectMessageService, ProjectMessageService>();
         builder.Services.AddHttpClient<IAzureDevOpsSyncService, AzureDevOpsSyncService>(client =>
             {
                 client.Timeout = TimeSpan.FromSeconds(15);

@@ -8,6 +8,7 @@ import {
   KeyRound,
   ListTodo,
   Map as MapIcon,
+  MessagesSquare,
   Settings,
   ShieldAlert,
   ShieldCheck,
@@ -82,6 +83,12 @@ export function buildTabGroups(counts: TabCounts): SidebarTabGroup[] {
           label: 'Project Map',
           subtitle: 'Milestones, sections, and who is working on each task right now',
           icon: MapIcon,
+        },
+        {
+          key: 'chat',
+          label: 'Team Chat',
+          subtitle: 'Messages for everyone in the active project',
+          icon: MessagesSquare,
         },
         {
           key: 'overlap',

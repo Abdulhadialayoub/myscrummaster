@@ -12,6 +12,7 @@ import type {
   HubState,
   NotifyFn,
   PlanItemDto,
+  ProjectMessageDto,
   UserProfileDto,
 } from '../lib/types';
 
@@ -27,6 +28,9 @@ interface LiveUpdatesOptions {
   setPlanItems: Dispatch<SetStateAction<PlanItemDto[]>>;
   reloadDashboard: () => Promise<void>;
   reloadProjects: (preferredId?: string) => Promise<void>;
+  onMessage: (message: ProjectMessageDto) => void;
+  /** True when the message is already on screen, so it needs no alert. */
+  isReading: (message: ProjectMessageDto) => boolean;
   notify: NotifyFn;
 }
 
@@ -43,6 +47,8 @@ export function useLiveUpdates({
   setPlanItems,
   reloadDashboard,
   reloadProjects,
+  onMessage,
+  isReading,
   notify,
 }: LiveUpdatesOptions): HubState {
   const [hubState, setHubState] = useState<HubState>('disconnected');
@@ -55,6 +61,10 @@ export function useLiveUpdates({
   reloadDashboardRef.current = reloadDashboard;
   const reloadProjectsRef = useRef(reloadProjects);
   reloadProjectsRef.current = reloadProjects;
+  const onMessageRef = useRef(onMessage);
+  onMessageRef.current = onMessage;
+  const isReadingRef = useRef(isReading);
+  isReadingRef.current = isReading;
   const silentRef = useRef(silent);
   silentRef.current = silent;
   const notifyRef = useRef(notify);
@@ -123,6 +133,23 @@ export function useLiveUpdates({
           next[idx] = updatedItem;
           return next;
         });
+      },
+      onTaskAssigned: (task) => {
+        if (disposed) return;
+        if (!silentRef.current) playNotificationSound();
+        notifyRef.current(`${task.assignedBy} gave you a task in ${task.projectName}: ${task.title}`, 'info');
+      },
+      onMessagePosted: (message) => {
+        if (disposed) return;
+        onMessageRef.current(message);
+        const isMine = message.authorEmail.toLowerCase() === userRef.current?.email.toLowerCase();
+        if (isMine || isReadingRef.current(message)) return;
+        if (!silentRef.current) playNotificationSound();
+        const text = message.text.length > 120 ? `${message.text.slice(0, 120)}…` : message.text;
+        notifyRef.current(
+          `${message.authorName || message.authorEmail} in ${message.planItemTitle || message.projectName}: ${text}`,
+          'info'
+        );
       },
       onMemberJoined: (memberEvent) => {
         if (disposed) return;

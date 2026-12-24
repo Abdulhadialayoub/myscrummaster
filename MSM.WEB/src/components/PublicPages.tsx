@@ -27,7 +27,7 @@ const PAGE_INTRO: Record<ContentPageKey, { title: string; description: ReactNode
   docs: {
     title: 'Documentation & Architecture Guide',
     description:
-      'Quickstart guide, 100% read-only Git privacy guarantee, 11 MCP tools, and CLI reference.',
+      'Quickstart guide, 100% read-only Git privacy guarantee, AI agent tools, and CLI reference.',
   },
   help: {
     title: 'Help Center & FAQ',

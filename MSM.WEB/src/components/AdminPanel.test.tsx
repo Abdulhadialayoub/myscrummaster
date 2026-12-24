@@ -126,3 +126,11 @@ it('asks before keeping activity for a shorter time, and saves a longer time dir
   await click('Delete Old Activity');
   await waitFor(() => expect(saves()).toEqual([{ hours: 168 }, { hours: 24 }]));
 });
+
+it('deletes old activity now only after confirmation', async () => {
+  const { calls, onNotify } = await renderPanel({ 'POST /api/admin/activity-cleanup': { deleted: 4 } });
+  await userEvent.click(await screen.findByRole('button', { name: 'Clean Up Now' }));
+  expect(calls.some((c) => c.route.startsWith('POST'))).toBe(false);
+  await click('Delete Now');
+  await waitFor(() => expect(onNotify).toHaveBeenCalledWith('Old activity deleted: 4.', 'success'));
+});

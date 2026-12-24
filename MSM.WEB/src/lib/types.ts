@@ -243,6 +243,27 @@ export interface PlanItemDto {
   updatedAtUtc: string;
 }
 
+export interface ProjectMessageDto {
+  id: string;
+  projectId: string;
+  projectName: string;
+  /** Null for the team chat. */
+  planItemId?: string | null;
+  planItemTitle?: string | null;
+  authorEmail: string;
+  authorName?: string | null;
+  text: string;
+  createdAtUtc: string;
+}
+
+export interface TaskAssignedDto {
+  projectId: string;
+  projectName: string;
+  itemId: string;
+  title: string;
+  assignedBy: string;
+}
+
 export interface DownloadInfoDto {
   cliAvailable: boolean;
   cliSizeBytes: number;

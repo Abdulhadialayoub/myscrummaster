@@ -74,19 +74,31 @@ public class McpStdioServerTests
             .ToList();
         Assert.Equal(
             [
+                "msm_get_plan",
+                "msm_get_messages",
+                "msm_get_team_activity",
+                "msm_get_context",
                 "msm_start_task",
                 "msm_check_overlap",
                 "msm_claim_task",
-                "msm_get_team_activity",
-                "msm_get_context",
-                "msm_get_plan",
-                "msm_sync_plan",
+                "msm_update_plan_item",
                 "msm_add_plan_item",
+                "msm_sync_plan",
+                "msm_post_message",
                 "msm_list_projects",
-                "msm_create_project",
-                "msm_update_plan_item"
+                "msm_create_project"
             ],
             toolNames);
+
+        // The pages people read must name the same tools the AI gets.
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!File.Exists(Path.Combine(root.FullName, "MyScrumMaster.slnx")))
+            root = root.Parent!;
+        foreach (var page in new[] { "docs/cli-and-mcp.md", "MSM.WEB/src/components/docs/mcpTools.ts" })
+        {
+            var text = File.ReadAllText(Path.Combine(root.FullName, page));
+            Assert.All(toolNames, name => Assert.Contains(name!, text));
+        }
 
         using var callDoc = JsonDocument.Parse(lines[2]);
         Assert.False(callDoc.RootElement.GetProperty("result").GetProperty("isError").GetBoolean());
@@ -164,6 +176,10 @@ public class McpStdioServerTests
         Assert.Equal(new UpdatePlanItemRequestDto(null, null, null, null, "Sign-in API"), client.LastUpdate);
         await CallToolAsync(server, "msm_update_plan_item", $$"""{"item_id":"{{id}}","status":"Done"}""");
         Assert.Equal("main", client.LastUpdate!.LinkedBranch);
+
+        await CallToolAsync(server, "msm_post_message", $$"""{"item_id":"{{id}}","text":"API is ready"}""");
+        Assert.Contains("API is ready", await CallToolAsync(server, "msm_get_messages", $$"""{"item_id":"{{id}}"}"""));
+        Assert.Equal("[]", await CallToolAsync(server, "msm_get_messages", "{}"));
     }
 
     [Fact]

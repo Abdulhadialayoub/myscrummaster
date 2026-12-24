@@ -46,6 +46,7 @@ When a page grows past a few hundred lines, move its parts into a folder like `p
 | AI agent names and logos | `components/AgentIcon.tsx` |
 | Copy to the clipboard | `lib/clipboard.ts` |
 | React to a live event | `hooks/useLiveUpdates.ts` |
+| Show and write messages | `components/messages/MessageThread.tsx` |
 | Page paths, tab names, and storage keys | `lib/navigation.ts` |
 | Group the plan by milestone and section, or find who works on a task | `lib/projectMap.ts` |
 | Plan columns, priority colors, member options | `components/plan/planShared.ts` |

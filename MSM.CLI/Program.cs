@@ -258,6 +258,7 @@ public static class Program
             }
         }
 
+        Console.WriteLine();
         Console.WriteLine(setup.Describe());
         if (api is not null)
         {
@@ -288,12 +289,23 @@ public static class Program
         // Later commands and the tray app then use this server for the repository.
         config.WatchRepository(setup.Repo.RepoRoot);
         CliConfigStore.Save(config);
-        if (!needsProject)
-            return 0;
+        if (needsProject)
+        {
+            var (created, message) = await RepositorySetup.CreateProjectAsync(api, setup.Repo.RepositoryName);
+            (created ? Console.Out : Console.Error).WriteLine(message);
+            if (!created)
+                return 1;
+        }
 
-        var (created, message) = await RepositorySetup.CreateProjectAsync(api, setup.Repo.RepositoryName);
-        (created ? Console.Out : Console.Error).WriteLine(message);
-        return created ? 0 : 1;
+        Console.WriteLine("""
+
+            Then ask your AI, for example:
+              "What is open in our MSM plan?"
+              "Turn notes.md into our MSM plan."
+
+            Your AI learns the MSM tools from the 'msm' server itself; the rules file tells it when to use them.
+            """);
+        return 0;
     }
 
     private static async Task<int> HandleWatchAsync(Dictionary<string, string?> options)

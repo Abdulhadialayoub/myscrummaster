@@ -17,6 +17,8 @@ interface ProjectPlanPanelProps {
   items: PlanItemDto[];
   loading?: boolean;
   onRefresh: () => void;
+  /** Changes when the notes of an open task must be reloaded. */
+  messagesKey: string;
   onNotify?: NotifyFn;
 }
 
@@ -31,6 +33,7 @@ export function ProjectPlanPanel({
   items,
   loading = false,
   onRefresh,
+  messagesKey,
   onNotify,
 }: ProjectPlanPanelProps) {
   const [drawer, setDrawer] = useState<'create' | 'import' | null>(null);
@@ -213,6 +216,7 @@ export function ProjectPlanPanel({
           setOptimisticStatuses((prev) => ({ ...prev, [itemId]: status }))
         }
         onRefresh={onRefresh}
+        messagesKey={messagesKey}
         onNotify={onNotify}
       />
     </div>

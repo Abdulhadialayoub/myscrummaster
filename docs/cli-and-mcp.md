@@ -37,23 +37,29 @@ Commit `.msm/repository`. It holds the name MSM knows the project by, so renamin
 
 ## Agent Tools
 
-| Tool | Use |
-| :--- | :--- |
-| `msm_start_task` | **Call this first.** Checks conflicts, claims the work, and moves the task to In Progress |
-| `msm_check_overlap` | Checks for conflicts only |
-| `msm_claim_task` | Announces work that is not in the plan |
-| `msm_get_plan` | Reads tasks, acceptance criteria, and target files |
-| `msm_sync_plan` | Sends `plan.md` to the shared plan; safe to repeat |
-| `msm_add_plan_item` | Adds one task to the shared plan |
-| `msm_update_plan_item` | Changes a task's status, title, description, assignee, branch, or pull request link |
-| `msm_list_projects` | Lists your projects and marks the one for this repository |
-| `msm_create_project` | Creates a project for this repository and returns its invite code |
-| `msm_get_team_activity` | Lists who is working now |
-| `msm_get_context` | Returns related work and recent changes for a task |
+You do not need to remember these: ask your agent in your own words, for example "What is open in our MSM plan?" or "Start the login task".
+
+**Where the agent learns them:** the `msm` server sends the order of work and a description of every tool when the AI tool connects (`MSM.CLI/Mcp/McpStdioServer.cs`). The rules that `msm setup` writes to `AGENTS.md`, `CLAUDE.md`, `.cursor/rules`, and `.agents/rules` tell it when to use them. After an update of `msm`, restart the AI tool and run `msm init` to refresh the rules.
+
+| Step | Tool | When the agent uses it |
+| :--- | :--- | :--- |
+| Look | `msm_get_plan` | Seeing open tasks, or one task in full. Lists tasks with their ids. With item_id it returns the description, acceptance criteria, and files. |
+| Look | `msm_get_messages` | Reading what teammates wrote. Returns the notes on one task, or the team chat without item_id. |
+| Look | `msm_get_team_activity` | Asking who is working right now. Lists branches, changed files, and announced tasks of each teammate. |
+| Look | `msm_get_context` | Learning what changed recently in an area. Finds related team work, commits, and pull requests. |
+| Start | `msm_start_task` | Always, before editing any file. Checks for conflicts, tells the team, and moves the task to In Progress. Stops and asks when a teammate is on the same files. |
+| Start | `msm_check_overlap` | Still deciding what to do. Only checks for conflicts. Announces nothing. |
+| Start | `msm_claim_task` | Rarely: only when you ask for it. Announces work without checking for conflicts or changing the plan. |
+| Update | `msm_update_plan_item` | Finishing or changing a task. Moves a task to In Review or Done, or edits it. Only the fields you pass change. |
+| Update | `msm_add_plan_item` | Adding one task. Adds one task. The assignee gets a notification. |
+| Update | `msm_sync_plan` | Sending an approved plan.md to the team. Sends headings and checklist lines only. Repeating it never duplicates or deletes tasks. |
+| Update | `msm_post_message` | You ask the agent to tell the team something. Writes a note on a task, or a team chat message without item_id. Every member is notified. |
+| Set up | `msm_list_projects` | Another tool says there is no project. Lists your projects and marks the one for the open repository. |
+| Set up | `msm_create_project` | The repository has no project and you agree. Creates the project and returns the invite code for teammates. |
 
 Deleting projects or tasks and managing members stay on the website, so an agent cannot do them by mistake.
 
-If a teammate changes a file you are working on, the next tool result starts with `TEAM ALERT`.
+If a teammate changes a file you are working on, the next tool result ends with a `TEAM ALERT`.
 
 ## `plan.md` Format
 
@@ -97,6 +103,8 @@ The one-line installer on the **CLI & Tray** page saves the server address and a
 
 | Windows notification | When |
 | :--- | :--- |
+| Someone gave you a task, with the project, person, and task | At once |
+| A message in the team chat or a note on a task, in any of your projects | At once |
 | Someone is editing the same file as you, with the project, person, and file | At once |
 | News from a project: who started working, and who added, moved, or finished which tasks | One summary every 10 minutes, only if something happened. Your own changes are left out |
 | Your sign-in is about to end | 3 days and 1 day before the token expires |

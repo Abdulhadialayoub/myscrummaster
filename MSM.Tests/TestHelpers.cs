@@ -77,6 +77,19 @@ internal sealed class FakeMsmApiClient : IMsmApiClient
             project.Id, project.Name, project.RepositoryName, project.Description, project.InviteCode, "Owner", project.CreatedAtUtc, []));
     }
 
+    public List<ProjectMessageDto> Messages { get; } = [];
+
+    public Task<List<ProjectMessageDto>> GetMessagesAsync(Guid projectId, Guid? planItemId, CancellationToken cancellationToken = default)
+        => Task.FromResult(Messages.FindAll(m => m.ProjectId == projectId && m.PlanItemId == planItemId));
+
+    public Task<ProjectMessageDto> PostMessageAsync(Guid projectId, PostMessageRequestDto request, CancellationToken cancellationToken = default)
+    {
+        var message = new ProjectMessageDto(
+            Guid.NewGuid(), projectId, "Shop", request.PlanItemId, null, "me@company.com", "Me", request.Text, DateTime.UnixEpoch);
+        Messages.Add(message);
+        return Task.FromResult(message);
+    }
+
     public (Guid ProjectId, CreatePlanItemRequestDto Request)? LastCreatedItem { get; private set; }
 
     public Task<PlanItemDto> CreatePlanItemAsync(Guid projectId, CreatePlanItemRequestDto request, CancellationToken cancellationToken = default)

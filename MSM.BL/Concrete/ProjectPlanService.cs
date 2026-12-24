@@ -26,7 +26,7 @@ public partial class ProjectPlanService(
         bool isGlobalAdmin,
         CancellationToken cancellationToken = default)
     {
-        var access = await EnsureProjectAccessAsync(projectId, requesterDeveloperId, requesterEmail, isGlobalAdmin, cancellationToken);
+        var access = await projectRepository.EnsureAccessAsync(projectId, requesterDeveloperId, requesterEmail, isGlobalAdmin, cancellationToken);
         if (!access.IsSuccess)
             return ServiceResult<List<PlanItemDto>>.Fail(access.Error!.ErrorCode, access.Error.StatusCode, access.Error.Message);
 
@@ -50,7 +50,7 @@ public partial class ProjectPlanService(
         CreatePlanItemRequestDto request,
         CancellationToken cancellationToken = default)
     {
-        var access = await EnsureProjectAccessAsync(
+        var access = await projectRepository.EnsureAccessAsync(
             projectId, requesterDeveloperId, requesterEmail, isGlobalAdmin, cancellationToken);
         if (!access.IsSuccess)
             return ServiceResult<PlanItemDto>.Fail(access.Error!.ErrorCode, access.Error.StatusCode, access.Error.Message);
@@ -104,12 +104,41 @@ public partial class ProjectPlanService(
         await planRepository.AddAsync(entity, cancellationToken);
         var dto = ToDto(entity);
         await notificationPublisher.PublishPlanItemUpdatedAsync(dto, cancellationToken);
+        await NotifyAssigneeAsync(dto, previousAssignee: null, cancellationToken);
         return ServiceResult<PlanItemDto>.Ok(dto);
     }
 
     private async Task<bool> IsProjectMemberAsync(Guid projectId, string email, CancellationToken cancellationToken)
         => (await projectRepository.GetMembersAsync(projectId, cancellationToken))
             .Any(m => string.Equals(m.Email, email, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Tells a person that someone else gave them this task.</summary>
+    private async Task NotifyAssigneeAsync(PlanItemDto item, string? previousAssignee, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(item.AssigneeEmail)
+            || IsSame(item.AssigneeEmail, previousAssignee)
+            || IsSame(item.AssigneeEmail, item.UpdatedByEmail)
+            || await developerRepository.GetByEmailAsync(item.AssigneeEmail, cancellationToken) is not { } assignee
+            // An invited person cannot see the project until they join.
+            || (await projectRepository.GetMembersAsync(item.ProjectId, cancellationToken)).FindActiveMember(assignee.Id, assignee.Email) is null)
+        {
+            return;
+        }
+
+        var actor = string.IsNullOrWhiteSpace(item.UpdatedByEmail)
+            ? null
+            : await developerRepository.GetByEmailAsync(item.UpdatedByEmail, cancellationToken);
+        var project = await projectRepository.GetByIdAsync(item.ProjectId, cancellationToken);
+        await notificationPublisher.PublishTaskAssignedAsync(
+            new TaskAssignedDto(
+                item.ProjectId,
+                project?.Name ?? item.RepositoryName,
+                item.Id,
+                item.Title,
+                actor?.DisplayName ?? item.UpdatedByEmail ?? "Someone"),
+            assignee.Id,
+            cancellationToken);
+    }
 
     private static ServiceResult<PlanItemDto> AssigneeNotMember()
         => ServiceResult<PlanItemDto>.BadRequest(ApiErrorCodes.BadRequest, "The assignee must be a member of this project.");
@@ -122,7 +151,7 @@ public partial class ProjectPlanService(
         string markdown,
         CancellationToken cancellationToken = default)
     {
-        var access = await EnsureProjectAccessAsync(
+        var access = await projectRepository.EnsureAccessAsync(
             projectId, requesterDeveloperId, requesterEmail, isGlobalAdmin, cancellationToken);
         if (!access.IsSuccess)
             return ServiceResult<List<PlanItemDto>>.Fail(access.Error!.ErrorCode, access.Error.StatusCode, access.Error.Message);
@@ -322,7 +351,7 @@ public partial class ProjectPlanService(
     {
         if (expectedProjectId.HasValue)
         {
-            var projectAccess = await EnsureProjectAccessAsync(
+            var projectAccess = await projectRepository.EnsureAccessAsync(
                 expectedProjectId.Value,
                 requesterDeveloperId ?? Guid.Empty,
                 actorEmail ?? string.Empty,
@@ -338,7 +367,7 @@ public partial class ProjectPlanService(
 
         if (!expectedProjectId.HasValue && (requesterDeveloperId.HasValue || !string.IsNullOrWhiteSpace(actorEmail)))
         {
-            var itemProjectAccess = await EnsureProjectAccessAsync(
+            var itemProjectAccess = await projectRepository.EnsureAccessAsync(
                 existing.ProjectId,
                 requesterDeveloperId ?? Guid.Empty,
                 actorEmail ?? string.Empty,
@@ -354,6 +383,7 @@ public partial class ProjectPlanService(
             return AssigneeNotMember();
         }
 
+        var previousAssignee = existing.AssigneeEmail;
         if (request.Status.HasValue)
             existing.Status = request.Status.Value;
         if (!string.IsNullOrWhiteSpace(request.Title))
@@ -395,6 +425,7 @@ public partial class ProjectPlanService(
 
         var dto = ToDto(updated);
         await notificationPublisher.PublishPlanItemUpdatedAsync(dto, cancellationToken);
+        await NotifyAssigneeAsync(dto, previousAssignee, cancellationToken);
         return ServiceResult<PlanItemDto>.Ok(dto);
     }
 
@@ -406,7 +437,7 @@ public partial class ProjectPlanService(
         bool isGlobalAdmin,
         CancellationToken cancellationToken = default)
     {
-        var access = await EnsureProjectAccessAsync(projectId, requesterDeveloperId, requesterEmail, isGlobalAdmin, cancellationToken);
+        var access = await projectRepository.EnsureAccessAsync(projectId, requesterDeveloperId, requesterEmail, isGlobalAdmin, cancellationToken);
         if (!access.IsSuccess)
             return ServiceResult.Fail(access.Error!.ErrorCode, access.Error.StatusCode, access.Error.Message);
 
@@ -499,31 +530,6 @@ public partial class ProjectPlanService(
         };
 
         await planRepository.AddRangeAsync(seed, cancellationToken);
-    }
-
-    private async Task<ServiceResult<ProjectEntity>> EnsureProjectAccessAsync(
-        Guid projectId,
-        Guid requesterDeveloperId,
-        string requesterEmail,
-        bool isGlobalAdmin,
-        CancellationToken cancellationToken)
-    {
-        var project = await projectRepository.GetByIdAsync(projectId, cancellationToken);
-        if (project is null)
-            return ServiceResult<ProjectEntity>.NotFound(ApiErrorCodes.ProjectNotFound, "Project not found.");
-
-        if (isGlobalAdmin)
-            return ServiceResult<ProjectEntity>.Ok(project);
-
-        var members = await projectRepository.GetMembersAsync(projectId, cancellationToken);
-        if (members.FindActiveMember(requesterDeveloperId, requesterEmail) is null)
-        {
-            return ServiceResult<ProjectEntity>.Forbidden(
-                ApiErrorCodes.ProjectAccessDenied,
-                "You are not a member of this project.");
-        }
-
-        return ServiceResult<ProjectEntity>.Ok(project);
     }
 
     private static string NormalizePriority(string priority)

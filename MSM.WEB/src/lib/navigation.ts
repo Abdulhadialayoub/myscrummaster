@@ -5,6 +5,7 @@ export type TabKey =
   | 'radar'
   | 'plan'
   | 'map'
+  | 'chat'
   | 'overlap'
   | 'devops'
   | 'projects'
@@ -26,6 +27,7 @@ const VALID_TABS: ReadonlySet<TabKey> = new Set([
   'radar',
   'plan',
   'map',
+  'chat',
   'overlap',
   'devops',
   'projects',

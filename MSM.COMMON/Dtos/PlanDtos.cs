@@ -47,3 +47,12 @@ public record PlanItemDto(
     string? Section = null,
     string? UpdatedByEmail = null
 );
+
+/// <summary>Sent live to the person who got a task from someone else.</summary>
+public record TaskAssignedDto(
+    Guid ProjectId,
+    string ProjectName,
+    Guid ItemId,
+    string Title,
+    string AssignedBy
+);

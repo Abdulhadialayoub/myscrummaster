@@ -6,11 +6,14 @@
 - Shared plan with milestones and sections, `plan.md` sync, Project Map, and Mind Map
 - MCP tools and automatic setup for five AI tools
 - Windows tray app
+- Team chat, notes on tasks, and notifications for messages and assigned tasks
 - Azure DevOps webhooks and manual sync
 - Two-factor sign-in, personal tokens, and project roles
 
 ## Not Built Yet
 
+- Sign-in with a company account (Microsoft Entra ID, the cloud version of Active Directory)
+- Unread message counts, and notifications for messages that arrived while you were offline
 - Matching by meaning with embeddings (the database column exists, nothing uses it)
 - GitHub and GitLab integration
 - File lists for imported commits and pull requests
@@ -18,4 +21,3 @@
 - Handing unfinished work to a teammate
 - Code dependency analysis
 - Email verification at sign-up
-- Automated frontend tests

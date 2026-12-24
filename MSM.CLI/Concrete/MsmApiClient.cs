@@ -61,6 +61,12 @@ public class MsmApiClient : IMsmApiClient
     public Task<ProjectDetailDto> CreateProjectAsync(CreateProjectRequestDto request, CancellationToken cancellationToken = default)
         => PostAsync<CreateProjectRequestDto, ProjectDetailDto>("api/projects", request, cancellationToken);
 
+    public Task<List<ProjectMessageDto>> GetMessagesAsync(Guid projectId, Guid? planItemId, CancellationToken cancellationToken = default)
+        => GetListAsync<ProjectMessageDto>($"api/projects/{projectId}/messages{(planItemId is null ? "" : $"?planItemId={planItemId}")}", cancellationToken);
+
+    public Task<ProjectMessageDto> PostMessageAsync(Guid projectId, PostMessageRequestDto request, CancellationToken cancellationToken = default)
+        => PostAsync<PostMessageRequestDto, ProjectMessageDto>($"api/projects/{projectId}/messages", request, cancellationToken);
+
     public Task<DeveloperActivitySummaryDto> SendHeartbeatAsync(DeveloperHeartbeatDto heartbeat, CancellationToken cancellationToken = default)
         => PostAsync<DeveloperHeartbeatDto, DeveloperActivitySummaryDto>("api/team/heartbeat", heartbeat, cancellationToken);
 

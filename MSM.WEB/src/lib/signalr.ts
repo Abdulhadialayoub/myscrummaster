@@ -5,6 +5,8 @@ import type {
   HubState,
   PlanItemDto,
   ProjectMemberEventDto,
+  ProjectMessageDto,
+  TaskAssignedDto,
   TaskClaimResponseDto,
 } from './types';
 import { apiBase } from './serverUrl';
@@ -15,6 +17,10 @@ export interface TeamHubCallbacks {
   onTaskClaimed: (claim: TaskClaimResponseDto) => void;
   onDevOpsEvent: (item: ContextItemDto) => void;
   onPlanItemUpdated: (item: PlanItemDto) => void;
+  /** Someone else gave the signed-in user a task, in any of their projects. */
+  onTaskAssigned: (task: TaskAssignedDto) => void;
+  /** A message in any of the signed-in user's projects, their own included. */
+  onMessagePosted: (message: ProjectMessageDto) => void;
   onMemberJoined?: (memberEvent: ProjectMemberEventDto) => void;
 }
 
@@ -35,6 +41,8 @@ export function createTeamHubConnection(
   connection.on('TaskClaimed', callbacks.onTaskClaimed);
   connection.on('DevOpsEventReceived', callbacks.onDevOpsEvent);
   connection.on('PlanItemUpdated', callbacks.onPlanItemUpdated);
+  connection.on('TaskAssigned', callbacks.onTaskAssigned);
+  connection.on('MessagePosted', callbacks.onMessagePosted);
   if (callbacks.onMemberJoined) {
     connection.on('MemberJoined', callbacks.onMemberJoined);
   }
