@@ -41,9 +41,10 @@ public class DownloadsControllerTests
             var result = controller.GetInfo();
 
             var ok = Assert.IsType<OkObjectResult>(result);
-            var json = System.Text.Json.JsonSerializer.Serialize(ok.Value);
+            var json = System.Text.Json.JsonSerializer.Serialize(ok.Value, System.Text.Json.JsonSerializerOptions.Web);
             Assert.Contains("\"cliAvailable\":true", json);
             Assert.Contains("\"cliSizeBytes\":4", json);
+            Assert.Contains("\"cliSha256\":\"9f64a747e1b97f131fabb6b447296c9b6f0201e79fb3c5356e6c77e89b6a806a\"", json);
             Assert.Contains("\"trayAvailable\":false", json);
             Assert.Contains("https://msm.example.com/install.ps1", json);
         }

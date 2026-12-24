@@ -178,7 +178,7 @@ Redis is not needed: with one server the app keeps live activity in memory. It s
    | `Msm__WebhookSecret` | Optional: a random secret, only for Azure DevOps service hooks. Everything else works without it |
    | `Msm__ForceHttpsRedirection` | `true`, but only after HTTPS works |
 
-4. Upload the contents of `iis.zip` to the website folder and restart the website. Or use **Publish** in Visual Studio with the host's publish profile; it sends the same files. Run step 1 first when `msm` or `msm-tray` changed.
+4. Upload the contents of `iis.zip` to the website folder and restart the website. Or use **Publish** in Visual Studio with the host's publish profile; it builds and sends the same files. Either way, the tray apps of your team then offer the new version by themselves.
 5. Turn on HTTPS **before anyone signs in**. Some hosts only turn it on when you ask their support.
 6. Open `/health/ready`, then sign in with the administrator from section 3. Without one, **the first account to sign up becomes Admin**.
 

@@ -14,12 +14,8 @@ Push-Location $root
 try {
     if (Test-Path $site) { Remove-Item $site -Recurse -Force }
 
-    $exe = '-c', 'Release', '-r', 'win-x64', '--self-contained', 'true', '-p:PublishSingleFile=true', '--disable-build-servers'
-    Invoke-Step { dotnet publish MSM.CLI/MSM.CLI.csproj @exe -o (Join-Path $artifacts 'msm-cli') }
-    Invoke-Step { dotnet publish MSM.TRAY/MSM.TRAY.csproj @exe -o (Join-Path $artifacts 'msm-tray') }
-    # Restores the shared projects without a runtime again, so normal builds keep working.
     Invoke-Step { dotnet restore MyScrumMaster.slnx --disable-build-servers }
-    # Also builds the website and adds the two programs (see MSM.UI.csproj).
+    # Also builds the website and the two programs (see MSM.UI.csproj).
     Invoke-Step { dotnet publish MSM.UI/MSM.UI.csproj -c Release --no-restore --disable-build-servers -o $site }
 
     Compress-Archive -Path (Join-Path $site '*') -DestinationPath $zip -Force

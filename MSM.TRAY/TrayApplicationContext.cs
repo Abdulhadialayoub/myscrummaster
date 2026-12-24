@@ -18,6 +18,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private const int MaxMenuItems = 15;
     private static readonly TimeSpan LiveInterval = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan UpdateCheckInterval = TimeSpan.FromHours(1);
     private static readonly TimeSpan SummaryInterval = TimeSpan.FromMinutes(10);
 
     private readonly NotifyIcon _notifyIcon;
@@ -28,6 +29,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private readonly ToolStripMenuItem _repositoriesItem = new("Repositories");
     private readonly ToolStripMenuItem _serversItem = new("Servers");
     private readonly ToolStripMenuItem _signInItem = new("Sign In...");
+    private readonly ToolStripMenuItem _updateItem = new("Check for Updates");
     private readonly ToolStripMenuItem _signOutItem = new("Sign Out...");
     private readonly ToolStripMenuItem _soundItem = new("Sound Alerts") { Checked = true, CheckOnClick = true };
     private readonly ToolStripMenuItem _summaryItem = new("Team Summary Every 10 Minutes");
@@ -53,6 +55,11 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private bool _liveRefreshQueued;
     private bool _dialogOpen;
     private bool _isDisposed;
+    private bool _isUpdating;
+    private string? _offeredUpdate;
+
+    /// <summary>An update was installed; the app must start again.</summary>
+    public bool RestartRequested { get; private set; }
 
     private enum TrayHealthState
     {
@@ -67,6 +74,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         /// <summary>Display names by repository.</summary>
         public Dictionary<string, string> Projects { get; set; } = [];
         public DateTime? TokenExpiresAtUtc { get; set; }
+        public DateTime NextUpdateCheckUtc { get; set; }
         public int LastExpiryWarningDays { get; set; } = int.MaxValue;
 
         public void Close()
@@ -81,6 +89,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     {
         _signInItem.Click += (_, _) => SignIn();
         _signOutItem.Click += async (_, _) => await SignOutAsync();
+        _updateItem.Click += async (_, _) => await UpdateAppAsync();
         _summaryItem.Click += (_, _) => UpdateConfig(config => config.TeamSummary = !config.TeamSummary);
         _contextMenu.Items.AddRange(
         [
@@ -98,6 +107,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             _soundItem,
             _summaryItem,
             new ToolStripSeparator(),
+            _updateItem,
             _signOutItem,
             new ToolStripMenuItem("Exit", null, (_, _) => ExitApplication())
         ]);
@@ -290,6 +300,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
 
         await WarnBeforeTokenExpiresAsync(session);
+        await OfferUpdateAsync(session);
 
         try
         {
@@ -327,6 +338,86 @@ internal sealed class TrayApplicationContext : ApplicationContext
             ToolTipIcon.Warning,
             () => SignIn());
     }
+
+    private static AppUpdater CreateUpdater(HttpClient http) => new(http, AppContext.BaseDirectory);
+
+    /// <summary>Tells once about each new version. Nothing is installed until the user clicks.</summary>
+    private async Task OfferUpdateAsync(Session session)
+    {
+        if (session.NextUpdateCheckUtc > DateTime.UtcNow)
+            return;
+        session.NextUpdateCheckUtc = DateTime.UtcNow + UpdateCheckInterval;
+
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+            var apps = await CreateUpdater(http).FindAsync(_config.ServerUrl, _shutdown.Token);
+            var version = string.Join(' ', apps.Select(a => a.Sha256));
+            if (session != _session)
+                return;
+
+            _updateItem.Text = apps.Count > 0 ? "Update and Restart" : "Check for Updates";
+            if (apps.Count == 0 || version == _offeredUpdate)
+                return;
+
+            _offeredUpdate = version;
+            Notify("A new version is ready", "Click here to update. The app restarts by itself.", ToolTipIcon.Info, () => _ = UpdateAppAsync());
+        }
+        catch (Exception ex) when (IsUpdateError(ex) && !_shutdown.IsCancellationRequested)
+        {
+            // Tried again in an hour; the menu item shows the error when the user asks.
+        }
+    }
+
+    private async Task UpdateAppAsync()
+    {
+        if (_isUpdating)
+            return;
+
+        var serverUrl = _config.ServerUrl;
+        if (!AppUpdater.IsAllowed(serverUrl))
+        {
+            ShowMessage($"Updates need a server with https. {serverUrl} does not use it, so download the new version from CLI & Tray in the dashboard.", MessageBoxIcon.Warning);
+            return;
+        }
+
+        _isUpdating = true;
+        _updateItem.Enabled = false;
+        try
+        {
+            // The timeout covers only the wait for an answer, not the download itself.
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
+            limit.CancelAfter(TimeSpan.FromMinutes(15));
+
+            var updater = CreateUpdater(http);
+            var apps = await updater.FindAsync(serverUrl, limit.Token);
+            if (apps.Count == 0)
+            {
+                ShowMessage("You have the version that your server offers.", MessageBoxIcon.Information);
+                return;
+            }
+
+            _updateItem.Text = "Downloading the Update...";
+            await updater.InstallAsync(apps, limit.Token);
+            RestartRequested = true;
+            ExitApplication();
+        }
+        catch (Exception ex) when (IsUpdateError(ex))
+        {
+            if (!_isDisposed)
+                ShowMessage($"The update was not installed, and your current version keeps working.\n\n{ex.Message}", MessageBoxIcon.Warning);
+        }
+        finally
+        {
+            _isUpdating = false;
+            _updateItem.Enabled = true;
+            _updateItem.Text = "Check for Updates";
+        }
+    }
+
+    private static bool IsUpdateError(Exception ex)
+        => ex is HttpRequestException or OperationCanceledException or IOException or InvalidDataException or UnauthorizedAccessException or System.Text.Json.JsonException;
 
     private async Task LoadPlanAsync(Session session)
     {

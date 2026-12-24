@@ -130,12 +130,19 @@ Choose **Team Chat** in the tray menu, or click a message notification. A small 
 | :--- | :--- |
 | Someone gave you a task, with the project, person, and task | At once |
 | A message in the team chat or a note on a task, in any of your projects. When someone writes `@` and your full name or email, the title says that they mentioned you | At once |
+| A new version of the app is ready on your server | Within an hour |
 | Someone is editing the same file as you, with the project, person, and file | At once |
 | News from a project: who started working, and who added, moved, or finished which tasks | One summary every 10 minutes, only if something happened. Your own changes are left out |
 | Your sign-in is about to end | 3 days and 1 day before the token expires |
 | You were signed out: the token expired or was removed, or the account was disabled | Within about a minute |
 
 Click a sign-in notification to sign in again. Turn the summary off with **Team Summary Every 10 Minutes** in the menu. Windows can hide notifications while Do Not Disturb is on.
+
+### Updates
+
+The tray app asks your server for a new version when it starts and then every hour. When there is one, it sends a notification: click it, or choose **Update and Restart** in the menu. The app downloads the new version, checks it, and restarts by itself. `msm.exe` in the same folder is updated too; restart your AI tools so that they use it. Nothing is installed until you click.
+
+Updates need a server with `https`. The app always takes the version of the server that is selected.
 
 ### Sign Out
 
