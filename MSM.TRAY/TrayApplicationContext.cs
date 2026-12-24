@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Drawing.Drawing2D;
 using System.Media;
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using MSM.CLI.Concrete;
@@ -20,6 +21,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private static readonly TimeSpan LiveInterval = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan UpdateRetryInterval = TimeSpan.FromHours(1);
+    /// <summary>One failed request is often only a computer that just woke up.</summary>
+    private const int FailuresUntilOffline = 2;
     private static readonly TimeSpan SummaryInterval = TimeSpan.FromMinutes(10);
 
     private readonly NotifyIcon _notifyIcon;
@@ -58,6 +61,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private Session? _session;
     private ChatForm? _chat;
     private SetupGuideForm? _setupGuide;
+    private StartForm? _start;
+    private int _failures;
     private bool _toolsConnected;
     private List<PlanItemDto> _myTasks = [];
     private List<FileConflict> _conflicts = [];
@@ -164,10 +169,19 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _timer.Start();
         _summaryTimer.Tick += (_, _) => ShowTeamSummary();
         _summaryTimer.Start();
-        RefreshAll();
 
-        if (!CliConfigStore.Load().HasCredentials())
+        if (CliConfigStore.Load().HasCredentials())
+        {
+            _start = new StartForm();
+            _start.FormClosed += (_, _) => _start = null;
+            _start.Show();
+        }
+        else
+        {
             _uiContext.Post(_ => StartWithoutAccount(), null);
+        }
+
+        RefreshAll();
     }
 
     private void StartWithoutAccount()
@@ -272,6 +286,9 @@ internal sealed class TrayApplicationContext : ApplicationContext
         {
             _refreshAgain = false;
             await LoadAsync();
+            if (_failures >= FailuresUntilOffline && _session is not null)
+                Notify("You are connected again", "Alerts from your team arrive again.", ToolTipIcon.Info, () => OpenInBrowser(_config.ServerUrl));
+            _failures = 0;
         }
         catch (Exception) when (_isDisposed || _shutdown.IsCancellationRequested)
         {
@@ -293,7 +310,9 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
         catch (Exception)
         {
-            SetStatus(TrayHealthState.Disconnected, $"Cannot reach {_config.ServerUrl}");
+            SetStatus(TrayHealthState.Disconnected, NetworkInterface.GetIsNetworkAvailable() ? $"Cannot reach {_config.ServerUrl}" : "You are offline");
+            if (++_failures == FailuresUntilOffline)
+                Notify("You are offline", "The app cannot reach your server, so alerts are paused. It keeps trying and tells you when it is back.", ToolTipIcon.Warning, RefreshAll);
         }
         finally
         {
@@ -607,7 +626,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
         if (_isDisposed)
             return;
 
-        UpdateTrayIcon(state);
+        var accent = UpdateTrayIcon(state);
+        _start?.ShowResult(statusText, accent);
         _statusItem.Text = Escape($"MSM · {statusText}");
         _notifyIcon.Text = Shorten($"MyScrumMaster: {statusText}", 63);
     }
@@ -1091,6 +1111,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             _shutdown.Cancel();
             _timer.Dispose();
             _summaryTimer.Dispose();
+            _start?.Close();
             CloseSession();
             _notifyIcon.Dispose();
             _contextMenu.Dispose();
@@ -1100,18 +1121,17 @@ internal sealed class TrayApplicationContext : ApplicationContext
         base.Dispose(disposing);
     }
 
-    private void UpdateTrayIcon(TrayHealthState state)
+    private Color UpdateTrayIcon(TrayHealthState state)
     {
-        if (_currentState == state)
-            return;
-
-        _currentState = state;
         var accent = state switch
         {
             TrayHealthState.Connected => Color.FromArgb(52, 211, 153),
             TrayHealthState.Conflict => Color.FromArgb(248, 113, 113),
             _ => Color.FromArgb(251, 191, 36)
         };
+        if (_currentState == state)
+            return accent;
+        _currentState = state;
 
         using var bitmap = new Bitmap(16, 16);
         using (var g = Graphics.FromImage(bitmap))
@@ -1135,6 +1155,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         ReleaseCurrentIcon();
         _currentIcon = nextIcon;
         _currentIconHandle = nextHandle;
+        return accent;
     }
 
     private void ReleaseCurrentIcon()
