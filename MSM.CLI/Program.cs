@@ -1,6 +1,8 @@
 using System.Diagnostics;
+using System.Net;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.Json;
 using MSM.CLI.Concrete;
 using MSM.CLI.Config;
 using MSM.CLI.Init;
@@ -55,16 +57,11 @@ public static class Program
         if (options.TryGetValue("api-key", out var apiKey))
             config.ApiKey = apiKey;
 
-        if (!string.IsNullOrWhiteSpace(config.PersonalAccessToken))
+        if (options.ContainsKey("token"))
         {
             try
             {
-                using var httpClient = new HttpClient();
-                var client = new MsmApiClient(httpClient, config);
-                var profile = await client.GetMeAsync();
-                config.DeveloperEmail = profile.Email;
-                if (!string.IsNullOrWhiteSpace(profile.DisplayName))
-                    config.DeveloperName = profile.DisplayName;
+                await LoadProfileAsync(config);
             }
             catch (Exception ex)
             {
@@ -72,9 +69,8 @@ public static class Program
                 return 1;
             }
         }
-        else if (string.IsNullOrWhiteSpace(config.DeveloperEmail))
+        else if (!options.ContainsKey("email") && !options.ContainsKey("api-key") && !await EnsureSignedInAsync(config))
         {
-            Console.Error.WriteLine("Error: Provide --token <msm_pat_...> or --email <email>.");
             return 1;
         }
 
@@ -86,6 +82,77 @@ public static class Program
             Console.WriteLine($"  Name  : {config.DeveloperName}");
         Console.WriteLine($"  Auth  : {(!string.IsNullOrWhiteSpace(config.PersonalAccessToken) ? "Personal Access Token" : "API Key / Local")}");
         return 0;
+    }
+
+    /// <summary>Keeps a sign-in that still works; otherwise signs in through the website.</summary>
+    private static async Task<bool> EnsureSignedInAsync(CliConfig config)
+    {
+        try
+        {
+            if (config.HasCredentials())
+            {
+                try
+                {
+                    await LoadProfileAsync(config);
+                    return true;
+                }
+                catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+                {
+                    Console.WriteLine("Your saved sign-in no longer works.");
+                }
+            }
+
+            using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(5));
+            using var httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+            var token = await BrowserSignIn.RunAsync(
+                new MsmApiClient(httpClient, new CliConfig { ServerUrl = config.ServerUrl }),
+                config.ServerUrl, Environment.MachineName, OpenSignInPage, timeout.Token);
+            if (token is null)
+            {
+                Console.Error.WriteLine("Sign-in was cancelled in the browser.");
+                return false;
+            }
+
+            config.PersonalAccessToken = token;
+            config.ApiKey = null;
+            await LoadProfileAsync(config);
+            CliConfigStore.Save(config);
+            Console.WriteLine($"Signed in as {config.DeveloperEmail}.");
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            Console.Error.WriteLine("The sign-in took too long. Run the command again.");
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or UriFormatException)
+        {
+            Console.Error.WriteLine($"Could not sign in to {config.ServerUrl}: {ex.Message}");
+        }
+
+        return false;
+    }
+
+    private static async Task LoadProfileAsync(CliConfig config)
+    {
+        using var httpClient = new HttpClient();
+        var profile = await new MsmApiClient(httpClient, config).GetMeAsync();
+        config.DeveloperEmail = profile.Email;
+        if (!string.IsNullOrWhiteSpace(profile.DisplayName))
+            config.DeveloperName = profile.DisplayName;
+    }
+
+    private static void OpenSignInPage(string url)
+    {
+        Console.WriteLine("Approve the sign-in in your browser. If it did not open, go to:");
+        Console.WriteLine($"  {url}");
+        try
+        {
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or PlatformNotSupportedException)
+        {
+            // No browser here; the address above still works.
+        }
     }
 
     private static async Task<int> HandleWhoAmIAsync()
@@ -160,11 +227,43 @@ public static class Program
         if (string.Equals(Path.GetFileNameWithoutExtension(exePath), "dotnet", StringComparison.OrdinalIgnoreCase))
             exePath = "msm";
 
-        var setup = await RepositorySetup.PlanAsync(
-            options.GetValueOrDefault("repo") ?? Directory.GetCurrentDirectory(),
-            isAll ? McpConfigFile.SupportedIdes : [ide],
-            exePath);
+        var repoPath = options.GetValueOrDefault("repo") ?? Directory.GetCurrentDirectory();
+        if (!Directory.Exists(repoPath))
+        {
+            Console.Error.WriteLine($"Folder '{repoPath}' was not found. Pass your project folder with --repo.");
+            return 1;
+        }
+
+        var config = CliConfigStore.Load();
+        if (options.GetValueOrDefault("server") is { } server)
+            config.UseServer(server);
+        else
+            config.UseServerFor(repoPath);
+
+        var setup = await RepositorySetup.PlanAsync(repoPath, isAll ? McpConfigFile.SupportedIdes : [ide], exePath);
+        using var httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+        MsmApiClient? api = null;
+        var needsProject = false;
+        if (await EnsureSignedInAsync(config))
+        {
+            api = new MsmApiClient(httpClient, config);
+            try
+            {
+                needsProject = !await RepositorySetup.HasProjectAsync(api, setup.Repo.RepositoryName);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException)
+            {
+                Console.Error.WriteLine($"Could not read your projects: {ex.Message}");
+                api = null;
+            }
+        }
+
         Console.WriteLine(setup.Describe());
+        if (api is not null)
+        {
+            Console.WriteLine($"Server: {config.ServerUrl}, signed in as {config.DeveloperEmail}");
+            Console.WriteLine($"Project '{setup.Repo.RepositoryName}': {(needsProject ? "will be created" : "already connected")}");
+        }
 
         if (!options.ContainsKey("yes"))
         {
@@ -174,13 +273,27 @@ public static class Program
                 && !string.Equals(answer, "yes", StringComparison.OrdinalIgnoreCase))
             {
                 Console.WriteLine();
-                Console.WriteLine("Nothing was changed. Use --yes to apply without this question.");
+                Console.WriteLine("No files were changed. Use --yes to apply without this question.");
                 return 1;
             }
         }
 
         setup.Apply(Console.Out);
-        return 0;
+        if (api is null)
+        {
+            Console.Error.WriteLine("The files are ready, but this repository is not connected to a project. Run 'msm setup' again to sign in.");
+            return 1;
+        }
+
+        // Later commands and the tray app then use this server for the repository.
+        config.WatchRepository(setup.Repo.RepoRoot);
+        CliConfigStore.Save(config);
+        if (!needsProject)
+            return 0;
+
+        var (created, message) = await RepositorySetup.CreateProjectAsync(api, setup.Repo.RepositoryName);
+        (created ? Console.Out : Console.Error).WriteLine(message);
+        return created ? 0 : 1;
     }
 
     private static async Task<int> HandleWatchAsync(Dictionary<string, string?> options)
@@ -319,11 +432,11 @@ public static class Program
             MyScrumMaster (MSM) — AI Team Project Hub CLI
 
             Usage:
-              msm login --server <url> --token <msm_pat_...>
+              msm login [--server <url>] [--token <msm_pat_...>]
               msm login --server <url> --email <email> [--name <name>] [--api-key <key>]
               msm whoami
               msm init [--repo <path>]
-              msm setup [--ide antigravity|cursor|claude|codex|opencode|all] [--repo <path>] [--yes]
+              msm setup [--ide antigravity|cursor|claude|codex|opencode|all] [--repo <path>] [--server <url>] [--yes]
               msm status [--repo <path>]
               msm watch [--repo <path>]
               msm mcp-serve [--repo <path>] [--no-watch]

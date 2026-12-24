@@ -1,7 +1,10 @@
+using System.Net;
 using System.Text;
+using MSM.CLI.Abstract;
 using MSM.CLI.Concrete;
 using MSM.CLI.Config;
 using MSM.CLI.Git;
+using MSM.COMMON.Dtos;
 
 namespace MSM.CLI.Init;
 
@@ -16,6 +19,34 @@ public sealed record RepositorySetup(RepoContext Repo, IReadOnlyList<McpConfigFi
     {
         var repo = await new GitInspector().InspectIdentityAsync(repoPath, cancellationToken);
         return new RepositorySetup(repo, [.. ides.Select(ide => McpConfigFile.Plan(ide, repo.RepoRoot, executablePath))], executablePath);
+    }
+
+    public static bool IsRepository(ProjectSummaryDto project, string repositoryName)
+        => string.Equals(project.RepositoryName, repositoryName, StringComparison.OrdinalIgnoreCase);
+
+    public static async Task<bool> HasProjectAsync(IMsmApiClient api, string repositoryName, CancellationToken cancellationToken = default)
+        => (await api.GetProjectsAsync(cancellationToken)).Exists(p => IsRepository(p, repositoryName));
+
+    /// <summary>Creates the MSM project. The repository can be local only: MSM needs just its name.</summary>
+    public static async Task<(bool Created, string Message)> CreateProjectAsync(
+        IMsmApiClient api,
+        string repositoryName,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var project = await api.CreateProjectAsync(new CreateProjectRequestDto(repositoryName, repositoryName, null), cancellationToken);
+            return (true, $"Created project '{project.Name}'. Teammates join with the invite code {project.InviteCode}.");
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Conflict)
+        {
+            return (false, $"The name '{repositoryName}' already belongs to a project you are not in. If it is your team's project, ask its owner for "
+                + $"an invite code. If yours is a different project, write another name in {GitInspector.RepositoryLinkFile} and run 'msm setup' again.");
+        }
+        catch (HttpRequestException ex)
+        {
+            return (false, $"The project could not be created: {ex.Message}");
+        }
     }
 
     public string Describe()

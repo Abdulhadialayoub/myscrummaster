@@ -38,6 +38,9 @@ public class MsmOptions
     public int StaleExpirationHours { get; set; } = 24;
     public int DefaultTaskClaimHours { get; set; } = 8;
 
+    /// <summary>Used until a Super Admin changes it in the dashboard. 0 keeps activity forever.</summary>
+    public int ActivityRetentionHours { get; set; } = 24;
+
     public string GetSecretEncryptionKey()
         => string.IsNullOrWhiteSpace(DataProtectionKey) ? JwtSigningKey : DataProtectionKey;
 

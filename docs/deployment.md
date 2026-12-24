@@ -123,13 +123,11 @@ server {
 
 Once the central server is running, each developer completes a one-time setup:
 
-1. Generate a personal access token (`msm_pat_...`) from Dashboard → **CLI & Tokens (PAT)**.
-2. Add `artifacts/msm-cli/msm.exe` (or the published macOS/Linux `msm` binary) to `PATH`.
-3. Authenticate with the central server and auto-configure your IDE in one command:
+1. Add `artifacts/msm-cli/msm.exe` (or the published macOS/Linux `msm` binary) to `PATH`.
+2. Sign in with the browser, connect the project, and configure the AI tools in one command:
 
 ```powershell
-msm login --server https://msm.company.com --token msm_pat_...
-msm setup --ide all --repo C:\projects\CompanyRepo
+msm setup --ide all --repo C:\projects\CompanyRepo --server https://msm.company.com
 ```
 
 Supported IDE flags: `--ide antigravity`, `--ide cursor`, `--ide claude`, `--ide codex`, `--ide opencode`, `--ide all`.
@@ -175,6 +173,7 @@ Redis is not needed: with one server the app keeps live activity in memory. It s
    | `ConnectionStrings__Postgres` | `Host=...;Port=5432;Database=...;Username=...;Password=...` (a `postgres://` link does not work) |
    | `Msm__JwtSigningKey` | A random secret of at least 32 characters. Changing it later signs everyone out and breaks stored 2FA and Azure DevOps secrets |
    | `Msm__AutoMigrate` | `true` (creates and updates the tables at startup) |
+   | `Msm__ActivityRetentionHours` | Optional: how long commits, pull requests, and task claims are kept. Default `24`; `0` keeps them forever. A Super Admin can change it under **System Admin**, and that value then wins |
    | `Msm__PublicUrl` | The site address, e.g. `https://msm.example.com` |
    | `Msm__WebhookSecret` | Optional: a random secret, only for Azure DevOps service hooks. Everything else works without it |
    | `Msm__ForceHttpsRedirection` | `true`, but only after HTTPS works |

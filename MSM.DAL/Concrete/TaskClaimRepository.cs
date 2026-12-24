@@ -51,4 +51,9 @@ public class TaskClaimRepository(MsmDbContext dbContext) : ITaskClaimRepository
 
         await dbContext.SaveChangesAsync(cancellationToken);
     }
+
+    public Task<int> DeleteExpiredBeforeAsync(DateTime cutoffUtc, CancellationToken cancellationToken = default)
+        => dbContext.TaskClaims
+            .Where(c => c.ExpiresAtUtc < cutoffUtc)
+            .ExecuteDeleteAsync(cancellationToken);
 }

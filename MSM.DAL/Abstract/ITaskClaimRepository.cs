@@ -15,4 +15,7 @@ public interface ITaskClaimRepository
         string developerEmail,
         string repositoryName,
         CancellationToken cancellationToken = default);
+
+    /// <summary>Deletes claims that ended before this time and returns how many.</summary>
+    Task<int> DeleteExpiredBeforeAsync(DateTime cutoffUtc, CancellationToken cancellationToken = default);
 }

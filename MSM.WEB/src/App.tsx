@@ -478,15 +478,9 @@ export default function App() {
       <PublicPages
         page={view}
         isAuthenticated={isAuthenticated}
-        authToken={token}
         onNavigatePage={navigateView}
         onEnterDashboard={() => navigateView('dashboard')}
         onOpenAuth={() => navigateView('auth')}
-        onOpenTokens={() => {
-          setActiveTab('tokens');
-          navigateView('dashboard');
-        }}
-        onTokenCreated={() => void loadDashboardData()}
       />
     );
   }
@@ -727,12 +721,7 @@ export default function App() {
               <AdminPanel token={token} currentUserId={user.id} onNotify={notify} />
             )}
             {resolvedTab === 'downloads' && (
-              <DownloadsAndSetupPanel
-                isAuthenticated={true}
-                authToken={token}
-                onOpenTokens={() => setActiveTab('tokens')}
-                onTokenCreated={() => void loadDashboardData()}
-              />
+              <DownloadsAndSetupPanel />
             )}
             {resolvedTab === 'docs' && (
               <DocsContent

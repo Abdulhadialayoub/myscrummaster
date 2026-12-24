@@ -66,12 +66,12 @@ public static class BrowserSignIn
             try
             {
                 var token = await api.ConnectDeviceAsync(new ConnectDeviceRequestDto(code, verifier), cancellationToken);
-                await ReplyAsync(context, "MyScrumMaster Tray is connected", cancellationToken);
+                await ReplyAsync(context, "MyScrumMaster is connected", cancellationToken);
                 return token.PlainTextToken;
             }
             catch (HttpRequestException)
             {
-                await ReplyAsync(context, "Sign-in did not finish. Try again from the tray app", cancellationToken);
+                await ReplyAsync(context, "Sign-in did not finish. Try again from the app", cancellationToken);
                 throw;
             }
         }

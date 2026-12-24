@@ -271,6 +271,11 @@ export interface CreatedUserDto {
   temporaryPassword: string;
 }
 
+/** How long commits, pull requests and task claims are kept. 0 keeps them forever. */
+export interface ActivityRetentionDto {
+  hours: number;
+}
+
 export interface AdminProjectSummaryDto {
   id: string;
   name: string;

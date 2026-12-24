@@ -568,7 +568,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
         if (string.IsNullOrWhiteSpace(selected))
             return;
 
-        var root = Path.GetFullPath((await new GitInspector().InspectIdentityAsync(selected)).RepoRoot);
+        var repo = await new GitInspector().InspectIdentityAsync(selected);
+        var root = Path.GetFullPath(repo.RepoRoot);
         // .git is a file in worktrees and submodules.
         if (!Path.Exists(Path.Combine(root, ".git")))
         {
@@ -581,6 +582,36 @@ internal sealed class TrayApplicationContext : ApplicationContext
             if (!config.WatchedRepositories.Contains(root, StringComparer.OrdinalIgnoreCase))
                 config.WatchedRepositories.Add(root);
         });
+        await OfferProjectAsync(repo.RepositoryName);
+    }
+
+    private async Task OfferProjectAsync(string repositoryName)
+    {
+        if (!_config.HasCredentials())
+            return;
+
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+            var api = new MsmApiClient(http, _config);
+            if (await RepositorySetup.HasProjectAsync(api, repositoryName, _shutdown.Token))
+                return;
+
+            var answer = DialogResult.No;
+            ShowDialogOnce(() => answer = MessageBox.Show(
+                $"You have no project for '{repositoryName}' yet. Create it now?\n\nChoose No if a teammate already created it, and ask them for an invite code.",
+                "MyScrumMaster", MessageBoxButtons.YesNo, MessageBoxIcon.Question));
+            if (answer != DialogResult.Yes)
+                return;
+
+            var (created, message) = await RepositorySetup.CreateProjectAsync(api, repositoryName, _shutdown.Token);
+            ShowMessage(message, created ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+            RefreshAll();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
+        {
+            // The repository is saved; the menu already shows when the server cannot be reached.
+        }
     }
 
     private void UpdateConfig(Action<CliConfig> change)

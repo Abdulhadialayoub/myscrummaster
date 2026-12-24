@@ -19,4 +19,7 @@ public interface IRepositoryEventRepository
         DevOpsEventType eventType,
         string externalId,
         CancellationToken cancellationToken = default);
+
+    /// <summary>Deletes events that MSM received before this time and returns how many.</summary>
+    Task<int> DeleteOlderThanAsync(DateTime cutoffUtc, CancellationToken cancellationToken = default);
 }

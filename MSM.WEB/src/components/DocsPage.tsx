@@ -123,16 +123,16 @@ export function DocsContent({ onOpenDownloads, onOpenHelp }: DocsContentProps) {
                     desc: 'Sign up in the Dashboard. Create a workspace for your existing repo under Projects & Team or join with an MSM-XXXX-XXXX invite code.',
                   },
                   {
-                    step: '02 · Generate a PAT',
-                    desc: 'Create a personal access token (msm_pat_...) from the Tokens (PAT) tab. Only the SHA-256 hash is stored in the database.',
-                  },
-                  {
-                    step: '03 · Install CLI & Tray',
+                    step: '02 · Install CLI & Tray',
                     desc: 'Run the one-line PowerShell installer. msm.exe and msm-tray.exe are installed to %LOCALAPPDATA%\\MSM\\bin and added to PATH automatically.',
                   },
                   {
-                    step: '04 · Connect IDE via MCP',
-                    desc: 'Run msm login and msm setup --ide all. Once your IDE reloads, your AI agent gains live team awareness automatically.',
+                    step: '03 · Run msm setup',
+                    desc: 'In your project folder. It signs you in with the browser, creates the project if it is new, and connects your AI tools. The repository can be only on your computer.',
+                  },
+                  {
+                    step: '04 · Import Your Plan',
+                    desc: 'Run the import_plan prompt in your AI tool, or use Import Markdown on the Project Plan page. Copy AI Prompt there turns any notes into milestones and tasks.',
                   },
                 ].map((item) => (
                   <div
@@ -183,7 +183,7 @@ export function DocsContent({ onOpenDownloads, onOpenHelp }: DocsContentProps) {
                   onClick={() =>
                     void copy(
                       'qs',
-                      `irm ${serverOrigin}/install.ps1 | iex\nmsm login --server ${serverOrigin} --token msm_pat_...\nmsm setup --ide all --repo .`
+                      `irm ${serverOrigin}/install.ps1 | iex\nmsm setup --ide all --repo . --server ${serverOrigin}`
                     )
                   }
                   className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-white/[0.04] px-2.5 py-1 text-zinc-300 hover:bg-white/[0.08] hover:text-white"
@@ -197,8 +197,7 @@ export function DocsContent({ onOpenDownloads, onOpenHelp }: DocsContentProps) {
                 </button>
               </div>
               <pre className="overflow-x-auto rounded-lg border border-white/[0.07] bg-[#09090B] p-4 font-mono text-xs leading-relaxed text-zinc-200">{`irm ${serverOrigin}/install.ps1 | iex
-msm login --server ${serverOrigin} --token msm_pat_...
-msm setup --ide all --repo .`}</pre>
+msm setup --ide all --repo . --server ${serverOrigin}`}</pre>
             </SpotlightCard>
 
             <SpotlightCard className="p-6">
@@ -394,8 +393,8 @@ msm setup --ide all --repo .`}</pre>
             <div className="mt-4 space-y-2.5 text-xs">
               {[
                 {
-                  cmd: 'msm login --server https://... --token msm_pat_...',
-                  desc: 'Verifies your PAT and saves credentials to ~/.msm/config.json.',
+                  cmd: 'msm login [--server https://...] [--token msm_pat_...]',
+                  desc: 'Signs in with your browser, or with a token you pass, and saves it to ~/.msm/config.json.',
                 },
                 {
                   cmd: 'msm whoami',
@@ -407,7 +406,7 @@ msm setup --ide all --repo .`}</pre>
                 },
                 {
                   cmd: 'msm setup --ide antigravity|cursor|claude|codex|opencode|all --repo .',
-                  desc: 'Writes both the MCP server config and mandatory agent overlap-check rules for the selected IDE(s).',
+                  desc: 'Signs you in if needed, creates the project if it is new, and writes the MCP config and agent rules for the selected IDE(s).',
                 },
                 {
                   cmd: 'msm watch --repo .',

@@ -68,6 +68,16 @@ public class CliConfig : ServerProfile
             UseServer(owner.ServerUrl);
     }
 
+    /// <summary>Adds the repository to the server in use and removes it from the others.</summary>
+    public void WatchRepository(string repositoryRoot)
+    {
+        var root = Path.GetFullPath(repositoryRoot);
+        foreach (var server in OtherServers)
+            server.WatchedRepositories.RemoveAll(path => path.Equals(root, StringComparison.OrdinalIgnoreCase));
+        if (!WatchedRepositories.Contains(root, StringComparer.OrdinalIgnoreCase))
+            WatchedRepositories.Add(root);
+    }
+
     private static bool Contains(string root, string path)
     {
         var relative = Path.GetRelativePath(root, Path.GetFullPath(path));

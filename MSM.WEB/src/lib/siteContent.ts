@@ -65,7 +65,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     question: 'Why is the Windows System Tray (msm-tray.exe) icon amber?',
     answer:
       'Amber means you are not signed in or the server is unreachable. The first line of the right-click menu says which. Choose "Sign In..." there, click "Sign in with browser", and approve on the website.',
-    tip: 'msm login --server https://your-domain.com --token msm_pat_...',
+    tip: 'msm login --server https://your-domain.com',
   },
   {
     category: 'AI Agents & MCP',
@@ -117,7 +117,7 @@ export const SITE_PAGES: Record<SitePage, { path: string; title: string; descrip
     description:
       'How to connect a repository and an AI agent to MyScrumMaster, what data leaves your computer, and the msm command and MCP tools.',
     points: [
-      'Quick start: install msm, sign in with a personal access token, and run msm setup in your repository.',
+      'Quick start: install msm and run msm setup in your repository. It signs you in and creates the project.',
       'Read-only Git: MSM never commits, pushes, or changes files in your repository.',
       'MCP tools let an agent check for overlap, claim a task, and update the shared plan.',
       'The server runs on .NET with PostgreSQL and can be self-hosted.',

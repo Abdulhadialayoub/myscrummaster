@@ -236,4 +236,21 @@ public class McpStdioServerTests
         using var badStatus = JsonDocument.Parse(lines[2]);
         Assert.True(badStatus.RootElement.GetProperty("result").GetProperty("isError").GetBoolean());
     }
+
+    [Fact]
+    public async Task ImportPlanPrompt_IsListed_AndNamesTheChosenFile()
+    {
+        var server = new McpStdioServer(".", new CliConfig(), new FakeGitInspector(new RepoContext("C:/repo", "shop", "main", [])), new FakeMsmApiClient());
+
+        async Task<string> SendAsync(string method, string parameters)
+        {
+            using var doc = JsonDocument.Parse($$"""{"jsonrpc":"2.0","id":1,"method":"{{method}}","params":{{parameters}}}""");
+            return (await server.HandleMessageAsync(doc.RootElement))!;
+        }
+
+        Assert.Contains("import_plan", await SendAsync("prompts/list", "{}"));
+        Assert.Contains("docs/notes.md", await SendAsync("prompts/get", """{"name":"import_plan","arguments":{"file":"docs/notes.md"}}"""));
+        Assert.Contains("plan.md", await SendAsync("prompts/get", """{"name":"import_plan"}"""));
+        Assert.Contains("-32602", await SendAsync("prompts/get", """{"name":"other"}"""));
+    }
 }

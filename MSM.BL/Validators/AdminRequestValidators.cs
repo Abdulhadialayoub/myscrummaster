@@ -21,6 +21,14 @@ public class CreateUserRequestValidator : AbstractValidator<CreateUserRequestDto
     }
 }
 
+public class ActivityRetentionValidator : AbstractValidator<ActivityRetentionDto>
+{
+    public ActivityRetentionValidator()
+    {
+        RuleFor(x => x.Hours).InclusiveBetween(0, 24 * 365);
+    }
+}
+
 internal static class GlobalRoleRule
 {
     public static IRuleBuilderOptions<T, string> GlobalRole<T>(this IRuleBuilder<T, string> rule)

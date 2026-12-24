@@ -14,6 +14,7 @@ public class MsmDbContext(DbContextOptions<MsmDbContext> options) : DbContext(op
     public DbSet<RepositoryActivityEventEntity> RepositoryActivityEvents => Set<RepositoryActivityEventEntity>();
     public DbSet<TaskClaimEntity> TaskClaims => Set<TaskClaimEntity>();
     public DbSet<ArchitecturalMemoryEntity> ArchitecturalMemories => Set<ArchitecturalMemoryEntity>();
+    public DbSet<SystemSettingsEntity> SystemSettings => Set<SystemSettingsEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -150,6 +151,13 @@ public class MsmDbContext(DbContextOptions<MsmDbContext> options) : DbContext(op
             entity.Property(e => e.SourceReference).HasMaxLength(300);
             entity.Property(e => e.Embedding).HasColumnType("vector(1536)");
             entity.HasIndex(e => e.RepositoryName);
+        });
+
+        modelBuilder.Entity<SystemSettingsEntity>(entity =>
+        {
+            entity.ToTable("system_settings");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
         });
     }
 }

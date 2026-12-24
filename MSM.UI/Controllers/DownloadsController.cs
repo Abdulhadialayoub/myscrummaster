@@ -120,9 +120,9 @@ if (-not (Test-Path $ConfigPath)) {
 
 Write-Host "[MSM] Installed to $InstallDir" -ForegroundColor Green
 Write-Host ''
-Write-Host 'Next steps:' -ForegroundColor White
-Write-Host "  1. msm login --server {{origin}} --token <YOUR_PAT>"
-Write-Host '  2. msm setup --ide all --repo C:\path\to\your-repo'
+Write-Host 'Next step:' -ForegroundColor White
+Write-Host '  msm setup --ide all --repo C:\path\to\your-repo --server {{origin}}'
+Write-Host '  It signs you in with your browser, creates the project if it is new, and connects your AI tools.'
 Write-Host '  Or open MyScrumMaster Tray from the Start menu to sign in, watch repositories and connect AI tools without commands.'
 """;
 

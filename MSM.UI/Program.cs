@@ -186,6 +186,7 @@ public class Program
             builder.Services.AddScoped<IProjectPlanRepository, ProjectPlanRepository>();
             builder.Services.AddScoped<IRepositoryEventRepository, RepositoryEventRepository>();
             builder.Services.AddScoped<ITaskClaimRepository, TaskClaimRepository>();
+            builder.Services.AddScoped<ISystemSettingsRepository, SystemSettingsRepository>();
         }
         else
         {
@@ -196,6 +197,7 @@ public class Program
             builder.Services.AddSingleton<IProjectPlanRepository, InMemoryProjectPlanRepository>();
             builder.Services.AddSingleton<IRepositoryEventRepository, InMemoryRepositoryEventRepository>();
             builder.Services.AddSingleton<ITaskClaimRepository, InMemoryTaskClaimRepository>();
+            builder.Services.AddSingleton<ISystemSettingsRepository, InMemorySystemSettingsRepository>();
         }
 
         var redisConnection = builder.Configuration.GetConnectionString("Redis");
@@ -213,6 +215,8 @@ public class Program
         builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
         builder.Services.AddScoped<IAuthService, AuthService>();
         builder.Services.AddScoped<IAdminService, AdminService>();
+        builder.Services.AddScoped<IActivityRetentionService, ActivityRetentionService>();
+        builder.Services.AddHostedService<ActivityCleanupWorker>();
         builder.Services.AddScoped<IProjectService, ProjectService>();
         builder.Services.AddScoped<IProjectPlanService, ProjectPlanService>();
         builder.Services.AddHttpClient<IAzureDevOpsSyncService, AzureDevOpsSyncService>(client =>

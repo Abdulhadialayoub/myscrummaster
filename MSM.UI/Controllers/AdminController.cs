@@ -14,8 +14,10 @@ namespace MSM.UI.Controllers;
 [EnableRateLimiting("msm-api")]
 public class AdminController(
     IAdminService adminService,
+    IActivityRetentionService retentionService,
     IValidator<UpdateUserRoleRequestDto> roleValidator,
-    IValidator<CreateUserRequestDto> createUserValidator) : MsmControllerBase
+    IValidator<CreateUserRequestDto> createUserValidator,
+    IValidator<ActivityRetentionDto> retentionValidator) : MsmControllerBase
 {
     [HttpGet("overview")]
     [EndpointSummary("List all users and projects with platform totals")]
@@ -23,6 +25,24 @@ public class AdminController(
     {
         var overview = await adminService.GetOverviewAsync(cancellationToken);
         return Ok(overview);
+    }
+
+    [HttpGet("activity-retention")]
+    [EndpointSummary("Get how many hours old activity is kept")]
+    public async Task<ActionResult<ActivityRetentionDto>> GetActivityRetention(CancellationToken cancellationToken)
+        => Ok(await retentionService.GetAsync(cancellationToken));
+
+    [HttpPut("activity-retention")]
+    [EndpointSummary("Set how many hours old activity is kept (0 = forever)")]
+    public async Task<ActionResult<ActivityRetentionDto>> UpdateActivityRetention(
+        [FromBody] ActivityRetentionDto request,
+        CancellationToken cancellationToken)
+    {
+        var validationError = await ValidateRequestAsync(retentionValidator, request, cancellationToken);
+        if (validationError is not null)
+            return validationError;
+
+        return Ok(await retentionService.UpdateAsync(request.Hours, cancellationToken));
     }
 
     [HttpPatch("users/{id:guid}/role")]

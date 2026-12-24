@@ -12,7 +12,7 @@ interface ConnectDevicePageProps {
   onSwitchAccount: () => void;
 }
 
-/** Asks before the tray app on this computer gets an access token. */
+/** Asks before msm or the tray app on this computer gets an access token. */
 export function ConnectDevicePage({ request, token, user, onSwitchAccount }: ConnectDevicePageProps) {
   const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -33,7 +33,7 @@ export function ConnectDevicePage({ request, token, user, onSwitchAccount }: Con
     <main className="relative z-10 flex min-h-screen items-center justify-center px-4 py-10 text-zinc-100">
       <div className="w-full max-w-md rounded-xl border border-white/[0.08] bg-[#111113] p-6">
         <BrandLogo />
-        <h1 className="mt-6 text-lg font-semibold">Connect MyScrumMaster Tray?</h1>
+        <h1 className="mt-6 text-lg font-semibold">Connect MyScrumMaster?</h1>
         <div className="mt-4 flex items-center gap-3 rounded-lg border border-white/[0.08] bg-[#09090B] p-4 text-xs">
           <MonitorSmartphone className="h-5 w-5 shrink-0 text-zinc-400" />
           <div className="min-w-0">
@@ -42,8 +42,8 @@ export function ConnectDevicePage({ request, token, user, onSwitchAccount }: Con
           </div>
         </div>
         <p className="mt-4 text-xs leading-relaxed text-zinc-400">
-          Approve only if you just pressed “Sign in with browser” in the tray app. You can remove its access later under
-          Tokens (PAT).
+          Approve only if you just pressed “Sign in with browser” in the tray app or ran msm in a terminal. You can remove
+          its access later under Tokens (PAT).
         </p>
         {error && (
           <p role="alert" className="mt-4 text-xs text-red-400">

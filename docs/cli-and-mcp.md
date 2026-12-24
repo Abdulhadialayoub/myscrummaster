@@ -6,23 +6,28 @@ Download `msm` and `msm-tray` from the **CLI & Tray** page of your server. To ru
 
 ## Connect a Repository
 
-1. In the dashboard, open **Tokens (PAT)** and create a token.
-2. Sign in and set up the repository:
-
 ```bash
-msm login --server http://localhost:5126 --token <your-token>
-msm whoami
-msm setup --repo <path-to-repository>
+msm setup --repo <path-to-repository> --server http://localhost:5126
 ```
 
-`msm setup` lists every file it will change and asks first. It keeps your own text and backs up existing files to `~/.msm/backups`.
+This one command:
+
+1. opens the website so you can sign in and approve, unless you are signed in already;
+2. creates a project if none of yours uses this repository;
+3. connects your AI tools and adds the repository to the tray app.
+
+It lists every change and asks first. It keeps your own text and backs up existing files to `~/.msm/backups`. `--yes` skips the question.
+
+The repository can be only on your computer. Without a Git remote, MSM uses the folder name. If that name is already taken, write another one in `.msm/repository` and run the command again.
+
+To sign in without a browser, create a token under **Tokens (PAT)** and run `msm login --server <url> --token <your-token>` first.
 
 ## Commands
 
 | Command | What it does |
 | :--- | :--- |
 | `msm login` / `msm whoami` | Sign in / show who is signed in |
-| `msm setup [--ide <name>] [--yes]` | Runs `init` and writes the MCP configuration for Claude, Cursor, Codex, Antigravity, and OpenCode |
+| `msm setup [--ide <name>] [--server <url>] [--yes]` | Signs in, connects or creates the project, runs `init`, and writes the MCP configuration for Claude, Cursor, Codex, Antigravity, and OpenCode |
 | `msm init` | Adds the MSM rules for agents to `AGENTS.md`, `CLAUDE.md`, `.cursor/rules`, and `.agents/rules` |
 | `msm status` | Shows the branch and changed files |
 | `msm watch` | Reports activity without an AI tool |
@@ -64,6 +69,11 @@ If a teammate changes a file you are working on, the next tool result starts wit
 
 A sync never moves a task backwards on the board.
 
+### Import Any Plan or Notes
+
+- **With an agent:** run the `import_plan` prompt of the `msm` server (`/mcp__msm__import_plan notes.md` in Claude Code). The agent keeps only real tasks, sorts them into milestones, asks for your approval, and syncs.
+- **By hand:** on the website, open **Import Markdown** on the Project Plan page and paste your notes. **Copy AI Prompt** gives you the text for any AI chat. Paste its answer back, check the preview, and import.
+
 ## Manual MCP Configuration
 
 Only needed if you do not use `msm setup`. Claude, Cursor, and Antigravity format:
@@ -81,7 +91,7 @@ Only needed if you do not use `msm setup`. Claude, Cursor, and Antigravity forma
 
 ## Tray App
 
-The one-line installer on the **CLI & Tray** page saves the server address and adds **MyScrumMaster Tray** to the Start menu. If you downloaded `msm-tray.exe` by itself, type the address in its sign-in window. Open it, click **Sign in with browser**, and approve on the website; you can also paste a token. Then choose **Repositories > Add Repository**. Connecting AI tools from its menu needs `msm.exe` in the same folder.
+The one-line installer on the **CLI & Tray** page saves the server address and adds **MyScrumMaster Tray** to the Start menu. If you downloaded `msm-tray.exe` by itself, type the address in its sign-in window. Open it, click **Sign in with browser**, and approve on the website; you can also paste a token. Then choose **Repositories > Add Repository**. If you have no project for it, the app offers to create one. Connecting AI tools from its menu needs `msm.exe` in the same folder.
 
 ### Notifications
 

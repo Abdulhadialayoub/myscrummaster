@@ -9,12 +9,9 @@ export type ContentPageKey = Exclude<PublicPageKey, 'home'>;
 interface PublicPagesProps {
   page: ContentPageKey;
   isAuthenticated: boolean;
-  authToken: string | null;
   onNavigatePage: (page: PublicPageKey) => void;
   onEnterDashboard: () => void;
   onOpenAuth: () => void;
-  onOpenTokens: () => void;
-  onTokenCreated: () => void;
 }
 
 const PAGE_INTRO: Record<ContentPageKey, { title: string; description: ReactNode }> = {
@@ -30,7 +27,7 @@ const PAGE_INTRO: Record<ContentPageKey, { title: string; description: ReactNode
   docs: {
     title: 'Documentation & Architecture Guide',
     description:
-      'Quickstart guide, 100% read-only Git privacy guarantee, 8 MCP tools, and CLI reference.',
+      'Quickstart guide, 100% read-only Git privacy guarantee, 11 MCP tools, and CLI reference.',
   },
   help: {
     title: 'Help Center & FAQ',
@@ -42,12 +39,9 @@ const PAGE_INTRO: Record<ContentPageKey, { title: string; description: ReactNode
 export function PublicPages({
   page,
   isAuthenticated,
-  authToken,
   onNavigatePage,
   onEnterDashboard,
   onOpenAuth,
-  onOpenTokens,
-  onTokenCreated,
 }: PublicPagesProps) {
   const intro = PAGE_INTRO[page];
 
@@ -66,13 +60,7 @@ export function PublicPages({
         </div>
         <div data-page-stagger="">
           {page === 'download' && (
-            <DownloadsAndSetupPanel
-              isAuthenticated={isAuthenticated}
-              authToken={authToken}
-              onOpenAuth={onOpenAuth}
-              onOpenTokens={isAuthenticated ? onOpenTokens : undefined}
-              onTokenCreated={isAuthenticated ? onTokenCreated : undefined}
-            />
+            <DownloadsAndSetupPanel />
           )}
           {page === 'docs' && (
             <DocsContent

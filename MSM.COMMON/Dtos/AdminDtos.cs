@@ -36,3 +36,6 @@ public sealed record CreateUserRequestDto(string Email, string? DisplayName, str
 
 /// <summary>The password is returned only here; the server keeps just its hash.</summary>
 public sealed record CreatedUserDto(AdminUserSummaryDto User, string TemporaryPassword);
+
+/// <summary>How long commits, pull requests and task claims are kept. 0 keeps them forever.</summary>
+public sealed record ActivityRetentionDto(int Hours);

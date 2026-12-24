@@ -1,4 +1,5 @@
 import type {
+  ActivityRetentionDto,
   AdminOverviewDto,
   AdminUserSummaryDto,
   AuthResponseDto,
@@ -470,6 +471,17 @@ export const api = {
 
   getAdminOverview(token: string) {
     return requestJson<AdminOverviewDto>('/api/admin/overview', token);
+  },
+
+  getActivityRetention(token: string) {
+    return requestJson<ActivityRetentionDto>('/api/admin/activity-retention', token);
+  },
+
+  updateActivityRetention(token: string, hours: number) {
+    return requestJson<ActivityRetentionDto>('/api/admin/activity-retention', token, {
+      method: 'PUT',
+      body: JSON.stringify({ hours }),
+    });
   },
 
   updateUserRole(token: string, userId: string, role: string) {

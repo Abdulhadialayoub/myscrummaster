@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from 'react';
-import { Columns2, Eye, FileCode2, Pencil, Sparkles, Upload } from 'lucide-react';
+import { Bot, Columns2, Eye, FileCode2, Pencil, Sparkles, Upload } from 'lucide-react';
 import { api, ApiError } from '../../lib/api';
-import { parseMarkdownPlan, SAMPLE_MARKDOWN_PLAN } from '../../lib/markdownPlan';
+import { copyText } from '../../lib/clipboard';
+import { parseMarkdownPlan, planPrompt, SAMPLE_MARKDOWN_PLAN } from '../../lib/markdownPlan';
 import type { NotifyFn } from '../../lib/types';
 import { MarkdownPreview } from '../MarkdownPreview';
 import { SlideOverDrawer } from '../reactbits/SlideOverDrawer';
@@ -55,6 +56,16 @@ export function ImportPlanDrawer({
       onNotify?.(`Loaded ${file.name} into preview.`, 'info');
     } catch {
       setError('Failed to read the Markdown file.');
+    }
+  }
+
+  async function handleCopyPrompt() {
+    setError(null);
+    try {
+      await copyText(planPrompt(markdown === SAMPLE_MARKDOWN_PLAN ? '' : markdown));
+      onNotify?.('AI prompt copied. Paste it into any AI chat, then paste its answer here.', 'success');
+    } catch {
+      setError('Failed to copy to clipboard.');
     }
   }
 
@@ -143,6 +154,15 @@ export function ImportPlanDrawer({
             >
               <Upload className="h-3 w-3 text-zinc-400" />
               <span>Upload .md</span>
+            </button>
+            <button
+              type="button"
+              title="Copies your text with instructions that make any AI keep only the real tasks"
+              onClick={() => void handleCopyPrompt()}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.10] bg-white/[0.03] px-2.5 py-1.5 text-[11px] font-medium text-zinc-200 transition hover:border-white/[0.18] hover:bg-white/[0.07]"
+            >
+              <Bot className="h-3 w-3 text-zinc-400" />
+              <span>Copy AI Prompt</span>
             </button>
             <button
               type="button"

@@ -80,6 +80,9 @@ export function CreateProjectDrawer({ token, open, onClose, onFeedback, onOpened
             placeholder="e.g. ecommerce-api"
             className="w-full rounded-lg border border-white/[0.08] bg-[#09090B] px-3 py-2 font-mono text-sm text-zinc-100 placeholder-zinc-600 focus:border-zinc-500 focus:outline-none"
           />
+          <p className="mt-1.5 text-[11px] text-zinc-500">
+            For a repository that is only on your computer, use its folder name.
+          </p>
         </div>
         <div>
           <label className="mb-1.5 block text-xs font-medium text-zinc-300">Description (Optional)</label>

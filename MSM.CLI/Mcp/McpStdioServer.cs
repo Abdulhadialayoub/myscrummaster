@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using MSM.CLI.Abstract;
 using MSM.CLI.Config;
 using MSM.CLI.Git;
+using MSM.CLI.Init;
 using MSM.COMMON.Dtos;
 using MSM.COMMON.Enums;
 
@@ -119,6 +120,10 @@ public class McpStdioServer(
                 "ping" => SerializeResult(idCopy, new { }),
                 "tools/list" => SerializeResult(idCopy, BuildToolsListResult()),
                 "tools/call" => SerializeResult(idCopy, await ExecuteToolCallAsync(parameters, cancellationToken)),
+                "prompts/list" => SerializeResult(idCopy, PlanPrompt.List()),
+                "prompts/get" => PlanPrompt.Get(parameters) is { } prompt
+                    ? SerializeResult(idCopy, prompt)
+                    : SerializeError(idCopy, -32602, "Unknown prompt."),
                 _ => SerializeError(idCopy, -32601, $"Method not found: {method}")
             };
         }
@@ -138,7 +143,8 @@ public class McpStdioServer(
         protocolVersion = "2024-11-05",
         capabilities = new
         {
-            tools = new { listChanged = false }
+            tools = new { listChanged = false },
+            prompts = new { listChanged = false }
         },
         serverInfo = new
         {
@@ -400,7 +406,7 @@ public class McpStdioServer(
                         p.Description,
                         role = p.CurrentUserRole,
                         members = p.MemberCount,
-                        isCurrentRepository = IsRepository(p, repoContext.RepositoryName)
+                        isCurrentRepository = RepositorySetup.IsRepository(p, repoContext.RepositoryName)
                     })
                     .ToList(),
 
@@ -660,7 +666,7 @@ public class McpStdioServer(
     private async Task<PlanItemDto> AddPlanItemAsync(JsonElement args, string repositoryName, CancellationToken cancellationToken)
     {
         var projects = await apiClient.GetProjectsAsync(cancellationToken);
-        var project = projects.Find(p => IsRepository(p, repositoryName))
+        var project = projects.Find(p => RepositorySetup.IsRepository(p, repositoryName))
             ?? throw new ArgumentException($"The developer has no MSM project for '{repositoryName}'. Create it with msm_create_project, or ask its owner for an invite code.");
         return await apiClient.CreatePlanItemAsync(
             project.Id,
@@ -692,9 +698,6 @@ public class McpStdioServer(
             throw new ArgumentException("Nothing to change. Pass status, title, description, assignee_email, linked_branch, or linked_pr_url.");
         return await apiClient.UpdatePlanItemAsync(itemId, request, cancellationToken);
     }
-
-    private static bool IsRepository(ProjectSummaryDto project, string repositoryName)
-        => string.Equals(project.RepositoryName, repositoryName, StringComparison.OrdinalIgnoreCase);
 
     private static object ToolError(string message) => new
     {

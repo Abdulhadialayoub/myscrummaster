@@ -77,4 +77,17 @@ public class CliConfigTests
         config.UseServerFor(Path.Combine(Root, path));
         Assert.Equal(expected, config.ServerUrl);
     }
+
+    [Fact]
+    public void WatchRepository_MovesTheRepositoryToTheServerInUse()
+    {
+        var config = TwoServers();
+        var work = Path.Combine(Root, "work");
+        config.WatchRepository(work);
+        config.WatchRepository(work);
+
+        Assert.Single(config.WatchedRepositories, work);
+        config.UseServerFor(work);
+        Assert.Equal("https://home.test", config.ServerUrl);
+    }
 }
