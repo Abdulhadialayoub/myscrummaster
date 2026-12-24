@@ -8,17 +8,24 @@ import {
   Copy,
   ExternalLink,
   GitBranch,
+  ListTodo,
   Lock,
+  Map,
+  Monitor,
   Rocket,
   Server,
   Terminal,
+  Users,
 } from 'lucide-react';
 import { AGENTS, AgentIcon } from './AgentIcon';
+import { GuideCards } from './docs/GuideCards';
+import { MAP_GUIDE, PLAN_GUIDE, TEAM_GUIDE, TRAY_GUIDE } from './docs/guides';
+import { MapExample } from './docs/MapExample';
 import { MCP_TOOL_GROUPS } from './docs/mcpTools';
 import { SpotlightCard } from './reactbits/SpotlightCard';
 import { serverOrigin } from '../lib/serverUrl';
 
-type DocSectionKey = 'quickstart' | 'privacy' | 'mcp' | 'cli' | 'production';
+type DocSectionKey = 'quickstart' | 'plan' | 'map' | 'team' | 'tray' | 'privacy' | 'mcp' | 'cli' | 'production';
 
 interface DocsContentProps {
   onOpenDownloads?: () => void;
@@ -27,6 +34,10 @@ interface DocsContentProps {
 
 const SECTIONS: { key: DocSectionKey; label: string; icon: typeof Rocket }[] = [
   { key: 'quickstart', label: 'Quickstart', icon: Rocket },
+  { key: 'plan', label: 'Project Plan', icon: ListTodo },
+  { key: 'map', label: 'Project Map & Diagrams', icon: Map },
+  { key: 'team', label: 'Team, Radar & Chat', icon: Users },
+  { key: 'tray', label: 'Windows Tray App', icon: Monitor },
   { key: 'privacy', label: 'Architecture & Git Privacy', icon: Lock },
   { key: 'mcp', label: 'MCP Tool Reference', icon: Bot },
   { key: 'cli', label: 'CLI Command Reference', icon: Terminal },
@@ -222,6 +233,19 @@ msm setup --ide all --repo . --server ${serverOrigin}`}</pre>
             </SpotlightCard>
           </div>
         )}
+
+        {activeSection === 'plan' && <GuideCards blocks={PLAN_GUIDE} />}
+
+        {activeSection === 'map' && (
+          <>
+            <MapExample />
+            <GuideCards blocks={MAP_GUIDE} />
+          </>
+        )}
+
+        {activeSection === 'team' && <GuideCards blocks={TEAM_GUIDE} />}
+
+        {activeSection === 'tray' && <GuideCards blocks={TRAY_GUIDE} />}
 
         {activeSection === 'privacy' && (
           <div className="space-y-4">

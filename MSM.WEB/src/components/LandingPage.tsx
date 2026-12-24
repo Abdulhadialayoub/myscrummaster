@@ -250,7 +250,7 @@ export function LandingPage({
                 preload="none"
                 width={1920}
                 height={1080}
-                aria-label="Product demo without sound. It shows the live radar warning two people about the same file, a Markdown plan becoming a board, an AI agent updating tasks, a diagram with live progress, the team chat, and the Windows tray alerts."
+                aria-label="Product demo without sound. It shows the live radar warning two people about the same file, a Markdown plan becoming a board, an AI agent updating tasks, the Project Map with live diagrams, the Mind Map, the team chat, and the Windows tray alerts."
                 className="block h-auto w-full rounded-[15px] bg-[#09090B]"
               />
             </div>

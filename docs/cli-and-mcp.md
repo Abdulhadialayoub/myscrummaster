@@ -95,9 +95,11 @@ How an uploaded plan is read:
 | `[/]`, 🚧, `(in progress)` | In Progress |
 | Normal text, tables, code, and lists under Overview, Notes, Tech Stack, and similar headings | Left out |
 
-## Diagrams
+## Project Map and Diagrams
 
-The **Project Map** has a tab for each kind of diagram: use case, sequence, flow, data, and state. Ask your agent, for example "Draw the checkout sequence and save it to MSM", or choose **New Diagram**. Diagrams are [Mermaid](https://mermaid.js.org) text, so no image or source code is stored.
+The **Structure** tab draws the plan as a tree of milestones, sections, and tasks. Each task shows its status color and who works on it now; two people on one task turn it red. **Open Mind Map** shows the whole project on one large page. The **Docs** page of the website explains it with a live example.
+
+The other tabs hold one kind of diagram each: use case, sequence, flow, data, and state. Ask your agent, for example "Draw the checkout sequence and save it to MSM", or choose **New Diagram**. Diagrams are [Mermaid](https://mermaid.js.org) text, so no image or source code is stored.
 
 When a label is the exact title of a plan task, it takes the color of that task's status and changes live with the plan. Links, images, and `%%{init}` settings are not allowed.
 
@@ -154,7 +156,7 @@ Updates need a server with `https`. The app always takes the version of the serv
 
 ### Sign Out
 
-**Sign Out** in the menu removes the access token from this computer and from the server, so you do not need the dashboard. `msm` and AI tools on this computer use the same token, so they are signed out too. The server address and repository list stay. To change the account or token, sign out and sign in again.
+**Sign Out** in the menu removes the access token from this computer and from the server, so you do not need the dashboard. `msm` and AI tools on this computer use the same token, so they are signed out too. The repository list on this computer is cleared, so the next account does not share it; only the server address stays. While you are signed out, the menu shows only what works without an account. To change the account or token, sign out and sign in again.
 
 ### More Than One Server
 
