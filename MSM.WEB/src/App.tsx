@@ -7,7 +7,7 @@ import { ConnectDevicePage } from './components/ConnectDevicePage';
 import { DashboardHeader } from './components/dashboard/DashboardHeader';
 import { DashboardSidebar } from './components/dashboard/DashboardSidebar';
 import { ADMIN_TAB_GROUPS, buildTabGroups, PROFILE_TAB } from './components/dashboard/dashboardTabs';
-import { SessionError, SessionSkeleton } from './components/dashboard/SessionScreens';
+import { ConnectionNotice } from './components/dashboard/ConnectionNotice';
 import { DevOpsStreamPanel } from './components/DevOpsStreamPanel';
 import { DocsContent } from './components/DocsPage';
 import { DownloadsAndSetupPanel } from './components/DownloadsAndSetupPanel';
@@ -17,10 +17,12 @@ import { LiveRadarPanel } from './components/LiveRadarPanel';
 import { MindMapPage } from './components/MindMapPage';
 import { OverlapTesterPanel } from './components/OverlapTesterPanel';
 import { ProfilePanel } from './components/ProfilePanel';
-import { ProjectMapPanel } from './components/ProjectMapPanel';
+import { ProjectMapTabs } from './components/ProjectMapTabs';
 import { ProjectPlanPanel } from './components/ProjectPlanPanel';
 import { ProjectsPanel } from './components/ProjectsPanel';
 import { PublicPages } from './components/PublicPages';
+import { StartScreen } from './components/StartScreen';
+import { TeamChatPanel } from './components/TeamChatPanel';
 import { TokensPanel } from './components/TokensPanel';
 import { AuroraBackground } from './components/reactbits/AuroraBackground';
 import { ToastStack, type ToastItem } from './components/reactbits/ToastStack';
@@ -54,6 +56,9 @@ import type {
   UserProfileDto,
 } from './lib/types';
 
+/** Lets the logo finish drawing. The dashboard loads its data meanwhile. */
+const START_SCREEN_MS = 900;
+
 export default function App() {
   const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_STORAGE_KEY));
   const [user, setUser] = useState<UserProfileDto | null>(null);
@@ -62,6 +67,12 @@ export default function App() {
   );
   const [view, setViewState] = useState<ViewMode>(() =>
     resolveViewFromPath(window.location.pathname, Boolean(localStorage.getItem(TOKEN_STORAGE_KEY)))
+  );
+  const [starting, setStarting] = useState(
+    () =>
+      authChecking &&
+      (view === 'dashboard' || view === 'mindmap') &&
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches
   );
   const [authMode, setAuthMode] = useState<AuthScreenMode>(() =>
     resolveAuthModeFromPath(window.location.pathname)
@@ -103,6 +114,11 @@ export default function App() {
   const projectsReqIdRef = useRef(0);
   const planReqIdRef = useRef(0);
   const dashboardReqIdRef = useRef(0);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setStarting(false), START_SCREEN_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const setActiveTab = useCallback((nextTab: TabKey) => {
     setActiveTabState(nextTab);
@@ -384,6 +400,8 @@ export default function App() {
     }
   }, [token, loadsProjectData, projectsLoaded, loadDashboardData]);
 
+  const [latestMessageId, setLatestMessageId] = useState('');
+  const [diagramChanges, setDiagramChanges] = useState(0);
   const hubState = useLiveUpdates({
     token,
     user,
@@ -397,8 +415,14 @@ export default function App() {
     setPlanItems,
     reloadDashboard: loadDashboardData,
     reloadProjects: loadProjects,
+    onUnauthorized: () => setAuthRetryTick((n) => n + 1),
+    onDiagramsChanged: () => setDiagramChanges((count) => count + 1),
+    onMessage: (message) => setLatestMessageId(message.id),
+    isReading: (message) =>
+      view === 'dashboard' && activeTab === 'chat' && !message.planItemId && message.projectId === selectedProjectId,
     notify,
   });
+  const messagesKey = `${hubState}:${latestMessageId}`;
 
   useTeamAlerts({
     token,
@@ -431,12 +455,12 @@ export default function App() {
     localStorage.setItem(REPO_STORAGE_KEY, project.repositoryName);
   }
 
-  if (authChecking) return <SessionSkeleton />;
+  if (authChecking || starting) return <StartScreen />;
 
   if (token && !user && authError && (view === 'dashboard' || view === 'mindmap')) {
     return (
-      <SessionError
-        message={authError}
+      <StartScreen
+        error={authError}
         onRetry={() => setAuthRetryTick((n) => n + 1)}
         onSignOut={handleLogout}
       />
@@ -478,15 +502,9 @@ export default function App() {
       <PublicPages
         page={view}
         isAuthenticated={isAuthenticated}
-        authToken={token}
         onNavigatePage={navigateView}
         onEnterDashboard={() => navigateView('dashboard')}
         onOpenAuth={() => navigateView('auth')}
-        onOpenTokens={() => {
-          setActiveTab('tokens');
-          navigateView('dashboard');
-        }}
-        onTokenCreated={() => void loadDashboardData()}
       />
     );
   }
@@ -564,6 +582,8 @@ export default function App() {
   return (
     <div className="relative flex min-h-screen text-zinc-100">
       <AuroraBackground variant="dashboard" />
+
+      {usesProjects && repositoryName.trim() && <ConnectionNotice hubState={hubState} />}
 
       {/* Desktop Collapsible Left Sidebar */}
       <aside
@@ -670,11 +690,24 @@ export default function App() {
                 items={planItems}
                 loading={loadingData || loadingPlan}
                 onRefresh={() => void loadPlanItems()}
+                messagesKey={messagesKey}
                 onNotify={notify}
               />
             )}
+            {resolvedTab === 'chat' && (
+              <TeamChatPanel
+                token={token}
+                projectId={selectedProjectId}
+                projectName={selectedProject?.name}
+                refreshKey={messagesKey}
+              />
+            )}
             {resolvedTab === 'map' && (
-              <ProjectMapPanel
+              <ProjectMapTabs
+                key={selectedProjectId}
+                token={token}
+                refreshKey={`${hubState}:${diagramChanges}`}
+                onNotify={notify}
                 projectId={selectedProjectId}
                 projectName={selectedProject?.name}
                 items={planItems}
@@ -727,12 +760,7 @@ export default function App() {
               <AdminPanel token={token} currentUserId={user.id} onNotify={notify} />
             )}
             {resolvedTab === 'downloads' && (
-              <DownloadsAndSetupPanel
-                isAuthenticated={true}
-                authToken={token}
-                onOpenTokens={() => setActiveTab('tokens')}
-                onTokenCreated={() => void loadDashboardData()}
-              />
+              <DownloadsAndSetupPanel />
             )}
             {resolvedTab === 'docs' && (
               <DocsContent

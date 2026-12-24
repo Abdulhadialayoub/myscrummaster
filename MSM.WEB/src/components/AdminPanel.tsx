@@ -13,6 +13,7 @@ import {
 import { copyText } from '../lib/clipboard';
 import { api, ApiError } from '../lib/api';
 import type { AdminOverviewDto, NotifyFn } from '../lib/types';
+import { ActivityRetentionCard } from './admin/ActivityRetentionCard';
 import { AdminUsersCard } from './admin/AdminUsersCard';
 import { ConfirmButtons } from './admin/ConfirmButtons';
 import { SignUpLogCard } from './admin/SignUpLogCard';
@@ -216,6 +217,7 @@ export function AdminPanel({ token, currentUserId, onNotify }: AdminPanelProps) 
 
         <div className="min-w-0 space-y-5 xl:col-span-4">
           <SignUpLogCard users={overview.users} />
+          <ActivityRetentionCard token={token} onNotify={onNotify} />
 
           {/* All Platform Projects */}
           <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#111113]">

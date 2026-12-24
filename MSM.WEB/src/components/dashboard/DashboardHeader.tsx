@@ -60,7 +60,7 @@ export function DashboardHeader({
                     className={`relative inline-flex h-1.5 w-1.5 rounded-full ${
                       hubState === 'connected'
                         ? 'bg-emerald-400'
-                        : hubState === 'reconnecting'
+                        : hubState === 'reconnecting' || hubState === 'connecting'
                           ? 'bg-amber-400'
                           : 'bg-zinc-600'
                     }`}
@@ -71,9 +71,11 @@ export function DashboardHeader({
                     ? 'No project'
                     : hubState === 'connected'
                       ? 'Live'
-                      : hubState === 'reconnecting'
-                        ? 'Reconnecting'
-                        : 'Offline'}
+                      : hubState === 'connecting'
+                        ? 'Connecting'
+                        : hubState === 'reconnecting'
+                          ? 'Reconnecting'
+                          : 'Offline'}
                 </span>
               </span>
               {repositoryName.trim() && (

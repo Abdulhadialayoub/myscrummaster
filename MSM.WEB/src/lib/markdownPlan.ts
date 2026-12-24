@@ -26,6 +26,19 @@ const CHECKLIST_RE = /^[-*]\s*\[([ xX/~])\]\s+(.+)$/;
 const PRIORITY_RE = /\[(Critical|High|Medium|Low)\]/i;
 const FILE_RE = /`([^`\s]+\.[a-zA-Z0-9]{1,10})`/g;
 
+/** For people who import by hand: any AI chat turns their notes into the format below. The agent version is MSM.CLI/Mcp/PlanPrompt.cs. */
+export function planPrompt(notes: string): string {
+  return `Turn my plan or notes into a clean Markdown task list for MyScrumMaster.
+
+1. Keep only work that someone can do and finish. Leave out notes, explanations, ideas without a decision, and duplicates.
+2. Group the tasks: "## Milestone: Name", then "### Section", then one line per task: "- [ ] [High] Short task title".
+3. Use [ ] for to do, [/] for in progress and [x] for done. Priority is Critical, High, Medium or Low. Add file paths in backticks only when the text names them.
+4. Do not invent tasks. Answer with the Markdown only.
+
+My notes:
+${notes.trim() || '(paste your plan or notes here)'}`;
+}
+
 export const SAMPLE_MARKDOWN_PLAN = `## Milestone: Secure sign-in
 ### Backend
 - [x] [High] 2FA TOTP & recovery codes \`Controllers/AuthController.cs\` \`Services/AuthService.cs\`

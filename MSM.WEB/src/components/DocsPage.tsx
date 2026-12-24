@@ -8,16 +8,24 @@ import {
   Copy,
   ExternalLink,
   GitBranch,
+  ListTodo,
   Lock,
+  Map,
+  Monitor,
   Rocket,
   Server,
   Terminal,
+  Users,
 } from 'lucide-react';
 import { AGENTS, AgentIcon } from './AgentIcon';
+import { GuideCards } from './docs/GuideCards';
+import { MAP_GUIDE, PLAN_GUIDE, TEAM_GUIDE, TRAY_GUIDE } from './docs/guides';
+import { MapExample } from './docs/MapExample';
+import { MCP_TOOL_GROUPS } from './docs/mcpTools';
 import { SpotlightCard } from './reactbits/SpotlightCard';
 import { serverOrigin } from '../lib/serverUrl';
 
-type DocSectionKey = 'quickstart' | 'privacy' | 'mcp' | 'cli' | 'production';
+type DocSectionKey = 'quickstart' | 'plan' | 'map' | 'team' | 'tray' | 'privacy' | 'mcp' | 'cli' | 'production';
 
 interface DocsContentProps {
   onOpenDownloads?: () => void;
@@ -26,6 +34,10 @@ interface DocsContentProps {
 
 const SECTIONS: { key: DocSectionKey; label: string; icon: typeof Rocket }[] = [
   { key: 'quickstart', label: 'Quickstart', icon: Rocket },
+  { key: 'plan', label: 'Project Plan', icon: ListTodo },
+  { key: 'map', label: 'Project Map & Diagrams', icon: Map },
+  { key: 'team', label: 'Team, Radar & Chat', icon: Users },
+  { key: 'tray', label: 'Windows Tray App', icon: Monitor },
   { key: 'privacy', label: 'Architecture & Git Privacy', icon: Lock },
   { key: 'mcp', label: 'MCP Tool Reference', icon: Bot },
   { key: 'cli', label: 'CLI Command Reference', icon: Terminal },
@@ -123,16 +135,16 @@ export function DocsContent({ onOpenDownloads, onOpenHelp }: DocsContentProps) {
                     desc: 'Sign up in the Dashboard. Create a workspace for your existing repo under Projects & Team or join with an MSM-XXXX-XXXX invite code.',
                   },
                   {
-                    step: '02 · Generate a PAT',
-                    desc: 'Create a personal access token (msm_pat_...) from the Tokens (PAT) tab. Only the SHA-256 hash is stored in the database.',
-                  },
-                  {
-                    step: '03 · Install CLI & Tray',
+                    step: '02 · Install CLI & Tray',
                     desc: 'Run the one-line PowerShell installer. msm.exe and msm-tray.exe are installed to %LOCALAPPDATA%\\MSM\\bin and added to PATH automatically.',
                   },
                   {
-                    step: '04 · Connect IDE via MCP',
-                    desc: 'Run msm login and msm setup --ide all. Once your IDE reloads, your AI agent gains live team awareness automatically.',
+                    step: '03 · Run msm setup',
+                    desc: 'In your project folder. It signs you in with the browser, creates the project if it is new, and connects your AI tools. The repository can be only on your computer.',
+                  },
+                  {
+                    step: '04 · Import Your Plan',
+                    desc: 'Run the import_plan prompt in your AI tool, or use Import Markdown on the Project Plan page. It puts the lists of any plan into milestones, sections, and tasks, and Copy AI Prompt does the same for free text.',
                   },
                 ].map((item) => (
                   <div
@@ -183,7 +195,7 @@ export function DocsContent({ onOpenDownloads, onOpenHelp }: DocsContentProps) {
                   onClick={() =>
                     void copy(
                       'qs',
-                      `irm ${serverOrigin}/install.ps1 | iex\nmsm login --server ${serverOrigin} --token msm_pat_...\nmsm setup --ide all --repo .`
+                      `irm ${serverOrigin}/install.ps1 | iex\nmsm setup --ide all --repo . --server ${serverOrigin}`
                     )
                   }
                   className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-white/[0.04] px-2.5 py-1 text-zinc-300 hover:bg-white/[0.08] hover:text-white"
@@ -197,8 +209,7 @@ export function DocsContent({ onOpenDownloads, onOpenHelp }: DocsContentProps) {
                 </button>
               </div>
               <pre className="overflow-x-auto rounded-lg border border-white/[0.07] bg-[#09090B] p-4 font-mono text-xs leading-relaxed text-zinc-200">{`irm ${serverOrigin}/install.ps1 | iex
-msm login --server ${serverOrigin} --token msm_pat_...
-msm setup --ide all --repo .`}</pre>
+msm setup --ide all --repo . --server ${serverOrigin}`}</pre>
             </SpotlightCard>
 
             <SpotlightCard className="p-6">
@@ -222,6 +233,19 @@ msm setup --ide all --repo .`}</pre>
             </SpotlightCard>
           </div>
         )}
+
+        {activeSection === 'plan' && <GuideCards blocks={PLAN_GUIDE} />}
+
+        {activeSection === 'map' && (
+          <>
+            <MapExample />
+            <GuideCards blocks={MAP_GUIDE} />
+          </>
+        )}
+
+        {activeSection === 'team' && <GuideCards blocks={TEAM_GUIDE} />}
+
+        {activeSection === 'tray' && <GuideCards blocks={TRAY_GUIDE} />}
 
         {activeSection === 'privacy' && (
           <div className="space-y-4">
@@ -282,10 +306,10 @@ msm setup --ide all --repo .`}</pre>
           <SpotlightCard className="p-6">
             <div className="flex items-center gap-2 text-sm font-semibold text-zinc-100">
               <Bot className="h-4 w-4 text-zinc-400" />
-              8 Core MCP Tools (JSON-RPC 2.0 `stdio`)
+              AI Agent Tools (MCP)
             </div>
             <p className="mt-1.5 text-xs text-zinc-400">
-              These agents automatically discover the following 11 tools via{' '}
+              These agents find the tools below by themselves via{' '}
               <code className="font-mono text-zinc-200">msm mcp-serve</code>:
             </p>
             <ul className="mt-3 flex flex-wrap gap-2">
@@ -300,88 +324,35 @@ msm setup --ide all --repo .`}</pre>
               ))}
             </ul>
 
-            <div className="mt-5 grid gap-3 sm:grid-cols-2">
-              {[
-                {
-                  name: 'msm_start_task',
-                  when: 'First, before editing any code',
-                  params: 'item_id or task_description, planned_files[], confirm',
-                  desc: 'Checks for conflicts, announces the work, and moves the plan card to InProgress in one step. Stops and asks when a teammate is on the same files.',
-                },
-                {
-                  name: 'msm_check_overlap',
-                  when: 'Exploring an idea without starting it',
-                  params: 'task_description, planned_files[], branch',
-                  desc: 'Runs 3-layer overlap analysis (direct file match, similar task wording, and branch/history) and returns Clear / Related / InProgress / DirectConflict.',
-                },
-                {
-                  name: 'msm_claim_task',
-                  when: 'Announcing work without a conflict check',
-                  params: 'summary, planned_files[], branch',
-                  desc: 'Broadcasts your intent and target files to the team before the first line is written, pushing instant updates over SignalR.',
-                },
-                {
-                  name: 'msm_get_team_activity',
-                  when: 'Checking who is working on what right now',
-                  params: 'branch (optional)',
-                  desc: 'Lists every teammate’s touched files along with live Active / Idle / Stale status.',
-                },
-                {
-                  name: 'msm_get_context',
-                  when: 'Understanding recent architecture changes & PRs',
-                  params: 'query, max_items',
-                  desc: 'Returns token-efficient summaries of relevant pushes, Pull Requests, and active team context without scanning the whole repo.',
-                },
-                {
-                  name: 'msm_get_plan',
-                  when: 'Picking a task from the sprint / backlog',
-                  params: 'item_id, status, milestone, section (all optional)',
-                  desc: 'Reads shared Project Plan (Kanban) cards, acceptance criteria, and target files from the Dashboard.',
-                },
-                {
-                  name: 'msm_sync_plan',
-                  when: 'Sharing an approved plan.md with the team',
-                  params: 'path (optional, default plan.md)',
-                  desc: 'Sends only headings and checklist lines. Repeating it updates tasks and never duplicates or deletes them.',
-                },
-                {
-                  name: 'msm_update_plan_item',
-                  when: 'Starting, reviewing, completing, or editing a task',
-                  params: 'item_id, status, title, description, assignee_email, linked_branch, linked_pr_url',
-                  desc: 'Moves a plan card to InProgress / InReview / Done or edits it, and updates the board in real time. Only the fields you pass change.',
-                },
-                {
-                  name: 'msm_add_plan_item',
-                  when: 'Adding one task to the plan',
-                  params: 'title, description, priority, milestone, section, assignee_email, target_files[]',
-                  desc: 'Adds a single card to the shared plan. For a whole plan, use msm_sync_plan.',
-                },
-                {
-                  name: 'msm_list_projects',
-                  when: 'Checking which projects you belong to',
-                  params: 'none',
-                  desc: 'Lists your projects with your role, and marks the one linked to the open repository.',
-                },
-                {
-                  name: 'msm_create_project',
-                  when: 'Starting a project for a new repository',
-                  params: 'name, description (optional)',
-                  desc: 'Creates the project with you as its owner and returns the invite code for your teammates.',
-                },
-              ].map((tool) => (
-                <div
-                  key={tool.name}
-                  className="rounded-xl border border-white/[0.07] bg-[#09090B] p-4 text-xs"
-                >
-                  <code className="font-mono text-sm font-medium text-zinc-100">{tool.name}</code>
-                  <div className="mt-1 text-[11px] text-zinc-500">When: {tool.when}</div>
-                  <div className="mt-2 rounded border border-white/[0.06] bg-[#111113] px-2 py-1 font-mono text-[10px] text-zinc-400">
-                    {tool.params}
-                  </div>
-                  <p className="mt-2 leading-relaxed text-zinc-400">{tool.desc}</p>
+            <p className="mt-4 text-xs leading-relaxed text-zinc-400">
+              You do not need to remember them: ask in your own words. The agent learns the tools from the{' '}
+              <code className="font-mono text-zinc-200">msm</code> server when it connects, and the rules that{' '}
+              <code className="font-mono text-zinc-200">msm setup</code> adds to{' '}
+              <code className="font-mono text-zinc-200">AGENTS.md</code> and{' '}
+              <code className="font-mono text-zinc-200">CLAUDE.md</code> tell it when to use them.
+            </p>
+
+            {MCP_TOOL_GROUPS.map((group) => (
+              <section key={group.title} className="mt-6">
+                <h3 className="text-sm font-medium text-zinc-100">{group.title}</h3>
+                <p className="mt-0.5 text-xs text-zinc-400">{group.purpose}</p>
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  {group.tools.map((tool) => (
+                    <div
+                      key={tool.name}
+                      className="min-w-0 rounded-xl border border-white/[0.07] bg-[#09090B] p-4 text-xs"
+                    >
+                      <code className="font-mono text-sm font-medium break-words text-zinc-100">{tool.name}</code>
+                      <div className="mt-1 text-[11px] text-zinc-400">When: {tool.when}</div>
+                      <div className="mt-2 rounded border border-white/[0.06] bg-[#111113] px-2 py-1 font-mono text-[10px] break-words text-zinc-400">
+                        {tool.params}
+                      </div>
+                      <p className="mt-2 leading-relaxed text-zinc-400">{tool.desc}</p>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
+              </section>
+            ))}
           </SpotlightCard>
         )}
 
@@ -394,8 +365,8 @@ msm setup --ide all --repo .`}</pre>
             <div className="mt-4 space-y-2.5 text-xs">
               {[
                 {
-                  cmd: 'msm login --server https://... --token msm_pat_...',
-                  desc: 'Verifies your PAT and saves credentials to ~/.msm/config.json.',
+                  cmd: 'msm login [--server https://...] [--token msm_pat_...]',
+                  desc: 'Signs in with your browser, or with a token you pass, and saves it to ~/.msm/config.json.',
                 },
                 {
                   cmd: 'msm whoami',
@@ -407,7 +378,7 @@ msm setup --ide all --repo .`}</pre>
                 },
                 {
                   cmd: 'msm setup --ide antigravity|cursor|claude|codex|opencode|all --repo .',
-                  desc: 'Writes both the MCP server config and mandatory agent overlap-check rules for the selected IDE(s).',
+                  desc: 'Signs you in if needed, creates the project if it is new, and writes the MCP config and agent rules for the selected IDE(s).',
                 },
                 {
                   cmd: 'msm watch --repo .',

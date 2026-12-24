@@ -225,6 +225,58 @@ html[data-theme="light"] {
   animation: msm-fade-up 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* The start screen: both branches draw, then the shared hub appears and sends out a signal. */
+@keyframes msm-start-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes msm-start-hub {
+  from {
+    transform: scale(0);
+  }
+  60% {
+    transform: scale(1.35);
+  }
+}
+
+@keyframes msm-start-ring {
+  from {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  to {
+    transform: scale(4.2);
+    opacity: 0;
+  }
+}
+
+.msm-start-branch {
+  stroke-dasharray: 1;
+  animation: msm-start-draw 0.55s cubic-bezier(0.65, 0, 0.35, 1) backwards;
+}
+
+.msm-start-hub,
+.msm-start-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.msm-start-hub {
+  animation: msm-start-hub 0.3s 0.45s ease-out backwards;
+}
+
+.msm-start-ring {
+  opacity: 0;
+  animation: msm-start-ring 1.6s 0.7s ease-out infinite;
+}
+
+/* Waits a moment, so a short interruption shows nothing. */
+.msm-notice {
+  animation: msm-fade-up 0.32s 1s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 .msm-grid-bg {
   background-image:
     linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
@@ -290,8 +342,14 @@ html.lenis body {
   }
   .msm-beam-drift,
   .msm-flow-card,
-  .msm-pulse-ring {
+  .msm-pulse-ring,
+  .msm-start-branch,
+  .msm-start-hub,
+  .msm-start-ring {
     animation: none;
+  }
+  .msm-notice {
+    animation-duration: 0s;
   }
   .msm-flow-signal {
     display: none;
@@ -336,10 +394,6 @@ html[data-theme="light"] .bg-\[\#161619\] {
 
 html[data-theme="light"] .msm-spotlight-card {
   box-shadow: 0 1px 2px rgba(9, 9, 11, 0.045);
-}
-
-html[data-theme="light"] .msm-demo-shell {
-  box-shadow: 0 24px 64px -24px rgba(9, 9, 11, 0.14);
 }
 
 /* Translucent Chrome & Overlays */
@@ -613,4 +667,26 @@ html[data-theme="light"] .msm-scrollbar-sidebar::-webkit-scrollbar-thumb:hover {
   ::view-transition-new(root) {
     animation-duration: 0ms;
   }
+}
+
+/* Project Map diagrams: steps that are plan tasks take the color of their status (lib/diagrams.ts). */
+.msm-diagram svg {
+  display: block;
+  margin-inline: auto;
+}
+/* Mermaid starts these labels at the center of the shape instead of centering them. */
+.msm-diagram .usecase-element .label text {
+  text-anchor: middle;
+}
+.msm-diagram [data-task-status="InProgress"] { --task-color: #f59e0b; }
+.msm-diagram [data-task-status="InReview"] { --task-color: #a1a1aa; }
+.msm-diagram [data-task-status="Done"] { --task-color: #10b981; }
+.msm-diagram g[data-task-status]:not([data-task-status="Todo"]) :is(rect, ellipse, circle, polygon, path):not(.label *) {
+  stroke: var(--task-color) !important;
+  stroke-width: 2px !important;
+}
+.msm-diagram text[data-task-status]:not([data-task-status="Todo"]),
+.msm-diagram text[data-task-status]:not([data-task-status="Todo"]) tspan {
+  fill: var(--task-color) !important;
+  font-weight: 600;
 }

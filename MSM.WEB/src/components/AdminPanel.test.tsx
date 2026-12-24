@@ -26,7 +26,11 @@ async function renderPanel(routes: Parameters<typeof mockApi>[0] = {}) {
     account(12, { createdAtUtc: '2026-01-05T12:00:00Z' }),
   ];
   const overview = { totalUsers: 12, adminCount: 1, totalProjects: 0, activeLiveDevelopers: 0, users, projects: [] };
-  const calls = mockApi({ 'GET /api/admin/overview': overview, ...routes });
+  const calls = mockApi({
+    'GET /api/admin/overview': overview,
+    'GET /api/admin/activity-retention': { hours: 72 },
+    ...routes,
+  });
   const onNotify = vi.fn();
   render(<AdminPanel token="session" currentUserId="u1" onNotify={onNotify} />);
   await screen.findByRole('button', { name: 'Delete User 3' });
@@ -101,4 +105,32 @@ it('logs how many accounts were created each day and the total up to that day', 
   await userEvent.type(log.getByLabelText('Search sign-ups'), 'jan 05');
   expect(log.getAllByRole('listitem')).toHaveLength(1);
   expect(log.getByText('User 12')).toBeTruthy();
+});
+
+it('asks before keeping activity for a shorter time, and saves a longer time directly', async () => {
+  const { calls } = await renderPanel({ 'PUT /api/admin/activity-retention': { hours: 168 } });
+  const saves = () => calls.filter((c) => c.route.startsWith('PUT')).map((c) => c.body);
+  const choose = async (name: string) => {
+    await userEvent.click(await screen.findByLabelText('Keep activity for'));
+    await userEvent.click(screen.getByRole('option', { name }));
+  };
+
+  await choose('24 hours');
+  expect(saves()).toEqual([]);
+  await click('Cancel');
+
+  await choose('7 days');
+  await waitFor(() => expect(saves()).toEqual([{ hours: 168 }]));
+
+  await choose('24 hours');
+  await click('Delete Old Activity');
+  await waitFor(() => expect(saves()).toEqual([{ hours: 168 }, { hours: 24 }]));
+});
+
+it('deletes old activity now only after confirmation', async () => {
+  const { calls, onNotify } = await renderPanel({ 'POST /api/admin/activity-cleanup': { deleted: 4 } });
+  await userEvent.click(await screen.findByRole('button', { name: 'Clean Up Now' }));
+  expect(calls.some((c) => c.route.startsWith('POST'))).toBe(false);
+  await click('Delete Now');
+  await waitFor(() => expect(onNotify).toHaveBeenCalledWith('Old activity deleted: 4.', 'success'));
 });

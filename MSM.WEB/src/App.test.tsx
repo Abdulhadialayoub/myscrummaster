@@ -7,10 +7,11 @@ import type { TeamHubCallbacks } from './lib/signalr';
 import { developer, errorReply, mockApi, planItem, project, projectDetail, user } from './test/helpers';
 
 let hub: TeamHubCallbacks;
+let startHub: () => Promise<void>;
 vi.mock('./lib/signalr', () => ({
   createTeamHubConnection: (_token: string, _repo: string, callbacks: TeamHubCallbacks) => {
     hub = callbacks;
-    return { start: async () => undefined, invoke: async () => undefined, stop: async () => undefined };
+    return { start: () => startHub(), invoke: async () => undefined, stop: async () => undefined };
   },
 }));
 
@@ -26,6 +27,7 @@ const routes = {
 
 describe('App session', () => {
   beforeEach(() => {
+    startHub = async () => undefined;
     localStorage.setItem(TOKEN_STORAGE_KEY, 'session');
     history.replaceState(null, '', '/app');
   });
@@ -47,6 +49,32 @@ describe('App session', () => {
     down = false;
     await userEvent.click(retry);
     expect((await screen.findAllByText('Login page')).length).toBeGreaterThan(0);
+  });
+
+  it('says when live updates stop, and loads the missed changes after it connects again', async () => {
+    let title = 'Login page';
+    mockApi({ ...routes, 'GET /api/projects/p1/plan': () => [planItem({ title })] });
+    render(<App />);
+    await screen.findAllByText('Login page');
+    expect(screen.queryByText('Connecting to the server again...')).toBeNull();
+
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let attempts = 0;
+      startHub = async () => {
+        if (++attempts === 1) throw new Error('still down');
+      };
+      act(() => hub.onStateChange('disconnected'));
+      expect(await screen.findByText('Connecting to the server again...')).toBeTruthy();
+
+      title = 'Missed task';
+      await act(() => vi.advanceTimersByTimeAsync(5000));
+      expect((await screen.findAllByText('Missed task')).length).toBeGreaterThan(0);
+      expect(attempts).toBe(2);
+      expect(screen.queryByText('Connecting to the server again...')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('opens the tab that was open before a reload', async () => {

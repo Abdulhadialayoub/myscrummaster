@@ -58,8 +58,28 @@ public class MsmApiClient : IMsmApiClient
     public Task<List<ProjectSummaryDto>> GetProjectsAsync(CancellationToken cancellationToken = default)
         => GetListAsync<ProjectSummaryDto>("api/projects", cancellationToken);
 
+    public async Task<ProjectDetailDto> GetProjectAsync(Guid projectId, CancellationToken cancellationToken = default)
+    {
+        using var response = await _httpClient.GetAsync($"api/projects/{projectId}", cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<ProjectDetailDto>(JsonOptions, cancellationToken)
+               ?? throw new InvalidOperationException($"Empty response for project {projectId}.");
+    }
+
     public Task<ProjectDetailDto> CreateProjectAsync(CreateProjectRequestDto request, CancellationToken cancellationToken = default)
         => PostAsync<CreateProjectRequestDto, ProjectDetailDto>("api/projects", request, cancellationToken);
+
+    public Task<List<ProjectDiagramDto>> GetDiagramsAsync(Guid projectId, CancellationToken cancellationToken = default)
+        => GetListAsync<ProjectDiagramDto>($"api/projects/{projectId}/diagrams", cancellationToken);
+
+    public Task<ProjectDiagramDto> SaveDiagramAsync(Guid projectId, SaveDiagramRequestDto request, CancellationToken cancellationToken = default)
+        => PostAsync<SaveDiagramRequestDto, ProjectDiagramDto>($"api/projects/{projectId}/diagrams", request, cancellationToken);
+
+    public Task<List<ProjectMessageDto>> GetMessagesAsync(Guid projectId, Guid? planItemId, CancellationToken cancellationToken = default)
+        => GetListAsync<ProjectMessageDto>($"api/projects/{projectId}/messages{(planItemId is null ? "" : $"?planItemId={planItemId}")}", cancellationToken);
+
+    public Task<ProjectMessageDto> PostMessageAsync(Guid projectId, PostMessageRequestDto request, CancellationToken cancellationToken = default)
+        => PostAsync<PostMessageRequestDto, ProjectMessageDto>($"api/projects/{projectId}/messages", request, cancellationToken);
 
     public Task<DeveloperActivitySummaryDto> SendHeartbeatAsync(DeveloperHeartbeatDto heartbeat, CancellationToken cancellationToken = default)
         => PostAsync<DeveloperHeartbeatDto, DeveloperActivitySummaryDto>("api/team/heartbeat", heartbeat, cancellationToken);

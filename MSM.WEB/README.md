@@ -24,9 +24,10 @@ Open `http://localhost:5173`. Vite forwards `/api`, `/hubs`, `/health`, and the 
 | `src/components/plan/` | Parts of the Project Plan: board, filters, and the create, import, and detail drawers |
 | `src/components/projects/` | Parts of Projects & Team: workspace list, overview, members, delete card, and drawers |
 | `src/components/radar/` | Parts of the Live Team Radar: metrics, developer card and drawer, summaries |
-| `src/components/map/` | Drawers of the Project Map and the full-page Mind Map (`MindMapPage.tsx`): task details and the whole plan |
+| `src/components/map/` | Diagrams of the Project Map, and drawers it shares with the full-page Mind Map (`MindMapPage.tsx`) |
 | `src/components/profile/` | One file per profile section, plus 2FA setup, management, and recovery codes |
-| `src/components/demo/` | Parts of the landing page demo, with its sample data in `demoData.ts` |
+| `public/demo.mp4`, `demo-poster.jpg` | The demo video of the landing page: a short story with a recording of the real dashboard and sample data. It is made in a separate Remotion project; replace both files to change it |
+| `src/components/docs/` | Text of the Docs page: feature guides (`guides.ts`), agent tools, and the live map example |
 | `src/components/reactbits/` | Reusable UI: cards, drawer, select, toasts, text effects |
 | `src/hooks/` | Live updates, team alerts, theme, sound settings, smooth scrolling |
 | `src/lib/` | Everything without UI: API, SignalR connection, page and tab names, types, formatting |
@@ -46,8 +47,13 @@ When a page grows past a few hundred lines, move its parts into a folder like `p
 | AI agent names and logos | `components/AgentIcon.tsx` |
 | Copy to the clipboard | `lib/clipboard.ts` |
 | React to a live event | `hooks/useLiveUpdates.ts` |
+| Show and write messages | `components/messages/MessageThread.tsx` |
+| Text box with @mentions | `components/messages/MessageInput.tsx` |
 | Page paths, tab names, and storage keys | `lib/navigation.ts` |
 | Group the plan by milestone and section, or find who works on a task | `lib/projectMap.ts` |
+| Put any Markdown plan into the import format | `lib/tidyPlan.ts` |
+| Draw a diagram, or list the diagram kinds | `components/map/DiagramView.tsx`, `lib/diagrams.ts` |
+| Address of the source code | `SOURCE_URL` in `lib/siteContent.ts` |
 | Plan columns, priority colors, member options | `components/plan/planShared.ts` |
 | Card, side drawer, dropdown, toast | `SpotlightCard`, `SlideOverDrawer`, `CustomSelect`, `ToastStack` |
 

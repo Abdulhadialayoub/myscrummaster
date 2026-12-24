@@ -35,13 +35,20 @@
   <Target Name="PublishWebsiteAndDownloads" AfterTargets="ComputeFilesToPublish" Condition="Exists('..\MSM.WEB\package.json')">
     <Exec WorkingDirectory="..\MSM.WEB" Command="npm ci" Condition="!Exists('..\MSM.WEB\node_modules')" />
     <Exec WorkingDirectory="..\MSM.WEB" Command="npm run build" />
+    <PropertyGroup>
+      <!-- Without the commit id, unchanged programs stay the same file and the tray app offers no update. -->
+      <ProgramOptions>-c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeSourceRevisionInInformationalVersion=false --disable-build-servers</ProgramOptions>
+    </PropertyGroup>
+    <Exec WorkingDirectory=".." Command="dotnet publish MSM.CLI/MSM.CLI.csproj $(ProgramOptions) -o artifacts/msm-cli" />
+    <Exec WorkingDirectory=".." Command="dotnet publish MSM.TRAY/MSM.TRAY.csproj $(ProgramOptions) -o artifacts/msm-tray" />
+    <!-- Restores the shared projects without a runtime again, so normal builds keep working. -->
+    <Exec WorkingDirectory=".." Command="dotnet restore MyScrumMaster.slnx --disable-build-servers" />
     <ItemGroup>
       <WebsiteFile Include="..\MSM.WEB\dist\**" />
       <DownloadFile Include="..\artifacts\msm-cli\*.exe;..\artifacts\msm-tray\*.exe" />
       <ResolvedFileToPublish Include="@(WebsiteFile->'%(FullPath)')" RelativePath="wwwroot\%(WebsiteFile.RecursiveDir)%(WebsiteFile.Filename)%(WebsiteFile.Extension)" CopyToPublishDirectory="PreserveNewest" />
       <ResolvedFileToPublish Include="@(DownloadFile->'%(FullPath)')" RelativePath="downloads\%(DownloadFile.Filename)%(DownloadFile.Extension)" CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
-    <Warning Condition="!Exists('..\artifacts\msm-tray\msm-tray.exe')" Text="msm.exe and msm-tray.exe are not built, so the site will not offer them. Run scripts/publish-iis.ps1 first." />
   </Target>
 
 </Project>

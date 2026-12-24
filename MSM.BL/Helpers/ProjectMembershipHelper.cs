@@ -1,3 +1,6 @@
+using MSM.COMMON.Errors;
+using MSM.COMMON.Results;
+using MSM.DAL.Abstract;
 using MSM.DAL.Entities;
 
 namespace MSM.BL.Helpers;
@@ -15,5 +18,27 @@ public static class ProjectMembershipHelper
             string.Equals(m.Status, "Active", StringComparison.OrdinalIgnoreCase)
             && (m.DeveloperId == developerId
                 || string.Equals(m.Email, trimmedEmail, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    /// <summary>Loads the project, or says why this person may not use it.</summary>
+    public static async Task<ServiceResult<ProjectEntity>> EnsureAccessAsync(
+        this IProjectRepository projectRepository,
+        Guid projectId,
+        Guid requesterDeveloperId,
+        string requesterEmail,
+        bool isGlobalAdmin,
+        CancellationToken cancellationToken)
+    {
+        var project = await projectRepository.GetByIdAsync(projectId, cancellationToken);
+        if (project is null)
+            return ServiceResult<ProjectEntity>.NotFound(ApiErrorCodes.ProjectNotFound, "Project not found.");
+
+        if (isGlobalAdmin)
+            return ServiceResult<ProjectEntity>.Ok(project);
+
+        var members = await projectRepository.GetMembersAsync(projectId, cancellationToken);
+        return members.FindActiveMember(requesterDeveloperId, requesterEmail) is null
+            ? ServiceResult<ProjectEntity>.Forbidden(ApiErrorCodes.ProjectAccessDenied, "You are not a member of this project.")
+            : ServiceResult<ProjectEntity>.Ok(project);
     }
 }

@@ -49,4 +49,7 @@ public class InMemoryTaskClaimRepository : ITaskClaimRepository
 
         return Task.CompletedTask;
     }
+
+    public Task<int> DeleteExpiredBeforeAsync(DateTime cutoffUtc, CancellationToken cancellationToken = default)
+        => Task.FromResult(_claims.Values.Count(c => c.ExpiresAtUtc < cutoffUtc && _claims.TryRemove(c.Id, out _)));
 }

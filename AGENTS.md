@@ -67,7 +67,7 @@ Target: **0 Warnings, 0 Errors** and all tests (`MSM.Tests`) passing.
 - **Code Format**: 2-space indentation, functional components, and explicit TypeScript interfaces/types.
 - **Folders**:
   - `src/components/`: Page and panel components (`LandingPage.tsx`, `DownloadsAndSetupPanel.tsx`, `DocsPage.tsx`, `HelpPage.tsx`, `LiveRadarPanel.tsx`, etc.).
-  - `src/components/dashboard/`, `admin/`, `plan/`, `projects/`, `radar/`, `profile/`, `demo/`: Parts of one large page (for example the plan board and its drawers). Split a page that grows past a few hundred lines the same way.
+  - `src/components/dashboard/`, `admin/`, `plan/`, `projects/`, `radar/`, `profile/`: Parts of one large page (for example the plan board and its drawers). Split a page that grows past a few hundred lines the same way.
   - `src/components/reactbits/`: Reusable visual effect and UI components (`AuroraBackground.tsx`, `SpotlightCard.tsx`, `SlideOverDrawer.tsx`, etc.).
   - `src/hooks/`: Custom React hooks (`useLiveUpdates.ts`, `useTeamAlerts.ts`, `useSmoothScroll.ts`).
   - `src/lib/api.ts`: Centralizes all HTTP requests through `requestJson` and `ApiError`; avoid scattered `fetch` calls in components.
@@ -98,7 +98,7 @@ Target: **0 Warnings, 0 Errors** and all tests (`MSM.Tests`) passing.
 
 ### 3.4 UX & Accessibility Standards
 - **Destructive Action Protection**: Never use `window.confirm()` for irreversible actions (deleting items, removing members, revoking tokens); use dark-theme **2-step inline confirmation** (`Confirm` / `Cancel`).
-- **Error & Loading States**: Never swallow API errors with silent `catch {}`; `MSM.WEB/src/lib/api.ts` maps backend `errorCode` values and empty-body HTTP status codes to clear English messages (never show raw `HTTP 500`) and provides a **Retry** action. Show layout-matching **skeleton cards** instead of plain loading text.
+- **Error & Loading States**: Never swallow API errors with silent `catch {}`; `MSM.WEB/src/lib/api.ts` maps backend `errorCode` values and empty-body HTTP status codes to clear English messages (never show raw `HTTP 500`) and provides a **Retry** action. Show layout-matching **skeleton cards** instead of plain loading text. Only opening the whole app shows the animated `StartScreen.tsx`; `ConnectionNotice.tsx` tells the user when live updates stop.
 - **Dark Theme Forms, Dropdowns & Autofill**: Lock browser autofill styles (`input:-webkit-autofill`) to dark background (`#09090B`) and light text (`#F4F4F5`); use `src/components/reactbits/CustomSelect.tsx` and `color-scheme: dark` instead of native OS blue `<select>` menus.
 - **Feedback (Toast) & Clipboard**: Use the centralized auto-dismissing `ToastStack` for success/info/error feedback; wrap clipboard writes in `try/catch` with visual confirmation.
 - **Keyboard & Accessibility**: Preserve `focus-visible` rings on all interactive elements; close modals, drawers, and mobile menus on `Escape` and lock background `body` scroll; include show/hide toggles on password inputs.

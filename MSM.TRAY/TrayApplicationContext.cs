@@ -2,7 +2,9 @@ using System.Diagnostics;
 using System.Drawing.Drawing2D;
 using System.Media;
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using MSM.CLI.Concrete;
 using MSM.CLI.Config;
 using MSM.CLI.Init;
@@ -18,7 +20,12 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private const int MaxMenuItems = 15;
     private static readonly TimeSpan LiveInterval = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan UpdateRetryInterval = TimeSpan.FromHours(1);
+    /// <summary>One failed request is often only a computer that just woke up.</summary>
+    private const int FailuresUntilOffline = 2;
     private static readonly TimeSpan SummaryInterval = TimeSpan.FromMinutes(10);
+    // Joins changes that come together, and leaves the previous notification on screen long enough to click it.
+    private static readonly TimeSpan NewsInterval = TimeSpan.FromSeconds(5);
 
     private readonly NotifyIcon _notifyIcon;
     private readonly ContextMenuStrip _contextMenu = new();
@@ -28,11 +35,28 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private readonly ToolStripMenuItem _repositoriesItem = new("Repositories");
     private readonly ToolStripMenuItem _serversItem = new("Servers");
     private readonly ToolStripMenuItem _signInItem = new("Sign In...");
+    private readonly ToolStripMenuItem _updatesItem = new("Updates");
+    private readonly ToolStripMenuItem _updateItem = new("Check Now");
+    private readonly (int Days, ToolStripMenuItem Item)[] _updateSchedule =
+    [
+        (1, new("Check Every Day")),
+        (7, new("Check Every Week")),
+        (30, new("Check Every Month")),
+        (0, new("Stay on This Version..."))
+    ];
     private readonly ToolStripMenuItem _signOutItem = new("Sign Out...");
+    private readonly ToolStripMenuItem _chatItem = new("Team Chat");
+    private readonly ToolStripMenuItem _refreshItem = new("Refresh Now");
+    private readonly ToolStripMenuItem _notificationsItem = new("Notifications");
     private readonly ToolStripMenuItem _soundItem = new("Sound Alerts") { Checked = true, CheckOnClick = true };
-    private readonly ToolStripMenuItem _summaryItem = new("Team Summary Every 10 Minutes");
+    private readonly (bool Show, bool AtOnce, ToolStripMenuItem Item)[] _newsSchedule =
+    [
+        (true, true, new("Team News at Once")),
+        (true, false, new("Team News Every 10 Minutes")),
+        (false, false, new("No Team News"))
+    ];
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = (int)PollInterval.TotalMilliseconds };
-    private readonly System.Windows.Forms.Timer _summaryTimer = new() { Interval = (int)SummaryInterval.TotalMilliseconds };
+    private readonly System.Windows.Forms.Timer _summaryTimer = new() { Interval = (int)NewsInterval.TotalMilliseconds };
     private readonly SynchronizationContext _uiContext;
     private readonly CancellationTokenSource _shutdown = new();
     private readonly HashSet<string> _knownConflicts = [];
@@ -42,6 +66,11 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private TrayHealthState? _currentState;
     private CliConfig _config = new();
     private Session? _session;
+    private ChatForm? _chat;
+    private SetupGuideForm? _setupGuide;
+    private StartForm? _start;
+    private int _failures;
+    private bool _toolsConnected;
     private List<PlanItemDto> _myTasks = [];
     private List<FileConflict> _conflicts = [];
     private bool _planChanged = true;
@@ -52,6 +81,10 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private bool _liveRefreshQueued;
     private bool _dialogOpen;
     private bool _isDisposed;
+    private bool _isUpdating;
+
+    /// <summary>The program to start after this one ends: the installed or updated app.</summary>
+    public string? RestartPath { get; private set; }
 
     private enum TrayHealthState
     {
@@ -66,6 +99,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         /// <summary>Display names by repository.</summary>
         public Dictionary<string, string> Projects { get; set; } = [];
         public DateTime? TokenExpiresAtUtc { get; set; }
+        public DateTime NextUpdateCheckUtc { get; set; }
         public int LastExpiryWarningDays { get; set; } = int.MaxValue;
 
         public void Close()
@@ -80,22 +114,46 @@ internal sealed class TrayApplicationContext : ApplicationContext
     {
         _signInItem.Click += (_, _) => SignIn();
         _signOutItem.Click += async (_, _) => await SignOutAsync();
-        _summaryItem.Click += (_, _) => UpdateConfig(config => config.TeamSummary = !config.TeamSummary);
+        _updateItem.Click += async (_, _) => await UpdateAppAsync(ask: true);
+        _updatesItem.DropDownItems.AddRange([_updateItem, new ToolStripSeparator(), .. _updateSchedule.Select(s => s.Item)]);
+        foreach (var (days, item) in _updateSchedule)
+            item.Click += (_, _) => SetUpdateSchedule(days);
+        foreach (var (show, atOnce, item) in _newsSchedule)
+            item.Click += (_, _) => UpdateConfig(config => (config.TeamSummary, config.TeamNewsAtOnce) = (show, atOnce));
+        _chatItem.Click += (_, _) => OpenChat();
+        _refreshItem.Click += (_, _) => RefreshAll();
+        _notificationsItem.DropDownItems.AddRange([_soundItem, new ToolStripSeparator(), .. _newsSchedule.Select(s => s.Item)]);
+        var help = new ToolStripMenuItem("Help");
+        help.DropDownItems.AddRange(
+        [
+            new ToolStripMenuItem("Setup Guide", null, (_, _) => OpenSetupGuide()),
+            new ToolStripMenuItem("Documentation", null, (_, _) => OpenPage("docs")),
+            new ToolStripMenuItem("Help && FAQ", null, (_, _) => OpenPage("help")),
+            new ToolStripSeparator(),
+            new ToolStripMenuItem("About MyScrumMaster", null, (_, _) => ShowAbout())
+        ]);
+        // The sections have the same names as in the dashboard sidebar.
         _contextMenu.Items.AddRange(
         [
             _statusItem,
             new ToolStripSeparator(),
+            SectionLabel("WORKSPACE"),
+            new ToolStripMenuItem("Open Dashboard", null, (_, _) => OpenPage(string.Empty)),
             _tasksItem,
             _conflictsItem,
+            _chatItem,
+            _refreshItem,
+            new ToolStripSeparator(),
+            SectionLabel("MANAGEMENT"),
             _repositoriesItem,
             _serversItem,
+            _notificationsItem,
             new ToolStripSeparator(),
-            new ToolStripMenuItem("Open Dashboard", null, (_, _) => OpenInBrowser(_config.ServerUrl)),
-            new ToolStripMenuItem("Refresh Now", null, (_, _) => RefreshAll()),
+            SectionLabel("TOOLS && SUPPORT"),
+            _updatesItem,
+            help,
+            new ToolStripSeparator(),
             _signInItem,
-            _soundItem,
-            _summaryItem,
-            new ToolStripSeparator(),
             _signOutItem,
             new ToolStripMenuItem("Exit", null, (_, _) => ExitApplication())
         ]);
@@ -111,7 +169,14 @@ internal sealed class TrayApplicationContext : ApplicationContext
             ContextMenuStrip = _contextMenu,
             Visible = true
         };
-        _notifyIcon.DoubleClick += (_, _) => OpenInBrowser(_config.ServerUrl);
+        _notifyIcon.MouseClick += (_, e) =>
+        {
+            if (e.Button != MouseButtons.Left)
+                return;
+            _contextMenu.Show(Cursor.Position);
+            // Windows closes the menu on a click elsewhere only when it is in the foreground.
+            SetForegroundWindow(_contextMenu.Handle);
+        };
         _notifyIcon.BalloonTipClicked += (_, _) => _notificationClick?.Invoke();
         UpdateTrayIcon(TrayHealthState.Disconnected);
 
@@ -119,10 +184,27 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _timer.Start();
         _summaryTimer.Tick += (_, _) => ShowTeamSummary();
         _summaryTimer.Start();
-        RefreshAll();
 
-        if (!CliConfigStore.Load().HasCredentials())
-            _uiContext.Post(_ => SignIn(), null);
+        if (CliConfigStore.Load().HasCredentials())
+        {
+            _start = new StartForm();
+            _start.FormClosed += (_, _) => _start = null;
+            _start.Show();
+        }
+        else
+        {
+            _uiContext.Post(_ => StartWithoutAccount(), null);
+        }
+
+        RefreshAll();
+    }
+
+    private void StartWithoutAccount()
+    {
+        if (CliConfigStore.Load().SetupGuideDone)
+            SignIn();
+        else
+            OpenSetupGuide();
     }
 
     private void RefreshAll()
@@ -145,6 +227,65 @@ internal sealed class TrayApplicationContext : ApplicationContext
             await RefreshAsync();
         }, null);
 
+    private void OnTaskAssigned(TaskAssignedDto task)
+        => NotifyLive($"{task.ProjectName}: {task.AssignedBy} gave you a task", task.Title, () => OpenInBrowser(_config.ServerUrl));
+
+    private void OnMessage(ProjectMessageDto message)
+        => _uiContext.Post(_ => HandleMessage(message), null);
+
+    private void HandleMessage(ProjectMessageDto message)
+    {
+        if (_isDisposed)
+            return;
+
+        _ = _chat?.ReloadAsync();
+        if (string.Equals(message.AuthorEmail, _config.DeveloperEmail, StringComparison.OrdinalIgnoreCase) || _chat?.IsReading(message) == true)
+            return;
+
+        var author = message.AuthorName ?? message.AuthorEmail;
+        var mentioned = message.IsMentioned(_config.DeveloperEmail);
+        NotifyLive(
+            message.PlanItemTitle is null
+                ? $"{message.ProjectName}: {(mentioned ? $"{author} mentioned you" : $"message from {author}")}"
+                : $"{author} {(mentioned ? "mentioned you on" : "on")} {message.PlanItemTitle}",
+            message.Text,
+            () => OpenChat(message));
+    }
+
+    /// <param name="openAt">Opens where this message was written: the team chat, or the notes of a task.</param>
+    private void OpenChat(ProjectMessageDto? openAt = null)
+    {
+        if (_session is null)
+        {
+            SignIn();
+            return;
+        }
+
+        if (_chat is null)
+        {
+            _chat = new ChatForm(_session.Api, _config.DeveloperEmail, openAt);
+            _chat.FormClosed += (_, _) => _chat = null;
+            _chat.Show();
+        }
+        else if (openAt is not null)
+        {
+            _chat.GoTo(openAt);
+        }
+        if (_chat.WindowState == FormWindowState.Minimized)
+            _chat.WindowState = FormWindowState.Normal;
+        _chat.Activate();
+    }
+
+    private void NotifyLive(string title, string text, Action onClick)
+        => _uiContext.Post(_ =>
+        {
+            if (_isDisposed)
+                return;
+            if (_soundItem.Checked)
+                SystemSounds.Asterisk.Play();
+            Notify(title, text, ToolTipIcon.Info, onClick);
+        }, null);
+
     private async Task RefreshAsync()
     {
         if (_isDisposed)
@@ -160,6 +301,9 @@ internal sealed class TrayApplicationContext : ApplicationContext
         {
             _refreshAgain = false;
             await LoadAsync();
+            if (_failures >= FailuresUntilOffline && _session is not null)
+                Notify("You are connected again", "Alerts from your team arrive again.", ToolTipIcon.Info, () => OpenInBrowser(_config.ServerUrl));
+            _failures = 0;
         }
         catch (Exception) when (_isDisposed || _shutdown.IsCancellationRequested)
         {
@@ -167,6 +311,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
         {
             SetStatus(TrayHealthState.Disconnected, "Signed out. Sign in again");
+            ClearTeamData();
             // Once per token: the timer keeps trying, because a disabled account can be enabled again.
             if (_session is not null && _rejectedSessionKey != _session.Key)
             {
@@ -180,7 +325,9 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
         catch (Exception)
         {
-            SetStatus(TrayHealthState.Disconnected, $"Cannot reach {_config.ServerUrl}");
+            SetStatus(TrayHealthState.Disconnected, NetworkInterface.GetIsNetworkAvailable() ? $"Cannot reach {_config.ServerUrl}" : "You are offline");
+            if (++_failures == FailuresUntilOffline)
+                Notify("You are offline", "The app cannot reach your server, so alerts are paused. It keeps trying and tells you when it is back.", ToolTipIcon.Warning, RefreshAll);
         }
         finally
         {
@@ -196,6 +343,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     {
         // Read every time because 'msm login' can change the same file.
         _config = CliConfigStore.Load();
+        _summaryTimer.Interval = (int)(_config.TeamNewsAtOnce ? NewsInterval : SummaryInterval).TotalMilliseconds;
         if (!_config.HasCredentials())
         {
             CloseSession();
@@ -211,6 +359,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
             return;
         _rejectedSessionKey = null;
         ShowActivity(session, activity.ActiveDevelopers);
+        // Catches up after a lost live connection.
+        _ = _chat?.ReloadAsync();
 
         if (_planChanged)
         {
@@ -227,6 +377,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
 
         await WarnBeforeTokenExpiresAsync(session);
+        await OfferUpdateAsync(session);
 
         try
         {
@@ -264,6 +415,123 @@ internal sealed class TrayApplicationContext : ApplicationContext
             ToolTipIcon.Warning,
             () => SignIn());
     }
+
+    private static AppUpdater CreateUpdater(HttpClient http) => new(http, AppContext.BaseDirectory);
+
+    private void SetUpdateSchedule(int days)
+        => ShowDialogOnce(() =>
+        {
+            if (days == 0 && MessageBox.Show(
+                "Stay on this version and stop checking for new ones?\n\nThis is not recommended. You will not get security fixes, and the app can stop working when your server changes. You can still use Updates > Check Now at any time.",
+                "MyScrumMaster", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+            {
+                return;
+            }
+
+            UpdateConfig(config => config.UpdateCheckDays = days);
+        });
+
+    /// <summary>Checks as often as the user chose. Nothing is installed until the user clicks.</summary>
+    private async Task OfferUpdateAsync(Session session)
+    {
+        var now = DateTime.UtcNow;
+        if (!_config.IsUpdateCheckDue(now) || session.NextUpdateCheckUtc > now)
+            return;
+        session.NextUpdateCheckUtc = now + UpdateRetryInterval;
+
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+            var apps = await CreateUpdater(http).FindAsync(_config.ServerUrl, cancellationToken: _shutdown.Token);
+            if (session != _session)
+                return;
+
+            var config = CliConfigStore.Load();
+            config.LastUpdateCheckUtc = now;
+            CliConfigStore.Save(config);
+            if (apps.Count > 0)
+                Notify("A new version is ready", "Click here to update. The app restarts by itself.", ToolTipIcon.Info, () => _ = UpdateAppAsync(ask: false));
+        }
+        catch (Exception ex) when (IsUpdateError(ex) && !_shutdown.IsCancellationRequested)
+        {
+            // Tried again in an hour; the menu item shows the error when the user asks.
+        }
+    }
+
+    private async Task UpdateAppAsync(bool ask)
+    {
+        if (_isUpdating)
+            return;
+
+        var serverUrl = _config.ServerUrl;
+        if (!AppUpdater.IsAllowed(serverUrl))
+        {
+            ShowMessage($"Updates need a server with https. {serverUrl} does not use it, so download the new version from CLI & Tray in the dashboard.", MessageBoxIcon.Warning);
+            return;
+        }
+
+        _isUpdating = true;
+        _updateItem.Enabled = false;
+        try
+        {
+            // The timeout covers only the wait for an answer, not the download itself.
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
+            limit.CancelAfter(TimeSpan.FromMinutes(15));
+
+            var updater = CreateUpdater(http);
+            var apps = await updater.FindAsync(serverUrl, cancellationToken: limit.Token);
+            if (apps.Count == 0)
+            {
+                ShowMessage("You have the version that your server offers.", MessageBoxIcon.Information);
+                return;
+            }
+
+            if (ask && MessageBox.Show(
+                "A new version is ready. Update now? The app restarts by itself.",
+                "MyScrumMaster", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+            {
+                return;
+            }
+
+            _updateItem.Text = "Downloading the Update...";
+            var exePath = Environment.ProcessPath; // Read now: the update renames the running file.
+            await updater.InstallAsync(apps, limit.Token);
+            RestartPath = exePath;
+            ExitApplication();
+        }
+        catch (Exception ex) when (IsUpdateError(ex))
+        {
+            if (!_isDisposed)
+                ShowMessage($"The update was not installed, and your current version keeps working.\n\n{ex.Message}", MessageBoxIcon.Warning);
+        }
+        finally
+        {
+            _isUpdating = false;
+            _updateItem.Enabled = true;
+            _updateItem.Text = "Check Now";
+        }
+    }
+
+    /// <summary>AI tools connect through msm.exe, and people who only downloaded the tray app do not have it.</summary>
+    private async Task DownloadCliAsync()
+    {
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+            var updater = CreateUpdater(http);
+            var apps = await updater.FindAsync(_config.ServerUrl, addCli: true, _shutdown.Token);
+            // The running tray app is updated only when the user asks.
+            await updater.InstallAsync(apps.FindAll(a => !a.Path.Equals(Environment.ProcessPath, StringComparison.OrdinalIgnoreCase)), _shutdown.Token);
+        }
+        catch (Exception ex) when (IsUpdateError(ex))
+        {
+            // The caller explains how to get msm.exe by hand.
+        }
+    }
+
+    private static bool IsUpdateError(Exception ex)
+        => ex is HttpRequestException or OperationCanceledException or IOException or InvalidDataException or UnauthorizedAccessException or System.Text.Json.JsonException;
 
     private async Task LoadPlanAsync(Session session)
     {
@@ -333,6 +601,11 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private void Notify(string title, string text, ToolTipIcon icon, Action onClick)
     {
         _notificationClick = onClick;
+        if (_config.TeamNewsAtOnce)
+        {
+            _summaryTimer.Stop();
+            _summaryTimer.Start();
+        }
         // Windows cuts longer text without a sign that something is missing.
         _notifyIcon.ShowBalloonTip(5000, Shorten(title, 63), Shorten(text, 250), icon);
     }
@@ -350,16 +623,23 @@ internal sealed class TrayApplicationContext : ApplicationContext
         var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
         var api = new MsmApiClient(http, _config);
         _planChanged = true;
-        return _session = new Session(key, http, api, new LiveUpdatesClient(_config, OnLiveChange), new RepositoryWatchers(_config, api), new TeamDigest(_config.DeveloperEmail));
+        return _session = new Session(key, http, api, new LiveUpdatesClient(_config, OnLiveChange, OnTaskAssigned, OnMessage), new RepositoryWatchers(_config, api), new TeamDigest(_config.DeveloperEmail));
     }
 
     private void CloseSession()
     {
+        _chat?.Close();
         _session?.Close();
         _session = null;
+        ClearTeamData();
+    }
+
+    private void ClearTeamData()
+    {
         _myTasks = [];
         _conflicts = [];
         _knownConflicts.Clear();
+        _planChanged = true;
     }
 
     private void SetStatus(TrayHealthState state, string statusText)
@@ -367,7 +647,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
         if (_isDisposed)
             return;
 
-        UpdateTrayIcon(state);
+        var accent = UpdateTrayIcon(state);
+        _start?.ShowResult(statusText, accent);
         _statusItem.Text = Escape($"MSM · {statusText}");
         _notifyIcon.Text = Shorten($"MyScrumMaster: {statusText}", 63);
     }
@@ -378,7 +659,13 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _signInItem.Visible = rejected || !_config.HasCredentials();
         _signOutItem.Visible = _config.HasCredentials();
         _signInItem.Text = rejected ? "Sign In Again..." : "Sign In...";
-        _summaryItem.Checked = _config.TeamSummary;
+        // Without an account these have nothing to show.
+        foreach (var item in new[] { _tasksItem, _conflictsItem, _chatItem, _refreshItem, _repositoriesItem, _notificationsItem })
+            item.Visible = _config.HasCredentials() && !rejected;
+        foreach (var (show, atOnce, item) in _newsSchedule)
+            item.Checked = show == _config.TeamSummary && (!show || atOnce == _config.TeamNewsAtOnce);
+        foreach (var (days, item) in _updateSchedule)
+            item.Checked = days == _config.UpdateCheckDays;
 
         _tasksItem.Text = $"My Tasks ({_myTasks.Count})";
         FillMenu(_tasksItem, "No open tasks assigned to you", _myTasks.Select(task =>
@@ -473,6 +760,135 @@ internal sealed class TrayApplicationContext : ApplicationContext
         return item;
     }
 
+    private static ToolStripLabel SectionLabel(string text)
+        => new(text) { Font = new Font("Segoe UI", 7.5f, FontStyle.Bold), ForeColor = SystemColors.GrayText };
+
+    private void OpenSetupGuide()
+    {
+        if (_setupGuide is null)
+        {
+            _setupGuide = new SetupGuideForm(CreateSetupSteps());
+            _setupGuide.FormClosed += (_, _) =>
+            {
+                _setupGuide = null;
+                // After an install, the installed app continues the guide.
+                if (RestartPath is null && !_isDisposed)
+                    UpdateConfig(config => config.SetupGuideDone = true);
+            };
+            _setupGuide.Show();
+        }
+        _setupGuide.Activate();
+    }
+
+    private List<SetupGuideForm.Step> CreateSetupSteps()
+    {
+        var steps = new List<SetupGuideForm.Step>();
+        if (AppInstaller.IsNeeded(CliConfigStore.Load().InstallFolder))
+        {
+            steps.Add(new(
+                "Install the app",
+                () => $"This puts MyScrumMaster in a permanent folder and adds it to the Start menu. You can choose the folder.\n\nDefault: {AppInstaller.DefaultFolder}\n\nThe app then starts again from there and continues this guide.",
+                "Choose Folder and Install...",
+                InstallAppAsync));
+        }
+
+        steps.AddRange(
+        [
+            new(
+                "Sign in",
+                () => CliConfigStore.Load() is { } config && config.HasCredentials()
+                    ? $"You are signed in as {config.DeveloperEmail} at {config.ServerUrl}."
+                    : "Enter the address of your team's server and approve the sign-in on the website. No account yet? You can create one there.",
+                "Sign In...",
+                () =>
+                {
+                    SignIn();
+                    return Task.CompletedTask;
+                },
+                () => CliConfigStore.Load().HasCredentials()),
+            new(
+                "Add your repository",
+                () => "Choose the Git folder you work in. MyScrumMaster reads the names of the files you change, never their contents, and shows them to your team.\n\nIf there is no project for it yet, the app offers to create one."
+                    + (CliConfigStore.Load().WatchedRepositories is { Count: > 0 } repositories ? $"\n\nAdded: {string.Join(", ", repositories.Take(5).Select(Path.GetFileName))}" : string.Empty),
+                "Add Repository...",
+                AddRepositoryAsync,
+                () => CliConfigStore.Load().WatchedRepositories.Count > 0,
+                () => CliConfigStore.Load().HasCredentials() ? null : "Sign in first."),
+            new(
+                "Connect your AI tools",
+                () => "Claude Code, Cursor, Codex, Antigravity, and OpenCode can read the shared plan and check for overlapping work before they write code.\n\nThe app shows every change to your files before it makes it.",
+                "Connect...",
+                () => ConnectToolsAsync(CliConfigStore.Load().WatchedRepositories[^1], McpConfigFile.SupportedIdes),
+                () => _toolsConnected,
+                () => CliConfigStore.Load().WatchedRepositories.Count == 0 ? "Add a repository first." : null),
+            new(
+                "You are ready",
+                () => """
+                    • The app runs next to the clock. If you do not see it, open the ^ arrow and drag it out.
+                    • Click it for your tasks, the team chat, and settings.
+                    • Green means connected, red means someone edits the same file as you, and yellow means offline.
+                    • Restart your AI tool, then ask it: "Show me the project plan."
+
+                    You can open this guide again under Help > Setup Guide.
+                    """)
+        ]);
+        return steps;
+    }
+
+    private async Task InstallAppAsync()
+    {
+        string? folder = null;
+        ShowDialogOnce(() =>
+        {
+            Directory.CreateDirectory(AppInstaller.DefaultFolder);
+            using var dialog = new FolderBrowserDialog
+            {
+                Description = "Choose where to install MyScrumMaster",
+                UseDescriptionForTitle = true,
+                SelectedPath = AppInstaller.DefaultFolder
+            };
+            if (dialog.ShowDialog() == DialogResult.OK)
+                folder = dialog.SelectedPath;
+        });
+        if (folder is null)
+            return;
+
+        try
+        {
+            var installed = await Task.Run(() => AppInstaller.Install(folder));
+            UpdateConfig(config => config.InstallFolder = folder);
+            RestartPath = installed;
+            ExitApplication();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or COMException)
+        {
+            ShowMessage($"The app could not be installed there: {ex.Message}", MessageBoxIcon.Warning);
+        }
+    }
+
+    private void OpenPage(string path) => OpenInBrowser($"{_config.ServerUrl.TrimEnd('/')}/{path}");
+
+    private void ShowAbout()
+        => ShowDialogOnce(() =>
+        {
+            // The programs have no version number; the start of the checksum tells two builds apart.
+            using var exe = File.OpenRead(Environment.ProcessPath!);
+            var build = Convert.ToHexStringLower(SHA256.HashData(exe))[..8];
+            ShowMessage(
+                $"""
+                MyScrumMaster Tray
+                One shared plan and live alerts for your team and its AI agents.
+
+                Build: {build}
+                Installed: {File.GetLastWriteTime(exe.Name):yyyy-MM-dd HH:mm}
+                Server: {_config.ServerUrl}
+                Account: {(_config.HasCredentials() ? _config.DeveloperEmail : "Not signed in")}
+
+                The contents of your files are never sent to the server.
+                """,
+                MessageBoxIcon.Information);
+        });
+
     private static void FillMenu(ToolStripMenuItem parent, string emptyText, IEnumerable<ToolStripMenuItem> items)
     {
         foreach (var old in parent.DropDownItems.Cast<ToolStripItem>().ToList())
@@ -502,7 +918,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         var account = CliConfigStore.Load();
         var confirmed = false;
         ShowDialogOnce(() => confirmed = MessageBox.Show(
-            $"Sign out of {account.ServerUrl}?\n\nThe access token is removed from this computer and from the server. msm and your AI tools use the same token, so they are signed out here too. Your repository list stays.",
+            $"Sign out of {account.ServerUrl}?\n\nThe access token is removed from this computer and from the server. msm and your AI tools use the same token, so they are signed out here too. Your repository list on this computer is cleared; the repositories themselves do not change.",
             "MyScrumMaster", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes);
         if (!confirmed)
             return;
@@ -511,10 +927,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
         CloseSession();
         UpdateConfig(config =>
         {
-            if (!config.IsServer(account.ServerUrl))
-                return;
-            config.PersonalAccessToken = config.ApiKey = config.DeveloperName = null;
-            config.DeveloperEmail = string.Empty;
+            if (config.IsServer(account.ServerUrl))
+                config.SignOut();
         });
 
         if (await TryRevokeTokenAsync(account))
@@ -568,7 +982,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
         if (string.IsNullOrWhiteSpace(selected))
             return;
 
-        var root = Path.GetFullPath((await new GitInspector().InspectIdentityAsync(selected)).RepoRoot);
+        var repo = await new GitInspector().InspectIdentityAsync(selected);
+        var root = Path.GetFullPath(repo.RepoRoot);
         // .git is a file in worktrees and submodules.
         if (!Path.Exists(Path.Combine(root, ".git")))
         {
@@ -581,6 +996,36 @@ internal sealed class TrayApplicationContext : ApplicationContext
             if (!config.WatchedRepositories.Contains(root, StringComparer.OrdinalIgnoreCase))
                 config.WatchedRepositories.Add(root);
         });
+        await OfferProjectAsync(repo.RepositoryName);
+    }
+
+    private async Task OfferProjectAsync(string repositoryName)
+    {
+        if (!_config.HasCredentials())
+            return;
+
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+            var api = new MsmApiClient(http, _config);
+            if (await RepositorySetup.HasProjectAsync(api, repositoryName, _shutdown.Token))
+                return;
+
+            var answer = DialogResult.No;
+            ShowDialogOnce(() => answer = MessageBox.Show(
+                $"You have no project for '{repositoryName}' yet. Create it now?\n\nChoose No if a teammate already created it, and ask them for an invite code.",
+                "MyScrumMaster", MessageBoxButtons.YesNo, MessageBoxIcon.Question));
+            if (answer != DialogResult.Yes)
+                return;
+
+            var (created, message) = await RepositorySetup.CreateProjectAsync(api, repositoryName, _shutdown.Token);
+            ShowMessage(message, created ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+            RefreshAll();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
+        {
+            // The repository is saved; the menu already shows when the server cannot be reached.
+        }
     }
 
     private void UpdateConfig(Action<CliConfig> change)
@@ -601,6 +1046,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
     private async Task ConnectToolsAsync(string path, IEnumerable<string> ides)
     {
+        if (ResolveCliExecutable() is null)
+            await DownloadCliAsync();
         var msmExe = ResolveCliExecutable();
         if (msmExe is null)
         {
@@ -619,6 +1066,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
             using var report = new StringWriter();
             setup.Apply(report);
+            _toolsConnected = true;
             ShowMessage(report.ToString(), MessageBoxIcon.Information);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -685,6 +1133,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             _shutdown.Cancel();
             _timer.Dispose();
             _summaryTimer.Dispose();
+            _start?.Close();
             CloseSession();
             _notifyIcon.Dispose();
             _contextMenu.Dispose();
@@ -694,18 +1143,17 @@ internal sealed class TrayApplicationContext : ApplicationContext
         base.Dispose(disposing);
     }
 
-    private void UpdateTrayIcon(TrayHealthState state)
+    private Color UpdateTrayIcon(TrayHealthState state)
     {
-        if (_currentState == state)
-            return;
-
-        _currentState = state;
         var accent = state switch
         {
             TrayHealthState.Connected => Color.FromArgb(52, 211, 153),
             TrayHealthState.Conflict => Color.FromArgb(248, 113, 113),
             _ => Color.FromArgb(251, 191, 36)
         };
+        if (_currentState == state)
+            return accent;
+        _currentState = state;
 
         using var bitmap = new Bitmap(16, 16);
         using (var g = Graphics.FromImage(bitmap))
@@ -729,6 +1177,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         ReleaseCurrentIcon();
         _currentIcon = nextIcon;
         _currentIconHandle = nextHandle;
+        return accent;
     }
 
     private void ReleaseCurrentIcon()
@@ -769,4 +1218,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool DestroyIcon(IntPtr hIcon);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hWnd);
 }

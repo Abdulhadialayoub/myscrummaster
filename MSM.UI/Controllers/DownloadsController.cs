@@ -1,8 +1,11 @@
+using System.Collections.Concurrent;
+using System.Security.Cryptography;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using MSM.BL.Options;
+using MSM.COMMON.Dtos;
 
 namespace MSM.UI.Controllers;
 
@@ -13,6 +16,7 @@ public class DownloadsController(
     IWebHostEnvironment environment,
     IOptions<MsmOptions> options) : ControllerBase
 {
+    private static readonly ConcurrentDictionary<(string Path, long Length, DateTime WrittenAtUtc), string> Checksums = new();
     private readonly MsmOptions _options = options.Value;
 
     [HttpGet("/api/downloads/info")]
@@ -26,17 +30,21 @@ public class DownloadsController(
         var cliInfo = cliPath is not null ? new FileInfo(cliPath) : null;
         var trayInfo = trayPath is not null ? new FileInfo(trayPath) : null;
 
-        return Ok(new
-        {
-            cliAvailable = cliInfo is { Exists: true },
-            cliSizeBytes = cliInfo is { Exists: true } ? cliInfo.Length : 0L,
-            trayAvailable = trayInfo is { Exists: true },
-            traySizeBytes = trayInfo is { Exists: true } ? trayInfo.Length : 0L,
-            installScriptUrl = $"{origin}/install.ps1",
-            cliDownloadUrl = $"{origin}/downloads/msm-win-x64.exe",
-            trayDownloadUrl = $"{origin}/downloads/msm-tray-win-x64.exe"
-        });
+        return Ok(new DownloadInfoDto(
+            cliInfo is not null, cliInfo?.Length ?? 0, GetSha256(cliInfo),
+            trayInfo is not null, trayInfo?.Length ?? 0, GetSha256(trayInfo),
+            $"{origin}/install.ps1",
+            $"{origin}/downloads/msm-win-x64.exe",
+            $"{origin}/downloads/msm-tray-win-x64.exe"));
     }
+
+    /// <summary>Read once per file, because the programs are large and every tray app asks for this.</summary>
+    private static string? GetSha256(FileInfo? file)
+        => file is null ? null : Checksums.GetOrAdd((file.FullName, file.Length, file.LastWriteTimeUtc), static key =>
+        {
+            using var stream = System.IO.File.OpenRead(key.Path);
+            return Convert.ToHexStringLower(SHA256.HashData(stream));
+        });
 
     [HttpGet("/downloads/msm-win-x64.exe")]
     [EndpointSummary("Download msm.exe")]
@@ -120,9 +128,9 @@ if (-not (Test-Path $ConfigPath)) {
 
 Write-Host "[MSM] Installed to $InstallDir" -ForegroundColor Green
 Write-Host ''
-Write-Host 'Next steps:' -ForegroundColor White
-Write-Host "  1. msm login --server {{origin}} --token <YOUR_PAT>"
-Write-Host '  2. msm setup --ide all --repo C:\path\to\your-repo'
+Write-Host 'Next step:' -ForegroundColor White
+Write-Host '  msm setup --ide all --repo C:\path\to\your-repo --server {{origin}}'
+Write-Host '  It signs you in with your browser, creates the project if it is new, and connects your AI tools.'
 Write-Host '  Or open MyScrumMaster Tray from the Start menu to sign in, watch repositories and connect AI tools without commands.'
 """;
 

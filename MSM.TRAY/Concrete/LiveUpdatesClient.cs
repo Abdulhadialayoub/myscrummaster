@@ -2,17 +2,23 @@ using System.Text.Json;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Client;
 using MSM.CLI.Config;
+using MSM.COMMON.Dtos;
 
 namespace MSM.TRAY.Concrete;
 
-/// <summary>Listens to the server's live hub. Events only say that something changed; the tray then reloads its data.</summary>
+/// <summary>Listens to the server's live hub. Most events only say that something changed; the tray then reloads its data.</summary>
 internal sealed class LiveUpdatesClient : IAsyncDisposable
 {
     private readonly HubConnection _connection;
     private readonly HashSet<string> _joined = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <param name="onChanged">Called on a background thread; true when the project plan changed.</param>
-    public LiveUpdatesClient(CliConfig config, Action<bool> onChanged)
+    /// <param name="onChanged">True when the project plan changed.</param>
+    /// <remarks>All callbacks run on a background thread.</remarks>
+    public LiveUpdatesClient(
+        CliConfig config,
+        Action<bool> onChanged,
+        Action<TaskAssignedDto> onTaskAssigned,
+        Action<ProjectMessageDto> onMessage)
     {
         _connection = new HubConnectionBuilder()
             .WithUrl($"{config.ServerUrl.TrimEnd('/')}/hubs/team", options =>
@@ -28,6 +34,8 @@ internal sealed class LiveUpdatesClient : IAsyncDisposable
         _connection.On<JsonElement>("ActivityUpdated", _ => onChanged(false));
         _connection.On<JsonElement>("TaskClaimed", _ => onChanged(false));
         _connection.On<JsonElement>("PlanItemUpdated", _ => onChanged(true));
+        _connection.On("TaskAssigned", onTaskAssigned);
+        _connection.On("MessagePosted", onMessage);
         // A new connection starts outside every group, so the reload that follows must join them again.
         _connection.Reconnected += _ =>
         {

@@ -1,4 +1,5 @@
 import type {
+  ActivityRetentionDto,
   AdminOverviewDto,
   AdminUserSummaryDto,
   AuthResponseDto,
@@ -14,6 +15,8 @@ import type {
   PatSummaryDto,
   PlanItemDto,
   ProjectDetailDto,
+  ProjectDiagramDto,
+  ProjectMessageDto,
   ProjectMemberDto,
   ProjectSummaryDto,
   TaskClaimResponseDto,
@@ -439,6 +442,34 @@ export const api = {
     });
   },
 
+  getDiagrams(token: string, projectId: string) {
+    return requestJson<ProjectDiagramDto[]>(`/api/projects/${projectId}/diagrams`, token);
+  },
+
+  /** Adds a diagram, or replaces the one with the same title. */
+  saveDiagram(token: string, projectId: string, diagram: Pick<ProjectDiagramDto, 'title' | 'kind' | 'source'>) {
+    return requestJson<ProjectDiagramDto>(`/api/projects/${projectId}/diagrams`, token, {
+      method: 'POST',
+      body: JSON.stringify(diagram),
+    });
+  },
+
+  deleteDiagram(token: string, projectId: string, diagramId: string) {
+    return requestJson<void>(`/api/projects/${projectId}/diagrams/${diagramId}`, token, { method: 'DELETE' });
+  },
+
+  getMessages(token: string, projectId: string, planItemId?: string) {
+    const query = planItemId ? `?planItemId=${planItemId}` : '';
+    return requestJson<ProjectMessageDto[]>(`/api/projects/${projectId}/messages${query}`, token);
+  },
+
+  postMessage(token: string, projectId: string, text: string, planItemId?: string) {
+    return requestJson<ProjectMessageDto>(`/api/projects/${projectId}/messages`, token, {
+      method: 'POST',
+      body: JSON.stringify({ text, planItemId }),
+    });
+  },
+
   updatePlanItem(
     token: string,
     projectId: string,
@@ -470,6 +501,22 @@ export const api = {
 
   getAdminOverview(token: string) {
     return requestJson<AdminOverviewDto>('/api/admin/overview', token);
+  },
+
+  getActivityRetention(token: string) {
+    return requestJson<ActivityRetentionDto>('/api/admin/activity-retention', token);
+  },
+
+  updateActivityRetention(token: string, hours: number) {
+    return requestJson<ActivityRetentionDto>('/api/admin/activity-retention', token, {
+      method: 'PUT',
+      body: JSON.stringify({ hours }),
+    });
+  },
+
+  /** Deletes old activity now instead of at the next hourly run. */
+  deleteOldActivity(token: string) {
+    return requestJson<{ deleted: number }>('/api/admin/activity-cleanup', token, { method: 'POST' });
   },
 
   updateUserRole(token: string, userId: string, role: string) {

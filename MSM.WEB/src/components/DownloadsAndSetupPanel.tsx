@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { AppWindow, Check, Copy, Cpu, Download, Eye, EyeOff, KeyRound, Plus, Terminal } from 'lucide-react';
+import { AppWindow, Check, Copy, Cpu, Download, Terminal } from 'lucide-react';
 import { copyText as writeToClipboard } from '../lib/clipboard';
-import { api, ApiError } from '../lib/api';
+import { api } from '../lib/api';
 import type { DownloadInfoDto } from '../lib/types';
 import { AGENTS, AgentIcon } from './AgentIcon';
 import { SpotlightCard } from './reactbits/SpotlightCard';
@@ -10,39 +10,21 @@ import { serverOrigin } from '../lib/serverUrl';
 type IdeKey = 'antigravity' | 'cursor' | 'claude' | 'codex' | 'opencode' | 'all';
 type OutputTab = 'quick' | 'steps' | 'config';
 
-export interface DownloadsAndSetupPanelProps {
-  isAuthenticated?: boolean;
-  authToken?: string | null;
-  onOpenAuth?: () => void;
-  onOpenTokens?: () => void;
-  onTokenCreated?: () => void;
-}
-
 function formatBytesToMb(bytes: number): string {
   if (!bytes) return '—';
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export function DownloadsAndSetupPanel({
-  isAuthenticated = false,
-  authToken = null,
-  onOpenAuth,
-  onOpenTokens,
-  onTokenCreated,
-}: DownloadsAndSetupPanelProps) {
+export function DownloadsAndSetupPanel() {
   const [downloadInfo, setDownloadInfo] = useState<DownloadInfoDto | null>(null);
   const [copiedField, setCopiedField] = useState<string | null>(null);
 
   const [selectedIde, setSelectedIde] = useState<IdeKey>('antigravity');
   const [outputTab, setOutputTab] = useState<OutputTab>('quick');
   const [repoPath, setRepoPath] = useState('C:/path/to/repo');
-  const [patToken, setPatToken] = useState('');
-  const [showPatToken, setShowPatToken] = useState(false);
   const [msmExePath, setMsmExePath] = useState('msm');
 
-  const [creatingPat, setCreatingPat] = useState(false);
-  const [patNote, setPatNote] = useState<string | null>(null);
-  const [patError, setPatError] = useState<string | null>(null);
+  const [copyError, setCopyError] = useState<string | null>(null);
 
   useEffect(() => {
     api
@@ -52,38 +34,20 @@ export function DownloadsAndSetupPanel({
   }, []);
 
   async function copyText(key: string, value: string) {
+    setCopyError(null);
     try {
       await writeToClipboard(value);
       setCopiedField(key);
       setTimeout(() => setCopiedField(null), 1800);
     } catch {
-      setPatError('Failed to copy to clipboard. Please check browser clipboard permissions.');
-    }
-  }
-
-  async function handleQuickCreatePat() {
-    if (!authToken) return;
-    setPatError(null);
-    setPatNote(null);
-    setCreatingPat(true);
-    try {
-      const created = await api.createToken(authToken, `CLI Setup (${selectedIde})`, 90);
-      setPatToken(created.plainTextToken);
-      setPatNote('New PAT generated and inserted into the setup commands on the right.');
-      onTokenCreated?.();
-    } catch (err) {
-      setPatError(err instanceof ApiError ? err.message : 'Failed to generate PAT.');
-    } finally {
-      setCreatingPat(false);
+      setCopyError('Failed to copy to clipboard. Please check browser clipboard permissions.');
     }
   }
 
   const normalizedExe = msmExePath.trim() || 'msm';
   const normalizedRepo = repoPath.trim() || '.';
-  const effectiveToken = isAuthenticated && patToken.trim() ? patToken.trim() : '<YOUR_PAT_TOKEN>';
 
   const installCmd = `irm ${serverOrigin}/install.ps1 | iex`;
-  const loginCmd = `${normalizedExe} login --server ${serverOrigin} --token ${effectiveToken}`;
 
   const ideConfigs: Record<
     IdeKey,
@@ -100,7 +64,7 @@ export function DownloadsAndSetupPanel({
       label: 'Antigravity',
       configPath: '.agents/mcp_config.json',
       rulesPath: '.agents/rules/msm.md & AGENTS.md',
-      setupCmd: `${normalizedExe} setup --ide antigravity --repo "${normalizedRepo}"`,
+      setupCmd: `${normalizedExe} setup --ide antigravity --repo "${normalizedRepo}" --server ${serverOrigin}`,
       extraNote: 'Restart the Antigravity window after setup.',
       snippet: JSON.stringify(
         {
@@ -119,7 +83,7 @@ export function DownloadsAndSetupPanel({
       label: 'Cursor',
       configPath: '.cursor/mcp.json',
       rulesPath: '.cursor/rules/msm.mdc',
-      setupCmd: `${normalizedExe} setup --ide cursor --repo "${normalizedRepo}"`,
+      setupCmd: `${normalizedExe} setup --ide cursor --repo "${normalizedRepo}" --server ${serverOrigin}`,
       extraNote: 'msm will appear green and active under Cursor Settings → MCP.',
       snippet: JSON.stringify(
         {
@@ -138,7 +102,7 @@ export function DownloadsAndSetupPanel({
       label: 'Claude',
       configPath: '.mcp.json',
       rulesPath: 'CLAUDE.md',
-      setupCmd: `${normalizedExe} setup --ide claude --repo "${normalizedRepo}"`,
+      setupCmd: `${normalizedExe} setup --ide claude --repo "${normalizedRepo}" --server ${serverOrigin}`,
       extraNote: 'Claude Code asks you to approve the msm server the first time it starts in the project.',
       snippet: JSON.stringify(
         {
@@ -157,7 +121,7 @@ export function DownloadsAndSetupPanel({
       label: 'Codex',
       configPath: '.codex/config.toml',
       rulesPath: 'AGENTS.md',
-      setupCmd: `${normalizedExe} setup --ide codex --repo "${normalizedRepo}"`,
+      setupCmd: `${normalizedExe} setup --ide codex --repo "${normalizedRepo}" --server ${serverOrigin}`,
       extraNote: 'Codex loads project settings only in projects you marked as trusted.',
       snippet: `# .codex/config.toml
 [mcp_servers.msm]
@@ -168,7 +132,7 @@ args = ["mcp-serve", "--repo", ${JSON.stringify(normalizedRepo)}]`,
       label: 'OpenCode',
       configPath: 'opencode.json',
       rulesPath: 'AGENTS.md',
-      setupCmd: `${normalizedExe} setup --ide opencode --repo "${normalizedRepo}"`,
+      setupCmd: `${normalizedExe} setup --ide opencode --repo "${normalizedRepo}" --server ${serverOrigin}`,
       extraNote: 'Uses the OpenCode 2.x format (mcp.servers).',
       snippet: JSON.stringify(
         {
@@ -189,7 +153,7 @@ args = ["mcp-serve", "--repo", ${JSON.stringify(normalizedRepo)}]`,
       label: 'All',
       configPath: 'Antigravity · Cursor · Claude · Codex · OpenCode',
       rulesPath: '.agents/rules + .cursor/rules + AGENTS.md + CLAUDE.md',
-      setupCmd: `${normalizedExe} setup --ide all --repo "${normalizedRepo}"`,
+      setupCmd: `${normalizedExe} setup --ide all --repo "${normalizedRepo}" --server ${serverOrigin}`,
       extraNote: 'Shows every change and asks before writing. The snippet shown here fits Antigravity, Cursor, and Claude.',
       snippet: JSON.stringify(
         {
@@ -213,10 +177,7 @@ args = ["mcp-serve", "--repo", ${JSON.stringify(normalizedRepo)}]`,
     `# 1. Download msm.exe + msm-tray.exe and add to PATH:`,
     installCmd,
     '',
-    `# 2. Connect to the central server with your PAT (Account -> Access Tokens):`,
-    loginCmd,
-    '',
-    `# 3. Write ${activeIde.label} MCP config and agent rules:`,
+    `# 2. Sign in with your browser, connect the project and set up ${activeIde.label}:`,
     activeIde.setupCmd,
   ].join('\n');
 
@@ -230,19 +191,10 @@ args = ["mcp-serve", "--repo", ${JSON.stringify(normalizedRepo)}]`,
     },
     {
       num: '02',
-      title: 'Connect Account with PAT',
-      desc: isAuthenticated
-        ? 'Validates your token and saves it to your local ~/.msm/config.json profile.'
-        : 'Create an account and generate a Personal Access Token (PAT), then paste your msm_pat_... key here.',
-      cmd: loginCmd,
-      key: 'step2',
-    },
-    {
-      num: '03',
-      title: `Write ${activeIde.label} MCP & Rule Files`,
-      desc: `Generates ${activeIde.configPath} configuration and ${activeIde.rulesPath} rules.`,
+      title: `Connect Your Project to ${activeIde.label}`,
+      desc: `Opens your browser to sign in, creates the project if it is new, and writes ${activeIde.configPath} and ${activeIde.rulesPath}. Shows every change and asks first.`,
       cmd: activeIde.setupCmd,
-      key: 'step3',
+      key: 'step2',
     },
   ];
 
@@ -251,14 +203,14 @@ args = ["mcp-serve", "--repo", ${JSON.stringify(normalizedRepo)}]`,
       ? allInOneScript
       : outputTab === 'config'
         ? activeIde.snippet
-        : `${installCmd}\n${loginCmd}\n${activeIde.setupCmd}`;
+        : `${installCmd}\n${activeIde.setupCmd}`;
 
   const primaryCopyLabel =
     outputTab === 'quick'
       ? 'Copy Full Setup'
       : outputTab === 'config'
         ? 'Copy Config'
-        : 'Copy 3 Steps';
+        : 'Copy 2 Steps';
 
   return (
     <div className="space-y-6">
@@ -292,7 +244,7 @@ args = ["mcp-serve", "--repo", ${JSON.stringify(normalizedRepo)}]`,
               </li>
               <li className="flex items-center gap-2">
                 <span className="h-1.5 w-1.5 rounded-full bg-zinc-500" />
-                Sums up your team’s work every 10 minutes. Right-click to see your open tasks and current conflicts.
+                Tells you what your team did, at once or every 10 minutes. Click the icon to see your open tasks and current conflicts.
               </li>
             </ul>
             <p className="mt-3 text-xs leading-relaxed text-zinc-400">
@@ -335,7 +287,7 @@ args = ["mcp-serve", "--repo", ${JSON.stringify(normalizedRepo)}]`,
               Runs standalone even on machines without the .NET SDK installed. Sends only local{' '}
               <code className="font-mono text-zinc-300">.git/HEAD</code> and{' '}
               <code className="font-mono text-zinc-300">git diff --numstat</code> metadata to the
-              server and exposes 8 MCP tools to your AI agent.
+              server and gives the MSM tools (MCP) to your AI agent.
             </p>
           </div>
 
@@ -408,79 +360,14 @@ args = ["mcp-serve", "--repo", ${JSON.stringify(normalizedRepo)}]`,
               </div>
             </div>
 
-            {isAuthenticated ? (
-              <div className="space-y-2 rounded-lg border border-white/[0.08] bg-[#09090B] p-3">
-                <div className="flex items-center justify-between gap-2">
-                  <label className="flex items-center gap-1.5 text-xs font-medium text-zinc-300">
-                    <KeyRound className="h-3.5 w-3.5 text-zinc-400" />
-                    Personal Access Token (PAT)
-                  </label>
-                  <div className="flex items-center gap-2">
-                    {authToken && (
-                      <button
-                        type="button"
-                        disabled={creatingPat}
-                        onClick={() => void handleQuickCreatePat()}
-                        className="inline-flex items-center gap-1 rounded-md border border-white/[0.10] bg-white/[0.04] px-2 py-0.5 text-[11px] font-medium text-zinc-200 transition hover:bg-white/[0.08] disabled:opacity-50"
-                      >
-                        <Plus className="h-3 w-3" />
-                        {creatingPat ? 'Generating...' : 'Quick Generate'}
-                      </button>
-                    )}
-                    {onOpenTokens && (
-                      <button
-                        type="button"
-                        onClick={onOpenTokens}
-                        className="text-[11px] text-zinc-400 transition hover:text-zinc-100"
-                      >
-                        My Tokens →
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                <div className="relative">
-                  <input
-                    type={showPatToken ? 'text' : 'password'}
-                    value={patToken}
-                    onChange={(e) => setPatToken(e.target.value)}
-                    placeholder="msm_pat_... (paste or click Quick Generate)"
-                    className="w-full rounded-lg border border-white/[0.08] bg-[#111113] py-1.5 pr-9 pl-3 font-mono text-xs text-zinc-200 placeholder-zinc-600 focus:border-zinc-500 focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPatToken((prev) => !prev)}
-                    aria-label={showPatToken ? 'Hide PAT token' : 'Show PAT token'}
-                    className="absolute top-1 right-2 rounded-md p-1 text-zinc-500 transition hover:text-zinc-200"
-                  >
-                    {showPatToken ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                  </button>
-                </div>
-
-                {patNote && <p className="text-[11px] text-emerald-400">{patNote}</p>}
-                {patError && <p className="text-[11px] text-red-400">{patError}</p>}
-              </div>
-            ) : (
-              <div className="rounded-lg border border-white/[0.08] bg-[#09090B] p-3 text-xs">
-                <div className="flex items-center gap-1.5 font-medium text-zinc-200">
-                  <KeyRound className="h-3.5 w-3.5 text-zinc-400" />
-                  Personal Access Token Required
-                </div>
-                <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">
-                  You need a PAT from your account for{' '}
-                  <code className="font-mono text-zinc-300">msm login</code>. Sign up or sign in to
-                  generate a token and auto-fill it here.
-                </p>
-                {onOpenAuth && (
-                  <button
-                    type="button"
-                    onClick={onOpenAuth}
-                    className="mt-2.5 inline-flex items-center gap-1.5 rounded-md border border-white/[0.10] bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-zinc-200 transition hover:bg-white/[0.08] hover:text-white"
-                  >
-                    Sign Up / Sign In →
-                  </button>
-                )}
-              </div>
+            <p className="text-[11px] leading-relaxed text-zinc-500">
+              The repository can be only on your computer; it does not need GitHub or another host. MSM uses its folder
+              name.
+            </p>
+            {copyError && (
+              <p role="alert" className="text-[11px] text-red-400">
+                {copyError}
+              </p>
             )}
 
             <div className="space-y-2 rounded-lg border border-white/[0.07] bg-[#09090B] p-3 text-xs">
@@ -505,7 +392,7 @@ args = ["mcp-serve", "--repo", ${JSON.stringify(normalizedRepo)}]`,
                 {(
                   [
                     { key: 'quick', label: 'One-Shot (PS1)' },
-                    { key: 'steps', label: 'Guided 3 Steps' },
+                    { key: 'steps', label: 'Guided 2 Steps' },
                     { key: 'config', label: 'MCP JSON / TOML' },
                   ] as const
                 ).map((t) => (

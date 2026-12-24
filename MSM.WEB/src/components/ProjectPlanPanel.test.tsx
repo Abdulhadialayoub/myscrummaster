@@ -16,6 +16,7 @@ function renderPlan(routes: Parameters<typeof mockApi>[0] = {}) {
       projectId="p1"
       items={[login, planItem({ title: 'Invoice PDF' })]}
       onRefresh={onRefresh}
+      messagesKey=""
       onNotify={onNotify}
     />
   );
@@ -60,6 +61,18 @@ describe('ProjectPlanPanel', () => {
     await userEvent.type(screen.getByPlaceholderText(/search/i), 'invoice');
     expect(screen.queryByText('Login page')).toBeNull();
     expect(screen.getByText('Invoice PDF')).toBeTruthy();
+  });
+
+  it('tidies an uploaded plan, and gives the original text back', async () => {
+    renderPlan();
+    await userEvent.click(screen.getByRole('button', { name: 'Import Markdown' }));
+    const original = 'Intro text\n## Phase 1\n1. Order API (High)';
+    await userEvent.upload(document.querySelector<HTMLInputElement>('input[type=file]')!, new File([original], 'plan.md'));
+    const editor = screen.getByPlaceholderText<HTMLTextAreaElement>(/Milestone: Login/);
+    await waitFor(() => expect(editor.value).toBe('## Milestone: Phase 1\n- [ ] [High] Order API'));
+    expect(screen.getByText('Intro text')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(editor.value).toBe(original);
   });
 
   it('imports a Markdown plan and closes the drawer', async () => {

@@ -21,6 +21,9 @@ public class ServerProfile
     public bool IsServer(string serverUrl)
         => string.Equals(ServerUrl.Trim().TrimEnd('/'), serverUrl.Trim().TrimEnd('/'), StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Removes the account and its repositories, so the next account starts empty. Only the address stays.</summary>
+    public void SignOut() => CopyFrom(new ServerProfile { ServerUrl = ServerUrl });
+
     internal void CopyFrom(ServerProfile other)
     {
         ServerUrl = other.ServerUrl;
@@ -37,8 +40,28 @@ public class CliConfig : ServerProfile
 {
     public List<ServerProfile> OtherServers { get; set; } = [];
 
-    /// <summary>Whether the tray shows a summary of the team's work every 10 minutes.</summary>
+    /// <summary>Whether the tray shows news of the team's work.</summary>
     public bool TeamSummary { get; set; } = true;
+
+    /// <summary>Shows team news when it happens. Otherwise one summary comes every 10 minutes.</summary>
+    public bool TeamNewsAtOnce { get; set; } = true;
+
+    /// <summary>The tray's first-run guide was finished or skipped.</summary>
+    public bool SetupGuideDone { get; set; }
+
+    /// <summary>Folder that the user chose for the tray app, when it is not the default one.</summary>
+    public string? InstallFolder { get; set; }
+
+    /// <summary>Days between the tray's checks for a new version. 0 stays on the installed version.</summary>
+    public int UpdateCheckDays { get; set; } = 7;
+
+    /// <summary>Saved, so a tray that starts every morning still waits the chosen time.</summary>
+    public DateTime? LastUpdateCheckUtc { get; set; }
+
+    public bool IsUpdateCheckDue(DateTime nowUtc)
+        => UpdateCheckDays > 0
+            // A later date means that the clock of the computer was wrong.
+            && (LastUpdateCheckUtc is not { } last || last > nowUtc || (nowUtc - last).TotalDays >= UpdateCheckDays);
 
     /// <summary>Makes a server the one in use and keeps the previous one. An unknown address starts without an account.</summary>
     public void UseServer(string serverUrl)
@@ -66,6 +89,16 @@ public class CliConfig : ServerProfile
             .MaxBy(server => server.Match);
         if (owner.Match > 0)
             UseServer(owner.ServerUrl);
+    }
+
+    /// <summary>Adds the repository to the server in use and removes it from the others.</summary>
+    public void WatchRepository(string repositoryRoot)
+    {
+        var root = Path.GetFullPath(repositoryRoot);
+        foreach (var server in OtherServers)
+            server.WatchedRepositories.RemoveAll(path => path.Equals(root, StringComparison.OrdinalIgnoreCase));
+        if (!WatchedRepositories.Contains(root, StringComparer.OrdinalIgnoreCase))
+            WatchedRepositories.Add(root);
     }
 
     private static bool Contains(string root, string path)

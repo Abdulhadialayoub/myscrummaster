@@ -243,6 +243,47 @@ export interface PlanItemDto {
   updatedAtUtc: string;
 }
 
+/** A member's name in a message: where it starts, its length with the @, and who it means. */
+export interface MessageMentionDto {
+  start: number;
+  length: number;
+  emails: string[];
+}
+
+export interface ProjectMessageDto {
+  id: string;
+  projectId: string;
+  projectName: string;
+  /** Null for the team chat. */
+  planItemId?: string | null;
+  planItemTitle?: string | null;
+  authorEmail: string;
+  authorName?: string | null;
+  text: string;
+  createdAtUtc: string;
+  mentions: MessageMentionDto[];
+}
+
+export interface ProjectDiagramDto {
+  id: string;
+  projectId: string;
+  title: string;
+  /** Position in DIAGRAM_KINDS (lib/diagrams.ts). */
+  kind: number;
+  /** Mermaid text. */
+  source: string;
+  updatedAtUtc: string;
+  updatedByEmail?: string | null;
+}
+
+export interface TaskAssignedDto {
+  projectId: string;
+  projectName: string;
+  itemId: string;
+  title: string;
+  assignedBy: string;
+}
+
 export interface DownloadInfoDto {
   cliAvailable: boolean;
   cliSizeBytes: number;
@@ -269,6 +310,11 @@ export interface AdminUserSummaryDto {
 export interface CreatedUserDto {
   user: AdminUserSummaryDto;
   temporaryPassword: string;
+}
+
+/** How long commits, pull requests and task claims are kept. 0 keeps them forever. */
+export interface ActivityRetentionDto {
+  hours: number;
 }
 
 export interface AdminProjectSummaryDto {
@@ -300,6 +346,6 @@ export function toSafeHttpUrl(raw?: string | null): string | null {
   }
 }
 
-export type HubState = 'connected' | 'reconnecting' | 'disconnected';
+export type HubState = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
 
 export type NotifyFn = (message: string, tone?: 'success' | 'error' | 'info') => void;

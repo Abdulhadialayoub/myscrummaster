@@ -46,4 +46,9 @@ public class RepositoryEventRepository(MsmDbContext dbContext) : IRepositoryEven
                            && e.EventType == eventType
                            && e.ExternalId == externalId, cancellationToken);
     }
+
+    public Task<int> DeleteOlderThanAsync(DateTime cutoffUtc, CancellationToken cancellationToken = default)
+        => dbContext.RepositoryActivityEvents
+            .Where(e => e.CreatedAtUtc < cutoffUtc)
+            .ExecuteDeleteAsync(cancellationToken);
 }

@@ -6,6 +6,7 @@ import {
   ArrowRight,
   BookOpen,
   Check,
+  Github,
   GitPullRequest,
   HelpCircle,
   ListTodo,
@@ -14,8 +15,8 @@ import {
   ShieldCheck,
   Terminal,
 } from 'lucide-react';
-import { InteractiveProductDemo } from './InteractiveProductDemo';
 import { PublicLayout, type PublicPageKey } from './PublicLayout';
+import { SOURCE_URL } from '../lib/siteContent';
 import { BlurText } from './reactbits/BlurText';
 import { CountUp } from './reactbits/CountUp';
 import { SpotlightCard } from './reactbits/SpotlightCard';
@@ -31,7 +32,8 @@ interface LandingPageProps {
 
 const ENGINEERING_PILLS = [
   { label: 'Zero Source Code Transmitted', accent: true },
-  { label: '8 MCP stdio Tools', accent: false },
+  { label: 'Open Source · MIT', accent: false },
+  { label: '15 AI Agent Tools (MCP)', accent: false },
   { label: '.NET 10 + SignalR', accent: false },
   { label: 'React 19 + Vite 6', accent: false },
 ] as const;
@@ -66,11 +68,13 @@ export function LandingPage({
   onOpenAuth,
 }: LandingPageProps) {
   const rootRef = useRef<HTMLDivElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    videoRef.current?.play().catch(() => undefined);
 
     const ctx = gsap.context(() => {
       gsap.fromTo(
@@ -126,11 +130,14 @@ export function LandingPage({
     return () => ctx.revert();
   }, []);
 
-  function scrollToInteractiveDemo() {
-    const target = document.getElementById('interactive-demo');
-    if (!target) return;
+  function watchDemo() {
+    const video = videoRef.current;
+    if (!video) return;
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    target.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+    video.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
+    video.currentTime = 0;
+    // The controls stay usable when the browser does not allow it.
+    video.play().catch(() => undefined);
   }
 
   return (
@@ -186,12 +193,21 @@ export function LandingPage({
               </button>
               <button
                 type="button"
-                onClick={scrollToInteractiveDemo}
+                onClick={watchDemo}
                 className="inline-flex items-center justify-center gap-2 rounded-lg border border-white/[0.12] bg-white/[0.04] px-6 py-3 text-sm font-medium text-zinc-100 transition hover:border-white/[0.20] hover:bg-white/[0.08]"
               >
                 <Play className="h-3.5 w-3.5 text-emerald-400" />
-                Try Interactive Demo
+                Watch the Demo
               </button>
+              <a
+                href={SOURCE_URL}
+                target="_blank"
+                rel="noopener"
+                className="inline-flex items-center justify-center gap-2 rounded-lg px-4 py-3 text-sm font-medium text-zinc-300 transition hover:bg-white/[0.04] hover:text-white"
+              >
+                <Github className="h-4 w-4" />
+                View the code on GitHub
+              </a>
             </div>
 
             {/* Engineering Credibility Strip */}
@@ -217,18 +233,26 @@ export function LandingPage({
             </div>
           </div>
 
-          {/* Interactive Product Showcase */}
-          <div
-            id="interactive-demo"
-            data-hero-stagger=""
-            className="mt-12 scroll-mt-20 sm:mt-16"
-          >
+          <div data-hero-stagger="" className="mt-12 sm:mt-16">
             <div className="relative mx-auto w-full max-w-6xl rounded-[20px] border border-white/[0.07] bg-white/[0.02] p-1 sm:p-1.5">
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-x-10 top-0 z-10 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent"
               />
-              <InteractiveProductDemo />
+              <video
+                ref={videoRef}
+                src="/demo.mp4"
+                poster="/demo-poster.jpg"
+                controls
+                muted
+                loop
+                playsInline
+                preload="none"
+                width={1920}
+                height={1080}
+                aria-label="Product story with captions; turn on the sound for the voice. Two people change the same file and get a merge conflict. With MyScrumMaster, a Markdown plan becomes a board, a warning arrives before the push, AI agents follow the shared plan, changes send notifications in real time, and the whole project is on one map. It is open source on GitHub."
+                className="block h-auto w-full rounded-[15px] bg-[#09090B]"
+              />
             </div>
           </div>
         </section>
@@ -269,7 +293,7 @@ export function LandingPage({
             <SpotlightCard className="p-5 sm:p-6">
               <div className="flex items-baseline gap-1.5 tabular-nums">
                 <span className="text-2xl font-semibold tracking-tight text-zinc-100 sm:text-3xl">
-                  <CountUp value={8} />
+                  <CountUp value={15} />
                 </span>
                 <span className="text-sm font-medium text-zinc-400">tools</span>
               </div>

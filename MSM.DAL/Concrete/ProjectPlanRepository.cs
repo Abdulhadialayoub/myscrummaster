@@ -81,6 +81,9 @@ public class ProjectPlanRepository(MsmDbContext dbContext) : IProjectPlanReposit
         if (existing is null)
             return false;
 
+        await dbContext.ProjectMessages
+            .Where(m => m.ProjectId == existing.ProjectId && m.PlanItemId == id)
+            .ExecuteDeleteAsync(cancellationToken);
         dbContext.ProjectPlanItems.Remove(existing);
         await dbContext.SaveChangesAsync(cancellationToken);
         return true;

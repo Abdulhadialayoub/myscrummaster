@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
+import { HttpError } from '@microsoft/signalr';
 import { createTeamHubConnection } from '../lib/signalr';
 import {
   playActivitySound,
@@ -12,8 +13,12 @@ import type {
   HubState,
   NotifyFn,
   PlanItemDto,
+  ProjectMessageDto,
   UserProfileDto,
 } from '../lib/types';
+
+/** SignalR itself stops trying after about 40 seconds. */
+const RETRY_MS = 5000;
 
 interface LiveUpdatesOptions {
   token: string | null;
@@ -27,6 +32,12 @@ interface LiveUpdatesOptions {
   setPlanItems: Dispatch<SetStateAction<PlanItemDto[]>>;
   reloadDashboard: () => Promise<void>;
   reloadProjects: (preferredId?: string) => Promise<void>;
+  /** The server no longer accepts the session. */
+  onUnauthorized: () => void;
+  onDiagramsChanged: () => void;
+  onMessage: (message: ProjectMessageDto) => void;
+  /** True when the message is already on screen, so it needs no alert. */
+  isReading: (message: ProjectMessageDto) => boolean;
   notify: NotifyFn;
 }
 
@@ -43,6 +54,10 @@ export function useLiveUpdates({
   setPlanItems,
   reloadDashboard,
   reloadProjects,
+  onUnauthorized,
+  onDiagramsChanged,
+  onMessage,
+  isReading,
   notify,
 }: LiveUpdatesOptions): HubState {
   const [hubState, setHubState] = useState<HubState>('disconnected');
@@ -55,6 +70,14 @@ export function useLiveUpdates({
   reloadDashboardRef.current = reloadDashboard;
   const reloadProjectsRef = useRef(reloadProjects);
   reloadProjectsRef.current = reloadProjects;
+  const onUnauthorizedRef = useRef(onUnauthorized);
+  onUnauthorizedRef.current = onUnauthorized;
+  const onDiagramsChangedRef = useRef(onDiagramsChanged);
+  onDiagramsChangedRef.current = onDiagramsChanged;
+  const onMessageRef = useRef(onMessage);
+  onMessageRef.current = onMessage;
+  const isReadingRef = useRef(isReading);
+  isReadingRef.current = isReading;
   const silentRef = useRef(silent);
   silentRef.current = silent;
   const notifyRef = useRef(notify);
@@ -68,9 +91,41 @@ export function useLiveUpdates({
     }
 
     let disposed = false;
+    let lost = false;
+    let retryTimer: number | undefined;
+
+    function changeState(nextState: HubState) {
+      if (disposed) return;
+      setHubState(nextState);
+      if (nextState === 'connected' && lost) {
+        // Whatever happened meanwhile did not arrive as an event.
+        void reloadDashboardRef.current();
+        notifyRef.current('You are connected again.', 'info');
+      }
+      lost = nextState !== 'connected';
+    }
+
+    async function start() {
+      try {
+        await connection.start();
+        if (disposed) return;
+        changeState('connected');
+      } catch (err) {
+        if (disposed) return;
+        changeState('disconnected');
+        if (err instanceof HttpError && err.statusCode === 401) onUnauthorizedRef.current();
+        else retryTimer = window.setTimeout(() => void start(), RETRY_MS);
+        return;
+      }
+      await connection.invoke('JoinRepository', repo).catch(() => changeState('disconnected'));
+    }
+
+    setHubState('connecting');
     const connection = createTeamHubConnection(token, repo, {
       onStateChange: (nextState) => {
-        if (!disposed) setHubState(nextState);
+        changeState(nextState);
+        // Closed after its own attempts to reconnect.
+        if (!disposed && nextState === 'disconnected') void start();
       },
       onActivityUpdated: (updated) => {
         if (disposed) return;
@@ -124,6 +179,28 @@ export function useLiveUpdates({
           return next;
         });
       },
+      onTaskAssigned: (task) => {
+        if (disposed) return;
+        if (!silentRef.current) playNotificationSound();
+        notifyRef.current(`${task.assignedBy} gave you a task in ${task.projectName}: ${task.title}`, 'info');
+      },
+      onMessagePosted: (message) => {
+        if (disposed) return;
+        onMessageRef.current(message);
+        const myEmail = userRef.current?.email.toLowerCase();
+        const isMine = message.authorEmail.toLowerCase() === myEmail;
+        if (isMine || isReadingRef.current(message)) return;
+        if (!silentRef.current) playNotificationSound();
+        const text = message.text.length > 120 ? `${message.text.slice(0, 120)}…` : message.text;
+        const mentionsMe = message.mentions.some((m) => m.emails.some((email) => email.toLowerCase() === myEmail));
+        notifyRef.current(
+          `${message.authorName || message.authorEmail} ${mentionsMe ? 'mentioned you in' : 'in'} ${message.planItemTitle || message.projectName}: ${text}`,
+          'info'
+        );
+      },
+      onDiagramsChanged: () => {
+        if (!disposed) onDiagramsChangedRef.current();
+      },
       onMemberJoined: (memberEvent) => {
         if (disposed) return;
         const currentUser = userRef.current;
@@ -138,19 +215,11 @@ export function useLiveUpdates({
       },
     });
 
-    connection
-      .start()
-      .then(async () => {
-        if (disposed) return;
-        setHubState('connected');
-        await connection.invoke('JoinRepository', repo);
-      })
-      .catch(() => {
-        if (!disposed) setHubState('disconnected');
-      });
+    void start();
 
     return () => {
       disposed = true;
+      window.clearTimeout(retryTimer);
       void connection.stop();
     };
   }, [token, user?.id, repositoryName, enabled]);

@@ -11,9 +11,12 @@ public class MsmDbContext(DbContextOptions<MsmDbContext> options) : DbContext(op
     public DbSet<ProjectEntity> Projects => Set<ProjectEntity>();
     public DbSet<ProjectMemberEntity> ProjectMembers => Set<ProjectMemberEntity>();
     public DbSet<ProjectPlanItemEntity> ProjectPlanItems => Set<ProjectPlanItemEntity>();
+    public DbSet<ProjectDiagramEntity> ProjectDiagrams => Set<ProjectDiagramEntity>();
+    public DbSet<ProjectMessageEntity> ProjectMessages => Set<ProjectMessageEntity>();
     public DbSet<RepositoryActivityEventEntity> RepositoryActivityEvents => Set<RepositoryActivityEventEntity>();
     public DbSet<TaskClaimEntity> TaskClaims => Set<TaskClaimEntity>();
     public DbSet<ArchitecturalMemoryEntity> ArchitecturalMemories => Set<ArchitecturalMemoryEntity>();
+    public DbSet<SystemSettingsEntity> SystemSettings => Set<SystemSettingsEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -109,6 +112,27 @@ public class MsmDbContext(DbContextOptions<MsmDbContext> options) : DbContext(op
             entity.HasIndex(e => e.RepositoryName);
         });
 
+        modelBuilder.Entity<ProjectDiagramEntity>(entity =>
+        {
+            entity.ToTable("project_diagrams");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Title).HasMaxLength(120).IsRequired();
+            entity.Property(e => e.Source).HasMaxLength(10000).IsRequired();
+            entity.Property(e => e.UpdatedByEmail).HasMaxLength(320);
+            entity.HasIndex(e => new { e.ProjectId, e.Title }).IsUnique();
+        });
+
+        modelBuilder.Entity<ProjectMessageEntity>(entity =>
+        {
+            entity.ToTable("project_messages");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.AuthorEmail).HasMaxLength(320).IsRequired();
+            entity.Property(e => e.AuthorName).HasMaxLength(200);
+            // The encrypted form of 2000 characters.
+            entity.Property(e => e.Text).HasMaxLength(8100).IsRequired();
+            entity.HasIndex(e => new { e.ProjectId, e.PlanItemId, e.CreatedAtUtc });
+        });
+
         modelBuilder.Entity<RepositoryActivityEventEntity>(entity =>
         {
             entity.ToTable("repository_activity_events");
@@ -150,6 +174,13 @@ public class MsmDbContext(DbContextOptions<MsmDbContext> options) : DbContext(op
             entity.Property(e => e.SourceReference).HasMaxLength(300);
             entity.Property(e => e.Embedding).HasColumnType("vector(1536)");
             entity.HasIndex(e => e.RepositoryName);
+        });
+
+        modelBuilder.Entity<SystemSettingsEntity>(entity =>
+        {
+            entity.ToTable("system_settings");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
         });
     }
 }

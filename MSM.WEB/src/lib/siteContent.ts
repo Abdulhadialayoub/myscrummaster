@@ -1,5 +1,7 @@
 /** Text shared by the pages and by the files that search engines and AI assistants read. Used at build time, so no browser APIs here. */
 
+export const SOURCE_URL = 'https://github.com/Abdulhadialayoub/myscrummaster';
+
 export type HelpCategory =
   | 'All'
   | 'Setup & CLI'
@@ -21,6 +23,11 @@ export const FAQ_ITEMS: FaqItem[] = [
     question: 'What is MyScrumMaster?',
     answer:
       'MyScrumMaster (MSM) is a shared project plan and live activity view for teams that code with AI agents. Before anyone starts a task, it shows whether a teammate, or a teammate’s agent, is already working on the same files.',
+  },
+  {
+    category: 'Team & Projects',
+    question: 'Is MyScrumMaster open source?',
+    answer: `Yes, under the MIT license. The website, server, command line tool, and tray app are in one repository, so you can read the code and run your own server: ${SOURCE_URL}`,
   },
   {
     category: 'AI Agents & MCP',
@@ -64,14 +71,68 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: 'Setup & CLI',
     question: 'Why is the Windows System Tray (msm-tray.exe) icon amber?',
     answer:
-      'Amber means you are not signed in or the server is unreachable. The first line of the right-click menu says which. Choose "Sign In..." there, click "Sign in with browser", and approve on the website.',
-    tip: 'msm login --server https://your-domain.com --token msm_pat_...',
+      'Amber means you are not signed in or the server is unreachable. The first line of the tray menu says which. Choose "Sign In..." there, click "Sign in with browser", and approve on the website.',
+    tip: 'msm login --server https://your-domain.com',
   },
   {
     category: 'AI Agents & MCP',
     question: 'Do I have to fill out the Overlap & Tasks panel manually?',
     answer:
-      'No. In normal day-to-day work, you simply prompt your IDE’s AI agent; the agent calls msm_check_overlap and msm_claim_task automatically before coding. The UI forms are only for testing or quick manual announcements.',
+      'No. In normal day-to-day work, you simply prompt your IDE’s AI agent; the agent calls msm_start_task before coding, which checks for conflicts and tells the team. The UI forms are only for testing or quick manual announcements.',
+  },
+  {
+    category: 'Team & Projects',
+    question: 'What is the difference between the Project Plan and the Project Map?',
+    answer:
+      'They show the same tasks. The Project Plan is the board where you add, assign, and move them. The Project Map shows them as a tree of milestones and sections, with progress and who is working where, plus diagrams of how the product works.',
+  },
+  {
+    category: 'Team & Projects',
+    question: 'My Project Map is empty. How do I fill it?',
+    answer:
+      'The map is drawn from the plan, so add tasks first: choose Import Markdown on the Project Plan page, or ask your AI agent to send plan.md to MSM. Tasks without a milestone appear under "No milestone".',
+  },
+  {
+    category: 'Team & Projects',
+    question: 'Why does a step in my diagram not change its color?',
+    answer:
+      'The label must be the exact title of a plan task. Capital letters and spaces do not matter, but every word does. A task in To Do keeps the normal color, and In Progress, In Review, and Done change it.',
+  },
+  {
+    category: 'Team & Projects',
+    question: 'My teammate does not see the project. What should I check?',
+    answer:
+      'Only members see a project. Open Projects & Team, copy the invite code, and send it to them. They sign in, choose to join a project, and enter the code. Also check that you both use the same server address.',
+  },
+  {
+    category: 'AI Agents & MCP',
+    question: 'Why did my AI agent stop and ask me before it started a task?',
+    answer:
+      'A teammate, or their agent, is already changing the same files or doing similar work. The agent tells you who it is. Talk to them, choose another task, or tell the agent to continue anyway.',
+  },
+  {
+    category: 'Setup & CLI',
+    question: 'What happens when I sign out of the tray app?',
+    answer:
+      'The access token is removed from your computer and from the server, and the repository list on this computer is cleared, so the next account starts empty. msm and your AI tools use the same token, so they are signed out too. Your repositories, tasks, and projects do not change.',
+  },
+  {
+    category: 'Setup & CLI',
+    question: 'Windows shows a warning when I open msm-tray.exe. Is that normal?',
+    answer:
+      'Yes. The app has no paid code signature yet, so Windows does not know its publisher. Download it only from the CLI & Tray page of your own server, then choose More info > Run anyway.',
+  },
+  {
+    category: 'Setup & CLI',
+    question: 'How do I update the tray app?',
+    answer:
+      'It looks for a new version on your server once a week and sends a notification. Click it to update, or choose Updates > Check Now in the menu. The server needs https. You can change how often it checks in the same menu.',
+  },
+  {
+    category: 'Setup & CLI',
+    question: 'I do not get Windows notifications. What should I check?',
+    answer:
+      'Turn off Do Not Disturb in Windows, and check under Settings > System > Notifications that they are on. The first line of the tray menu must say Connected. Team news appears only when a teammate did something, and you choose under Notifications in the menu how often.',
   },
   {
     category: 'Server & DB',
@@ -95,7 +156,7 @@ export const SITE_PAGES: Record<SitePage, { path: string; title: string; descrip
       'Conflict alerts: a warning while the change is still local, not at merge time.',
       'Project Plan and Project Map: milestones, sections, and tasks, imported from plan.md or edited on the board.',
       'AI agent tools (MCP): agents check for conflicts, claim a task, and update the plan themselves.',
-      'Windows tray app: conflict alerts, a team summary every 10 minutes, and your open tasks without opening the browser.',
+      'Windows tray app: conflict alerts, live team news, and your open tasks without opening the browser.',
       'Privacy: only file paths, branch names, line counts, and symbol names reach the server. Source code never does.',
     ],
   },
@@ -117,8 +178,9 @@ export const SITE_PAGES: Record<SitePage, { path: string; title: string; descrip
     description:
       'How to connect a repository and an AI agent to MyScrumMaster, what data leaves your computer, and the msm command and MCP tools.',
     points: [
-      'Quick start: install msm, sign in with a personal access token, and run msm setup in your repository.',
+      'Quick start: install msm and run msm setup in your repository. It signs you in and creates the project.',
       'Read-only Git: MSM never commits, pushes, or changes files in your repository.',
+      'Guides for the Project Plan, the Project Map and its diagrams, the team chat, and the Windows tray app.',
       'MCP tools let an agent check for overlap, claim a task, and update the shared plan.',
       'The server runs on .NET with PostgreSQL and can be self-hosted.',
     ],

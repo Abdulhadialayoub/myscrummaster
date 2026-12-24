@@ -12,10 +12,13 @@ public static class AgentRulesGenerator
 
         This repository uses MyScrumMaster (MSM) through the `msm` MCP server so developers and AI agents do not duplicate work.
 
-        1. **Plan**: Call `msm_get_plan` to see open tasks. When asked to plan, write `plan.md` (`## Milestone: Name`, `### Section`, `- [ ] Task`), get the developer's approval, then call `msm_sync_plan`. For one extra task, call `msm_add_plan_item`. If this repository has no MSM project, offer to create it with `msm_create_project`.
+        1. **Plan**: Call `msm_get_plan` to see open tasks, and `msm_get_messages` with a task's id to read its notes. When asked to plan, write `plan.md` (`## Milestone: Name`, `### Section`, `- [ ] Task`), get the developer's approval, then call `msm_sync_plan`. For one extra task, call `msm_add_plan_item`. If this repository has no MSM project, offer to create it with `msm_create_project`.
         2. **Start**: Before editing code, call `msm_start_task` with the plan item id, or a short task description, plus the files you expect to change.
         3. **Stop on conflict**: If it returns `started: false`, or any result carries a `TEAM ALERT`, tell the developer before editing those files.
         4. **Finish**: Call `msm_update_plan_item` with `InReview` or `Done`.
+        5. **Messages**: Call `msm_post_message` only when the developer asked for it. Never put source code, passwords, or tokens in tasks or messages.
+
+        The MCP server describes every tool and when to use it. If the `msm` tools are missing, ask the developer to run `msm setup` in this folder and restart the AI tool.
         """;
 
     private static readonly string Block = $"{BlockStart}\n{Workflow.ReplaceLineEndings("\n").Trim()}\n{BlockEnd}\n";

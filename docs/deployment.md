@@ -123,13 +123,11 @@ server {
 
 Once the central server is running, each developer completes a one-time setup:
 
-1. Generate a personal access token (`msm_pat_...`) from Dashboard → **CLI & Tokens (PAT)**.
-2. Add `artifacts/msm-cli/msm.exe` (or the published macOS/Linux `msm` binary) to `PATH`.
-3. Authenticate with the central server and auto-configure your IDE in one command:
+1. Add `artifacts/msm-cli/msm.exe` (or the published macOS/Linux `msm` binary) to `PATH`.
+2. Sign in with the browser, connect the project, and configure the AI tools in one command:
 
 ```powershell
-msm login --server https://msm.company.com --token msm_pat_...
-msm setup --ide all --repo C:\projects\CompanyRepo
+msm setup --ide all --repo C:\projects\CompanyRepo --server https://msm.company.com
 ```
 
 Supported IDE flags: `--ide antigravity`, `--ide cursor`, `--ide claude`, `--ide codex`, `--ide opencode`, `--ide all`.
@@ -173,13 +171,14 @@ Redis is not needed: with one server the app keeps live activity in memory. It s
    | Name | Value |
    |---|---|
    | `ConnectionStrings__Postgres` | `Host=...;Port=5432;Database=...;Username=...;Password=...` (a `postgres://` link does not work) |
-   | `Msm__JwtSigningKey` | A random secret of at least 32 characters. Changing it later signs everyone out and breaks stored 2FA and Azure DevOps secrets |
+   | `Msm__JwtSigningKey` | A random secret of at least 32 characters. Changing it later signs everyone out and breaks stored 2FA and Azure DevOps secrets, and makes older chat messages and task notes unreadable |
    | `Msm__AutoMigrate` | `true` (creates and updates the tables at startup) |
+   | `Msm__ActivityRetentionHours` | Optional: how long commits, pull requests, and task claims are kept. Default `24`; `0` keeps them forever. A Super Admin can change it under **System Admin**, and that value then wins |
    | `Msm__PublicUrl` | The site address, e.g. `https://msm.example.com` |
    | `Msm__WebhookSecret` | Optional: a random secret, only for Azure DevOps service hooks. Everything else works without it |
    | `Msm__ForceHttpsRedirection` | `true`, but only after HTTPS works |
 
-4. Upload the contents of `iis.zip` to the website folder and restart the website. Or use **Publish** in Visual Studio with the host's publish profile; it sends the same files. Run step 1 first when `msm` or `msm-tray` changed.
+4. Upload the contents of `iis.zip` to the website folder and restart the website. Or use **Publish** in Visual Studio with the host's publish profile; it builds and sends the same files. Either way, the tray apps of your team then offer the new version by themselves, within a week by default. **Updates > Check Now** in the tray menu gets it at once.
 5. Turn on HTTPS **before anyone signs in**. Some hosts only turn it on when you ask their support.
 6. Open `/health/ready`, then sign in with the administrator from section 3. Without one, **the first account to sign up becomes Admin**.
 

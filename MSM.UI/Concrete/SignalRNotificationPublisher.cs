@@ -36,4 +36,14 @@ public class SignalRNotificationPublisher(IHubContext<TeamHub> hubContext) : ITe
         var group = TeamHub.NormalizeGroupName(memberEvent.RepositoryName);
         return hubContext.Clients.Group(group).SendAsync("MemberJoined", memberEvent, cancellationToken);
     }
+
+    public Task PublishTaskAssignedAsync(TaskAssignedDto assignment, Guid assigneeId, CancellationToken cancellationToken = default)
+        => hubContext.Clients.User(assigneeId.ToString()).SendAsync("TaskAssigned", assignment, cancellationToken);
+
+    // Sent to the members themselves: the repository group can still hold people who were removed, and Super Admins.
+    public Task PublishMessagePostedAsync(ProjectMessageDto message, IReadOnlyCollection<Guid> readerIds, CancellationToken cancellationToken = default)
+        => hubContext.Clients.Users(readerIds.Select(id => id.ToString())).SendAsync("MessagePosted", message, cancellationToken);
+
+    public Task PublishDiagramsChangedAsync(Guid projectId, string repositoryName, CancellationToken cancellationToken = default)
+        => hubContext.Clients.Group(TeamHub.NormalizeGroupName(repositoryName)).SendAsync("DiagramsChanged", projectId, cancellationToken);
 }
