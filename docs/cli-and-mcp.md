@@ -2,7 +2,7 @@
 
 ## Install
 
-Download `msm` and `msm-tray` from the **CLI & Tray** page of your server. To run the CLI from source instead, replace `msm` with `dotnet run --project MSM.CLI --` in the commands below.
+Download the Windows app (`msm-tray`) from the **CLI & Tray** page of your server; it gets `msm` for your AI tools by itself. If you only want the terminal, download `msm` from the same page. To run the CLI from source instead, replace `msm` with `dotnet run --project MSM.CLI --` in the commands below.
 
 ## Connect a Repository
 

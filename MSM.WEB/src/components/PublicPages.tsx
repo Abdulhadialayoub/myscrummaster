@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { DocsContent } from './DocsPage';
 import { DownloadsAndSetupPanel } from './DownloadsAndSetupPanel';
 import { HelpContent } from './HelpPage';
@@ -14,15 +13,10 @@ interface PublicPagesProps {
   onOpenAuth: () => void;
 }
 
-const PAGE_INTRO: Record<ContentPageKey, { title: string; description: ReactNode }> = {
+const PAGE_INTRO: Record<ContentPageKey, { title: string; description: string }> = {
   download: {
-    title: 'CLI, Windows System Tray & IDE Setup',
-    description: (
-      <>
-        Install <code className="font-mono text-zinc-200">msm.exe</code>{' '}
-        and the system tray companion <code className="font-mono text-zinc-200">msm-tray.exe</code> in a single command—no .NET SDK required.
-      </>
-    ),
+    title: 'Download & Setup',
+    description: 'Download one Windows app. It helps you sign in, add your project, and connect your AI tools.',
   },
   docs: {
     title: 'Documentation & Architecture Guide',
