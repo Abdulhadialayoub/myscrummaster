@@ -40,6 +40,17 @@ public class CliConfig : ServerProfile
     /// <summary>Whether the tray shows a summary of the team's work every 10 minutes.</summary>
     public bool TeamSummary { get; set; } = true;
 
+    /// <summary>Days between the tray's checks for a new version. 0 stays on the installed version.</summary>
+    public int UpdateCheckDays { get; set; } = 7;
+
+    /// <summary>Saved, so a tray that starts every morning still waits the chosen time.</summary>
+    public DateTime? LastUpdateCheckUtc { get; set; }
+
+    public bool IsUpdateCheckDue(DateTime nowUtc)
+        => UpdateCheckDays > 0
+            // A later date means that the clock of the computer was wrong.
+            && (LastUpdateCheckUtc is not { } last || last > nowUtc || (nowUtc - last).TotalDays >= UpdateCheckDays);
+
     /// <summary>Makes a server the one in use and keeps the previous one. An unknown address starts without an account.</summary>
     public void UseServer(string serverUrl)
     {

@@ -45,6 +45,21 @@ public class CliConfigTests
         Assert.False(config.HasCredentials());
     }
 
+    [Theory]
+    [InlineData(7, null, true)]
+    [InlineData(7, 6, false)]
+    [InlineData(7, 7, true)]
+    [InlineData(1, 1, true)]
+    [InlineData(7, -5, true)]
+    [InlineData(0, null, false)]
+    [InlineData(0, 400, false)]
+    public void UpdateCheck_FollowsTheChosenSchedule(int everyDays, int? daysSinceLast, bool isDue)
+    {
+        var now = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var config = new CliConfig { UpdateCheckDays = everyDays, LastUpdateCheckUtc = daysSinceLast is { } days ? now.AddDays(-days) : null };
+        Assert.Equal(isDue, config.IsUpdateCheckDue(now));
+    }
+
     [Fact]
     public void Secrets_AreEncryptedOnWindows_AndOldPlainFilesStillLoad()
     {

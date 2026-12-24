@@ -130,7 +130,7 @@ Choose **Team Chat** in the tray menu, or click a message notification. A small 
 | :--- | :--- |
 | Someone gave you a task, with the project, person, and task | At once |
 | A message in the team chat or a note on a task, in any of your projects. When someone writes `@` and your full name or email, the title says that they mentioned you | At once |
-| A new version of the app is ready on your server | Within an hour |
+| A new version of the app is ready on your server | Once a week, or as often as you chose under **Updates** |
 | Someone is editing the same file as you, with the project, person, and file | At once |
 | News from a project: who started working, and who added, moved, or finished which tasks | One summary every 10 minutes, only if something happened. Your own changes are left out |
 | Your sign-in is about to end | 3 days and 1 day before the token expires |
@@ -140,7 +140,9 @@ Click a sign-in notification to sign in again. Turn the summary off with **Team 
 
 ### Updates
 
-The tray app asks your server for a new version when it starts and then every hour. When there is one, it sends a notification: click it, or choose **Update and Restart** in the menu. The app downloads the new version, checks it, and restarts by itself. `msm.exe` in the same folder is updated too; restart your AI tools so that they use it. Nothing is installed until you click.
+The tray app asks your server for a new version once a week. When there is one, it sends a notification: click it to update, or choose **Updates > Check Now** in the menu at any time. The app downloads the new version, checks it, and restarts by itself. `msm.exe` in the same folder is updated too; restart your AI tools so that they use it. Nothing is installed until you click.
+
+The **Updates** menu changes how often it checks: every day, every week, or every month. **Stay on This Version** stops the checks. This is not recommended: you get no security fixes, and the app can stop working when the server changes.
 
 Updates need a server with `https`. The app always takes the version of the server that is selected.
 

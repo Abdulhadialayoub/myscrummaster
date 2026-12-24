@@ -18,7 +18,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private const int MaxMenuItems = 15;
     private static readonly TimeSpan LiveInterval = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(15);
-    private static readonly TimeSpan UpdateCheckInterval = TimeSpan.FromHours(1);
+    private static readonly TimeSpan UpdateRetryInterval = TimeSpan.FromHours(1);
     private static readonly TimeSpan SummaryInterval = TimeSpan.FromMinutes(10);
 
     private readonly NotifyIcon _notifyIcon;
@@ -29,7 +29,15 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private readonly ToolStripMenuItem _repositoriesItem = new("Repositories");
     private readonly ToolStripMenuItem _serversItem = new("Servers");
     private readonly ToolStripMenuItem _signInItem = new("Sign In...");
-    private readonly ToolStripMenuItem _updateItem = new("Check for Updates");
+    private readonly ToolStripMenuItem _updatesItem = new("Updates");
+    private readonly ToolStripMenuItem _updateItem = new("Check Now");
+    private readonly (int Days, ToolStripMenuItem Item)[] _updateSchedule =
+    [
+        (1, new("Check Every Day")),
+        (7, new("Check Every Week")),
+        (30, new("Check Every Month")),
+        (0, new("Stay on This Version..."))
+    ];
     private readonly ToolStripMenuItem _signOutItem = new("Sign Out...");
     private readonly ToolStripMenuItem _soundItem = new("Sound Alerts") { Checked = true, CheckOnClick = true };
     private readonly ToolStripMenuItem _summaryItem = new("Team Summary Every 10 Minutes");
@@ -56,7 +64,6 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private bool _dialogOpen;
     private bool _isDisposed;
     private bool _isUpdating;
-    private string? _offeredUpdate;
 
     /// <summary>An update was installed; the app must start again.</summary>
     public bool RestartRequested { get; private set; }
@@ -89,7 +96,10 @@ internal sealed class TrayApplicationContext : ApplicationContext
     {
         _signInItem.Click += (_, _) => SignIn();
         _signOutItem.Click += async (_, _) => await SignOutAsync();
-        _updateItem.Click += async (_, _) => await UpdateAppAsync();
+        _updateItem.Click += async (_, _) => await UpdateAppAsync(ask: true);
+        _updatesItem.DropDownItems.AddRange([_updateItem, new ToolStripSeparator(), .. _updateSchedule.Select(s => s.Item)]);
+        foreach (var (days, item) in _updateSchedule)
+            item.Click += (_, _) => SetUpdateSchedule(days);
         _summaryItem.Click += (_, _) => UpdateConfig(config => config.TeamSummary = !config.TeamSummary);
         _contextMenu.Items.AddRange(
         [
@@ -107,7 +117,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             _soundItem,
             _summaryItem,
             new ToolStripSeparator(),
-            _updateItem,
+            _updatesItem,
             _signOutItem,
             new ToolStripMenuItem("Exit", null, (_, _) => ExitApplication())
         ]);
@@ -341,27 +351,39 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
     private static AppUpdater CreateUpdater(HttpClient http) => new(http, AppContext.BaseDirectory);
 
-    /// <summary>Tells once about each new version. Nothing is installed until the user clicks.</summary>
+    private void SetUpdateSchedule(int days)
+        => ShowDialogOnce(() =>
+        {
+            if (days == 0 && MessageBox.Show(
+                "Stay on this version and stop checking for new ones?\n\nThis is not recommended. You will not get security fixes, and the app can stop working when your server changes. You can still use Updates > Check Now at any time.",
+                "MyScrumMaster", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+            {
+                return;
+            }
+
+            UpdateConfig(config => config.UpdateCheckDays = days);
+        });
+
+    /// <summary>Checks as often as the user chose. Nothing is installed until the user clicks.</summary>
     private async Task OfferUpdateAsync(Session session)
     {
-        if (session.NextUpdateCheckUtc > DateTime.UtcNow)
+        var now = DateTime.UtcNow;
+        if (!_config.IsUpdateCheckDue(now) || session.NextUpdateCheckUtc > now)
             return;
-        session.NextUpdateCheckUtc = DateTime.UtcNow + UpdateCheckInterval;
+        session.NextUpdateCheckUtc = now + UpdateRetryInterval;
 
         try
         {
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
             var apps = await CreateUpdater(http).FindAsync(_config.ServerUrl, _shutdown.Token);
-            var version = string.Join(' ', apps.Select(a => a.Sha256));
             if (session != _session)
                 return;
 
-            _updateItem.Text = apps.Count > 0 ? "Update and Restart" : "Check for Updates";
-            if (apps.Count == 0 || version == _offeredUpdate)
-                return;
-
-            _offeredUpdate = version;
-            Notify("A new version is ready", "Click here to update. The app restarts by itself.", ToolTipIcon.Info, () => _ = UpdateAppAsync());
+            var config = CliConfigStore.Load();
+            config.LastUpdateCheckUtc = now;
+            CliConfigStore.Save(config);
+            if (apps.Count > 0)
+                Notify("A new version is ready", "Click here to update. The app restarts by itself.", ToolTipIcon.Info, () => _ = UpdateAppAsync(ask: false));
         }
         catch (Exception ex) when (IsUpdateError(ex) && !_shutdown.IsCancellationRequested)
         {
@@ -369,7 +391,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
     }
 
-    private async Task UpdateAppAsync()
+    private async Task UpdateAppAsync(bool ask)
     {
         if (_isUpdating)
             return;
@@ -398,6 +420,13 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 return;
             }
 
+            if (ask && MessageBox.Show(
+                "A new version is ready. Update now? The app restarts by itself.",
+                "MyScrumMaster", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+            {
+                return;
+            }
+
             _updateItem.Text = "Downloading the Update...";
             await updater.InstallAsync(apps, limit.Token);
             RestartRequested = true;
@@ -412,7 +441,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         {
             _isUpdating = false;
             _updateItem.Enabled = true;
-            _updateItem.Text = "Check for Updates";
+            _updateItem.Text = "Check Now";
         }
     }
 
@@ -534,6 +563,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _signOutItem.Visible = _config.HasCredentials();
         _signInItem.Text = rejected ? "Sign In Again..." : "Sign In...";
         _summaryItem.Checked = _config.TeamSummary;
+        foreach (var (days, item) in _updateSchedule)
+            item.Checked = days == _config.UpdateCheckDays;
 
         _tasksItem.Text = $"My Tasks ({_myTasks.Count})";
         FillMenu(_tasksItem, "No open tasks assigned to you", _myTasks.Select(task =>
