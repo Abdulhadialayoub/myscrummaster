@@ -12,7 +12,8 @@ public sealed class RepoWatcherService(
     IGitInspector gitInspector,
     IMsmApiClient apiClient,
     TextWriter? logWriter = null,
-    TimeProvider? timeProvider = null)
+    TimeProvider? timeProvider = null,
+    Func<AgentWorkDto>? getAgent = null)
 {
     private const int MaxHeartbeatFiles = 500;
     private static readonly string[] IgnoredSegments =
@@ -94,7 +95,8 @@ public sealed class RepoWatcherService(
                 context.RepositoryName,
                 context.Branch,
                 cappedFiles,
-                _timeProvider.GetUtcNow().UtcDateTime);
+                _timeProvider.GetUtcNow().UtcDateTime,
+                getAgent?.Invoke());
 
             await apiClient.SendHeartbeatAsync(heartbeat, cancellationToken);
 

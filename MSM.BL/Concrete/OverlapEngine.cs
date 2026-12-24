@@ -43,7 +43,10 @@ public class OverlapEngine(IActiveWorkStore activeWorkStore) : IOverlapEngine
         foreach (var dev in teamActivity)
         {
             if (string.Equals(dev.DeveloperEmail, requesterEmail, StringComparison.OrdinalIgnoreCase))
+            {
+                matches.AddRange(FindOwnAgents(dev, request, plannedFiles));
                 continue;
+            }
 
             var match = EvaluateDeveloper(dev, plannedFiles, plannedStems, plannedFolders, queryTokens);
             if (match is not null)
@@ -61,6 +64,28 @@ public class OverlapEngine(IActiveWorkStore activeWorkStore) : IOverlapEngine
         var recommendation = BuildRecommendation(matches);
 
         return new OverlapCheckResponseDto(hasOverlap, overallStatus, matches, recommendation);
+    }
+
+    /// <summary>
+    /// Other agents of the same person on the same task or files. Compares announced files only:
+    /// agents in one folder all report the same modified files.
+    /// </summary>
+    private static IEnumerable<OverlapMatchDto> FindOwnAgents(
+        DeveloperActivitySummaryDto dev, OverlapCheckRequestDto request, List<string> plannedFiles)
+    {
+        if (request.AgentId is null)
+            yield break;
+
+        foreach (var agent in (dev.Agents ?? []).Where(a => a.Id != request.AgentId))
+        {
+            var files = plannedFiles.Intersect(agent.Files, StringComparer.OrdinalIgnoreCase).ToList();
+            if (files.Count == 0 && !agent.Tasks.Contains(request.TaskDescription, StringComparer.OrdinalIgnoreCase))
+                continue;
+
+            yield return new OverlapMatchDto(
+                dev.DeveloperEmail, dev.DeveloperName, dev.ActiveBranch, ActivityStatus.Active, OverlapStatus.DirectConflict,
+                0.95, files, string.Join(", ", agent.Tasks), dev.LastHeartbeatUtc, agent.Name);
+        }
     }
 
     private static OverlapMatchDto? EvaluateDeveloper(
@@ -192,6 +217,12 @@ public class OverlapEngine(IActiveWorkStore activeWorkStore) : IOverlapEngine
             return "No active or conflicting team work found. Safe to proceed.";
 
         var top = matches[0];
+        if (top.OwnAgentName is not null)
+        {
+            var shared = top.MatchedFiles.Count == 0 ? "the same task" : $"the same files ({string.Join(", ", top.MatchedFiles)})";
+            return $"WARNING: Another agent of the same developer, {top.OwnAgentName}, is working on {shared}: \"{top.ActiveTaskSummary}\". Wait until it finishes, or choose another task.";
+        }
+
         var devLabel = string.IsNullOrWhiteSpace(top.DeveloperName)
             ? top.DeveloperEmail
             : $"{top.DeveloperName} ({top.DeveloperEmail})";

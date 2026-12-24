@@ -74,6 +74,7 @@ export function findWorkers(
     (dev) =>
       normalizeActivityStatus(dev.status) !== 'Stale' &&
       (dev.claimedTaskSummary?.trim() === item.title ||
+        dev.agents?.some((agent) => agent.tasks.includes(item.title)) ||
         dev.modifiedFiles.some((file) => {
           const path = normalize(file.relativePath);
           return targets.some((target) => path === target || path.endsWith(`/${target}`));

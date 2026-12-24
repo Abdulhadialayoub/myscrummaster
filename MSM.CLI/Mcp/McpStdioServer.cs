@@ -17,7 +17,8 @@ public class McpStdioServer(
     IMsmApiClient apiClient,
     TextReader? input = null,
     TextWriter? output = null,
-    TextWriter? error = null)
+    TextWriter? error = null,
+    Func<CancellationToken, Task>? announceWork = null)
 {
     private static readonly JsonSerializerOptions WireJsonOptions = new(JsonSerializerDefaults.Web)
     {
@@ -39,7 +40,7 @@ public class McpStdioServer(
         MSM (MyScrumMaster) is this team's shared plan, chat, and live work status. Use its tools in this order:
         1. LOOK: msm_get_plan lists open tasks. msm_get_plan with item_id gives one task in full, and msm_get_messages with item_id gives its notes.
         2. START: call msm_start_task before you edit any file. If it returns started=false, stop and tell the developer.
-        3. WORK: any result can end with a TEAM ALERT, which means a teammate is changing your files. Stop and tell the developer.
+        3. WORK: any result can end with a TEAM ALERT, which means a teammate, or another agent of your developer, is changing your files. Stop and tell the developer.
         4. FINISH: call msm_update_plan_item with status InReview or Done.
         To draw how something works (use case, sequence, flow, data, states), call msm_save_diagram; msm_get_diagrams reads the existing ones.
         To plan: write plan.md, get the developer's approval, then call msm_sync_plan. For one task, call msm_add_plan_item.
@@ -52,7 +53,19 @@ public class McpStdioServer(
     private static readonly string[] DiagramKindNames = Enum.GetNames<DiagramKind>();
     private static readonly string[] PriorityNames = ["Low", "Medium", "High", "Critical"];
 
-    private List<string> _startedFiles = [];
+    private sealed record StartedTask(Guid? ItemId, string Title, List<string> Files);
+
+    private readonly string _agentId = Guid.NewGuid().ToString("N");
+    private string _agentName = "AI agent";
+    // More than one when subagents share this server.
+    private List<StartedTask> _started = [];
+
+    /// <summary>This agent and its open tasks. Every AI tool window runs its own server, so each one is its own agent.</summary>
+    public AgentWorkDto Agent => new(
+        _agentId,
+        _agentName,
+        _started.Select(t => t.Title).Take(100).ToList(),
+        _started.SelectMany(t => t.Files).Distinct(StringComparer.OrdinalIgnoreCase).Take(100).ToList());
 
     private readonly TextReader _input = input ?? Console.In;
     private readonly TextWriter _output = output ?? Console.Out;
@@ -99,6 +112,25 @@ public class McpStdioServer(
                 await _output.FlushAsync(cancellationToken);
             }
         }
+
+        // The AI tool was closed: its tasks no longer block the developer's other agents.
+        if (_started.Count > 0)
+            await SetStartedAsync([], cancellationToken);
+    }
+
+    private async Task SetStartedAsync(List<StartedTask> started, CancellationToken cancellationToken)
+    {
+        _started = started;
+        if (announceWork is not null)
+            await announceWork(cancellationToken);
+    }
+
+    private void ReadAgentName(JsonElement parameters)
+    {
+        if (parameters.ValueKind != JsonValueKind.Object || !parameters.TryGetProperty("clientInfo", out var client))
+            return;
+        if ((GetOptionalString(client, "title") ?? GetOptionalString(client, "name")) is { } name)
+            _agentName = name.Length <= 100 ? name : name[..100];
     }
 
     public async Task<string?> HandleMessageAsync(JsonElement message, CancellationToken cancellationToken = default)
@@ -122,6 +154,9 @@ public class McpStdioServer(
             // Notifications (e.g. notifications/initialized) do not receive a JSON-RPC response.
             return null;
         }
+
+        if (method == "initialize")
+            ReadAgentName(parameters);
 
         try
         {
@@ -253,7 +288,7 @@ public class McpStdioServer(
             new
             {
                 name = "msm_start_task",
-                description = "CALL THIS BEFORE EDITING ANY FILE. Checks for conflicts, tells the team, and moves the task to InProgress. Returns started=false and changes nothing when a teammate is on the same files or owns the task: then stop and tell the developer.",
+                description = "CALL THIS BEFORE EDITING ANY FILE. Checks for conflicts, tells the team, and moves the task to InProgress. Returns started=false and changes nothing when a teammate, or another agent of the same developer, is on the same files or the task: then stop and tell the developer.",
                 annotations = new { title = "Start a task", readOnlyHint = false, destructiveHint = false },
                 inputSchema = new
                 {
@@ -457,7 +492,8 @@ public class McpStdioServer(
                         repoName,
                         repoContext.Branch,
                         GetRequiredString(args, "task_description"),
-                        GetOptionalStringList(args, "planned_files")),
+                        GetOptionalStringList(args, "planned_files"),
+                        Agent.Id),
                     cancellationToken)),
 
                 "msm_claim_task" => await ClaimTaskAsync(
@@ -572,12 +608,15 @@ public class McpStdioServer(
             .ToList();
 
         var overlap = await apiClient.CheckOverlapAsync(
-            new OverlapCheckRequestDto(developerEmail, repo.RepositoryName, repo.Branch, summary, files),
+            new OverlapCheckRequestDto(developerEmail, repo.RepositoryName, repo.Branch, summary, files, Agent.Id),
             cancellationToken);
 
         var reasons = new List<string>();
         if (overlap.Status == OverlapStatus.DirectConflict)
             reasons.Add(overlap.Recommendation);
+        reasons.AddRange(_started
+            .Where(t => t.ItemId is not null && t.ItemId != item?.Id && t.Files.Intersect(files, StringComparer.OrdinalIgnoreCase).Any())
+            .Select(t => $"\"{t.Title}\" was started in this AI tool and uses the same files. If it is finished, set it to InReview first. If a subagent works on it, wait."));
         if (item?.Status == PlanItemStatus.Done)
             reasons.Add("This plan item is already Done.");
         if (!string.IsNullOrWhiteSpace(item?.AssigneeEmail)
@@ -597,7 +636,7 @@ public class McpStdioServer(
             };
         }
 
-        await ClaimTaskAsync(developerEmail, repo.RepositoryName, repo.Branch, summary, files, cancellationToken);
+        await ClaimTaskAsync(developerEmail, repo.RepositoryName, repo.Branch, summary, files, cancellationToken, item?.Id);
         if (item is not null)
         {
             item = await apiClient.UpdatePlanItemAsync(
@@ -622,12 +661,15 @@ public class McpStdioServer(
         string branch,
         string summary,
         List<string> files,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Guid? itemId = null)
     {
         var claim = await apiClient.ClaimTaskAsync(
             new TaskClaimRequestDto(developerEmail, config.DeveloperName, repositoryName, branch, summary, files),
             cancellationToken);
-        _startedFiles = files;
+        // Work outside the plan has no finish step, so the next start replaces it.
+        var open = _started.FindAll(t => t.ItemId is not null && t.ItemId != itemId);
+        await SetStartedAsync([.. open, new StartedTask(itemId, summary, files)], cancellationToken);
         return new { claimed = claim.Summary, claim.PlannedFiles, claim.ExpiresAtUtc };
     }
 
@@ -640,7 +682,7 @@ public class McpStdioServer(
         {
             var local = await gitInspector.InspectAsync(repoPath, cancellationToken);
             var files = local.ModifiedFiles.Select(f => f.RelativePath)
-                .Concat(_startedFiles)
+                .Concat(Agent.Files)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .Take(100)
                 .ToList();
@@ -648,17 +690,19 @@ public class McpStdioServer(
                 return null;
 
             var overlap = await apiClient.CheckOverlapAsync(
-                new OverlapCheckRequestDto(developerEmail, repo.RepositoryName, repo.Branch, "Files being edited", files),
+                new OverlapCheckRequestDto(developerEmail, repo.RepositoryName, repo.Branch, "Files being edited", files, Agent.Id),
                 cancellationToken);
 
             // Same-file conflicts only: similar-topic matches on every call would train agents to ignore the alert.
             var conflicts = overlap.Matches
-                .Where(m => m.Severity == OverlapStatus.DirectConflict)
-                .Select(m => $"{m.DeveloperName ?? m.DeveloperEmail} on '{m.Branch}': {string.Join(", ", m.MatchedFiles)}")
+                .Where(m => m.Severity == OverlapStatus.DirectConflict
+                    // Agents in one folder see each other's edits, so only this agent's own files count.
+                    && (m.OwnAgentName is null || m.MatchedFiles.Intersect(Agent.Files.Select(f => f.Replace('\\', '/')), StringComparer.OrdinalIgnoreCase).Any()))
+                .Select(m => $"{GetOwner(m)} on '{m.Branch}': {string.Join(", ", m.MatchedFiles)}")
                 .ToList();
             return conflicts.Count == 0
                 ? null
-                : $"TEAM ALERT: teammates are changing files you are also working on. Tell the developer before editing them. {string.Join("; ", conflicts)}";
+                : $"TEAM ALERT: others are changing files you are also working on. Tell the developer before editing them. {string.Join("; ", conflicts)}";
         }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
@@ -735,12 +779,15 @@ public class McpStdioServer(
             : overlap.Matches.Select(m => (object)new
             {
                 m.Severity,
-                developer = m.DeveloperName ?? m.DeveloperEmail,
+                developer = GetOwner(m),
                 m.Branch,
                 activity = m.ActivityStatus,
                 task = m.ActiveTaskSummary,
                 files = m.MatchedFiles
             }).ToList();
+
+    private static string GetOwner(OverlapMatchDto match)
+        => match.OwnAgentName is { } agent ? $"your developer's other agent {agent}" : match.DeveloperName ?? match.DeveloperEmail;
 
     private async Task<object> SyncPlanAsync(
         string repoRoot,
@@ -844,7 +891,10 @@ public class McpStdioServer(
             GetOptionalString(args, "description"));
         if (request == new UpdatePlanItemRequestDto(null, null, null, null))
             throw new ArgumentException("Nothing to change. Pass status, title, description, assignee_email, linked_branch, or linked_pr_url.");
-        return await apiClient.UpdatePlanItemAsync(itemId, request, cancellationToken);
+        var updated = await apiClient.UpdatePlanItemAsync(itemId, request, cancellationToken);
+        if (status is not (null or PlanItemStatus.InProgress) && _started.Exists(t => (t.ItemId ?? itemId) == itemId))
+            await SetStartedAsync(_started.FindAll(t => (t.ItemId ?? itemId) != itemId), cancellationToken);
+        return updated;
     }
 
     private static object ToolError(string message) => new

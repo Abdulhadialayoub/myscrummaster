@@ -99,6 +99,15 @@ export interface DeveloperActivitySummaryDto {
   claimedTaskSummary?: string | null;
   plannedFiles: string[];
   lastHeartbeatUtc: string;
+  /** AI agents of this person that work on a task right now. */
+  agents?: AgentWorkDto[] | null;
+}
+
+export interface AgentWorkDto {
+  id: string;
+  name: string;
+  tasks: string[];
+  files: string[];
 }
 
 export interface TeamActivityResponseDto {

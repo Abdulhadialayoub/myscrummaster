@@ -7,7 +7,8 @@ public record OverlapCheckRequestDto(
     string RepositoryName,
     string? ActiveBranch,
     string TaskDescription,
-    List<string>? PlannedFiles
+    List<string>? PlannedFiles,
+    string? AgentId = null
 );
 
 public record OverlapMatchDto(
@@ -19,7 +20,9 @@ public record OverlapMatchDto(
     double ConfidenceScore,
     List<string> MatchedFiles,
     string? ActiveTaskSummary,
-    DateTime LastActivityUtc
+    DateTime LastActivityUtc,
+    // Set when the match is another agent of the person who asks.
+    string? OwnAgentName = null
 );
 
 public record OverlapCheckResponseDto(

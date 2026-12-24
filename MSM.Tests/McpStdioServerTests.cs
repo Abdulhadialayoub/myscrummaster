@@ -143,6 +143,37 @@ public class McpStdioServerTests
         Assert.Contains("TEAM ALERT", await CallAsync("msm_get_plan", "{}"));
     }
 
+    [Fact]
+    public async Task Agent_IsNamedByItsTool_AndAnnouncesItsTaskUntilItIsFinished()
+    {
+        var item = new PlanItemDto(
+            Guid.NewGuid(), Guid.NewGuid(), "shop", "Login API", null, null, PlanItemStatus.Todo, "High",
+            null, null, null, null, ["src/login.cs"], DateTime.UtcNow, DateTime.UtcNow);
+        var sameFile = item with { Id = Guid.NewGuid(), Title = "Login page" };
+        var announced = new List<string>();
+        McpStdioServer? server = null;
+        server = new McpStdioServer(
+            ".", new CliConfig { DeveloperEmail = "me@company.com" },
+            new FakeGitInspector(new RepoContext("C:/repo", "shop", "main", [])),
+            new FakeMsmApiClient { Plan = [item, sameFile] }, error: new StringWriter(),
+            announceWork: _ => { announced.Add(string.Join(",", server!.Agent.Tasks)); return Task.CompletedTask; });
+
+        using var initialize = JsonDocument.Parse("""{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"Kiro"}}}""");
+        await server.HandleMessageAsync(initialize.RootElement);
+        Assert.Equal("Kiro", server.Agent.Name);
+
+        await CallToolAsync(server, "msm_start_task", $$"""{"item_id":"{{item.Id}}"}""");
+        Assert.Equal(["src/login.cs"], server.Agent.Files);
+        await CallToolAsync(server, "msm_update_plan_item", $$"""{"item_id":"{{Guid.NewGuid()}}","status":"Done"}""");
+        // A subagent of the same window must wait for the file.
+        Assert.Contains("\"started\":false", await CallToolAsync(server, "msm_start_task", $$"""{"item_id":"{{sameFile.Id}}"}"""));
+        await CallToolAsync(server, "msm_update_plan_item", $$"""{"item_id":"{{item.Id}}","status":"InReview"}""");
+
+        Assert.Contains("\"started\":true", await CallToolAsync(server, "msm_start_task", $$"""{"item_id":"{{sameFile.Id}}"}"""));
+
+        Assert.Equal(["Login API", "", "Login page"], announced);
+    }
+
     private static async Task<string> CallToolAsync(McpStdioServer server, string tool, string args)
     {
         using var doc = JsonDocument.Parse($$$"""{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"{{{tool}}}","arguments":{{{args}}}}}""");

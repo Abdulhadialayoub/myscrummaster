@@ -39,9 +39,10 @@ describe('findWorkers', () => {
         task,
         developer('Ann', [], { claimedTaskSummary: 'Login' }),
         developer('Bob', ['src\\services\\auth.cs']),
-        developer('Cat', ['src/OldServices/Auth.cs'])
+        developer('Cat', ['src/OldServices/Auth.cs']),
+        developer('Dan', [], { claimedTaskSummary: 'Other', agents: [{ id: '1', name: 'Kiro', tasks: ['Login'], files: [] }] })
       )
-    ).toEqual(['Ann', 'Bob']);
+    ).toEqual(['Ann', 'Bob', 'Dan']);
   });
 
   it('skips finished tasks and people who went offline', () => {
