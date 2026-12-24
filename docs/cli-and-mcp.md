@@ -118,7 +118,9 @@ Only needed if you do not use `msm setup`. Claude, Cursor, and Antigravity forma
 
 ## Tray App
 
-The one-line installer on the **CLI & Tray** page saves the server address and adds **MyScrumMaster Tray** to the Start menu. If you downloaded `msm-tray.exe` by itself, type the address in its sign-in window. Open it, click **Sign in with browser**, and approve on the website; you can also paste a token. Then choose **Repositories > Add Repository**. If you have no project for it, the app offers to create one. Connecting AI tools from its menu needs `msm.exe` in the same folder.
+The one-line installer on the **CLI & Tray** page saves the server address and adds **MyScrumMaster Tray** to the Start menu. You can also download `msm-tray.exe` by itself.
+
+The first time you open it, the **setup guide** leads you through everything: install the app in a folder you choose, sign in with your browser (or paste a token), add your repository, and connect your AI tools. If the repository has no project, the app offers to create one. If `msm.exe` is missing, the app downloads it from your server, which needs `https`. You can skip a step or the whole guide, and open it again under **Help > Setup Guide**.
 
 ### Team Chat
 
@@ -148,7 +150,7 @@ Updates need a server with `https`. The app always takes the version of the serv
 
 ### Help and About
 
-**Help** in the menu opens the documentation and the FAQ of your server. **About MyScrumMaster** shows the build, when it was installed, and the server and account in use.
+**Help** in the menu opens the setup guide, the documentation, and the FAQ of your server. **About MyScrumMaster** shows the build, when it was installed, and the server and account in use.
 
 ### Sign Out
 

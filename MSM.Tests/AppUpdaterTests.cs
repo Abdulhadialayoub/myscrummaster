@@ -59,6 +59,8 @@ public sealed class AppUpdaterTests : IDisposable
 
         Assert.Empty(await updater.FindAsync("http://msm.example.com"));
         Assert.EndsWith("msm-tray.exe", Assert.Single(await updater.FindAsync(Server)).Path);
+        await updater.InstallAsync((await updater.FindAsync(Server, addCli: true)).FindAll(a => a.Path.EndsWith("msm.exe")));
+        Assert.Equal("new cli", File.ReadAllText(PathOf("msm.exe")));
         Write("msm-tray.dll", "");
         Assert.Empty(await updater.FindAsync(Server));
     }

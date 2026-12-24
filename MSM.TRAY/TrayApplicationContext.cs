@@ -54,6 +54,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private CliConfig _config = new();
     private Session? _session;
     private ChatForm? _chat;
+    private SetupGuideForm? _setupGuide;
+    private bool _toolsConnected;
     private List<PlanItemDto> _myTasks = [];
     private List<FileConflict> _conflicts = [];
     private bool _planChanged = true;
@@ -66,8 +68,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private bool _isDisposed;
     private bool _isUpdating;
 
-    /// <summary>An update was installed; the app must start again.</summary>
-    public bool RestartRequested { get; private set; }
+    /// <summary>The program to start after this one ends: the installed or updated app.</summary>
+    public string? RestartPath { get; private set; }
 
     private enum TrayHealthState
     {
@@ -107,6 +109,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         var help = new ToolStripMenuItem("Help");
         help.DropDownItems.AddRange(
         [
+            new ToolStripMenuItem("Setup Guide", null, (_, _) => OpenSetupGuide()),
             new ToolStripMenuItem("Documentation", null, (_, _) => OpenPage("docs")),
             new ToolStripMenuItem("Help && FAQ", null, (_, _) => OpenPage("help")),
             new ToolStripSeparator(),
@@ -160,7 +163,15 @@ internal sealed class TrayApplicationContext : ApplicationContext
         RefreshAll();
 
         if (!CliConfigStore.Load().HasCredentials())
-            _uiContext.Post(_ => SignIn(), null);
+            _uiContext.Post(_ => StartWithoutAccount(), null);
+    }
+
+    private void StartWithoutAccount()
+    {
+        if (CliConfigStore.Load().SetupGuideDone)
+            SignIn();
+        else
+            OpenSetupGuide();
     }
 
     private void RefreshAll()
@@ -391,7 +402,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         try
         {
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
-            var apps = await CreateUpdater(http).FindAsync(_config.ServerUrl, _shutdown.Token);
+            var apps = await CreateUpdater(http).FindAsync(_config.ServerUrl, cancellationToken: _shutdown.Token);
             if (session != _session)
                 return;
 
@@ -429,7 +440,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             limit.CancelAfter(TimeSpan.FromMinutes(15));
 
             var updater = CreateUpdater(http);
-            var apps = await updater.FindAsync(serverUrl, limit.Token);
+            var apps = await updater.FindAsync(serverUrl, cancellationToken: limit.Token);
             if (apps.Count == 0)
             {
                 ShowMessage("You have the version that your server offers.", MessageBoxIcon.Information);
@@ -444,8 +455,9 @@ internal sealed class TrayApplicationContext : ApplicationContext
             }
 
             _updateItem.Text = "Downloading the Update...";
+            var exePath = Environment.ProcessPath; // Read now: the update renames the running file.
             await updater.InstallAsync(apps, limit.Token);
-            RestartRequested = true;
+            RestartPath = exePath;
             ExitApplication();
         }
         catch (Exception ex) when (IsUpdateError(ex))
@@ -458,6 +470,23 @@ internal sealed class TrayApplicationContext : ApplicationContext
             _isUpdating = false;
             _updateItem.Enabled = true;
             _updateItem.Text = "Check Now";
+        }
+    }
+
+    /// <summary>AI tools connect through msm.exe, and people who only downloaded the tray app do not have it.</summary>
+    private async Task DownloadCliAsync()
+    {
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+            var updater = CreateUpdater(http);
+            var apps = await updater.FindAsync(_config.ServerUrl, addCli: true, _shutdown.Token);
+            // The running tray app is updated only when the user asks.
+            await updater.InstallAsync(apps.FindAll(a => !a.Path.Equals(Environment.ProcessPath, StringComparison.OrdinalIgnoreCase)), _shutdown.Token);
+        }
+        catch (Exception ex) when (IsUpdateError(ex))
+        {
+            // The caller explains how to get msm.exe by hand.
         }
     }
 
@@ -678,6 +707,108 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private static ToolStripLabel SectionLabel(string text)
         => new(text) { Font = new Font("Segoe UI", 7.5f, FontStyle.Bold), ForeColor = SystemColors.GrayText };
 
+    private void OpenSetupGuide()
+    {
+        if (_setupGuide is null)
+        {
+            _setupGuide = new SetupGuideForm(CreateSetupSteps());
+            _setupGuide.FormClosed += (_, _) =>
+            {
+                _setupGuide = null;
+                // After an install, the installed app continues the guide.
+                if (RestartPath is null && !_isDisposed)
+                    UpdateConfig(config => config.SetupGuideDone = true);
+            };
+            _setupGuide.Show();
+        }
+        _setupGuide.Activate();
+    }
+
+    private List<SetupGuideForm.Step> CreateSetupSteps()
+    {
+        var steps = new List<SetupGuideForm.Step>();
+        if (AppInstaller.IsNeeded(CliConfigStore.Load().InstallFolder))
+        {
+            steps.Add(new(
+                "Install the app",
+                () => $"This puts MyScrumMaster in a permanent folder and adds it to the Start menu. You can choose the folder.\n\nDefault: {AppInstaller.DefaultFolder}\n\nThe app then starts again from there and continues this guide.",
+                "Choose Folder and Install...",
+                InstallAppAsync));
+        }
+
+        steps.AddRange(
+        [
+            new(
+                "Sign in",
+                () => CliConfigStore.Load() is { } config && config.HasCredentials()
+                    ? $"You are signed in as {config.DeveloperEmail} at {config.ServerUrl}."
+                    : "Enter the address of your team's server and approve the sign-in on the website. No account yet? You can create one there.",
+                "Sign In...",
+                () =>
+                {
+                    SignIn();
+                    return Task.CompletedTask;
+                },
+                () => CliConfigStore.Load().HasCredentials()),
+            new(
+                "Add your repository",
+                () => "Choose the Git folder you work in. MyScrumMaster reads the names of the files you change, never their contents, and shows them to your team.\n\nIf there is no project for it yet, the app offers to create one."
+                    + (CliConfigStore.Load().WatchedRepositories is { Count: > 0 } repositories ? $"\n\nAdded: {string.Join(", ", repositories.Take(5).Select(Path.GetFileName))}" : string.Empty),
+                "Add Repository...",
+                AddRepositoryAsync,
+                () => CliConfigStore.Load().WatchedRepositories.Count > 0),
+            new(
+                "Connect your AI tools",
+                () => "Claude Code, Cursor, Codex, Antigravity, and OpenCode can read the shared plan and check for overlapping work before they write code.\n\nThe app shows every change to your files before it makes it.",
+                "Connect...",
+                () => ConnectToolsAsync(CliConfigStore.Load().WatchedRepositories[^1], McpConfigFile.SupportedIdes),
+                () => _toolsConnected,
+                () => CliConfigStore.Load().WatchedRepositories.Count == 0 ? "Add a repository first." : null),
+            new(
+                "You are ready",
+                () => """
+                    • The app runs next to the clock. If you do not see it, open the ^ arrow and drag it out.
+                    • Right-click it for your tasks, the team chat, and settings. Double-click opens the dashboard.
+                    • Green means connected, red means someone edits the same file as you, and yellow means offline.
+                    • Restart your AI tool, then ask it: "Show me the project plan."
+
+                    You can open this guide again under Help > Setup Guide.
+                    """)
+        ]);
+        return steps;
+    }
+
+    private async Task InstallAppAsync()
+    {
+        string? folder = null;
+        ShowDialogOnce(() =>
+        {
+            Directory.CreateDirectory(AppInstaller.DefaultFolder);
+            using var dialog = new FolderBrowserDialog
+            {
+                Description = "Choose where to install MyScrumMaster",
+                UseDescriptionForTitle = true,
+                SelectedPath = AppInstaller.DefaultFolder
+            };
+            if (dialog.ShowDialog() == DialogResult.OK)
+                folder = dialog.SelectedPath;
+        });
+        if (folder is null)
+            return;
+
+        try
+        {
+            var installed = await Task.Run(() => AppInstaller.Install(folder));
+            UpdateConfig(config => config.InstallFolder = folder);
+            RestartPath = installed;
+            ExitApplication();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or COMException)
+        {
+            ShowMessage($"The app could not be installed there: {ex.Message}", MessageBoxIcon.Warning);
+        }
+    }
+
     private void OpenPage(string path) => OpenInBrowser($"{_config.ServerUrl.TrimEnd('/')}/{path}");
 
     private void ShowAbout()
@@ -860,6 +991,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
     private async Task ConnectToolsAsync(string path, IEnumerable<string> ides)
     {
+        if (ResolveCliExecutable() is null)
+            await DownloadCliAsync();
         var msmExe = ResolveCliExecutable();
         if (msmExe is null)
         {
@@ -878,6 +1011,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
             using var report = new StringWriter();
             setup.Apply(report);
+            _toolsConnected = true;
             ShowMessage(report.ToString(), MessageBoxIcon.Information);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

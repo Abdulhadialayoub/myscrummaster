@@ -40,6 +40,12 @@ public class CliConfig : ServerProfile
     /// <summary>Whether the tray shows a summary of the team's work every 10 minutes.</summary>
     public bool TeamSummary { get; set; } = true;
 
+    /// <summary>The tray's first-run guide was finished or skipped.</summary>
+    public bool SetupGuideDone { get; set; }
+
+    /// <summary>Folder that the user chose for the tray app, when it is not the default one.</summary>
+    public string? InstallFolder { get; set; }
+
     /// <summary>Days between the tray's checks for a new version. 0 stays on the installed version.</summary>
     public int UpdateCheckDays { get; set; } = 7;
 

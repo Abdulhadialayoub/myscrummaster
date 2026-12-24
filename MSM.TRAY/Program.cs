@@ -8,17 +8,13 @@ internal static class Program
     [STAThread]
     private static void Main()
     {
-        // Read now: an update renames the running file.
-        var exePath = Environment.ProcessPath!;
-        if (!RunTray())
-            return;
-
-        // Only after the mutex is released, or the new version would say that it is already running.
-        Process.Start(new ProcessStartInfo(exePath) { UseShellExecute = true });
+        // Only after the mutex is released, or the new program would say that it is already running.
+        if (RunTray() is { } nextProgram)
+            Process.Start(new ProcessStartInfo(nextProgram) { UseShellExecute = true });
     }
 
-    /// <returns>True when an update was installed and the app must start again.</returns>
-    private static bool RunTray()
+    /// <returns>The program to start next, after an install or update.</returns>
+    private static string? RunTray()
     {
         using var instanceMutex = new Mutex(true, @"Local\MyScrumMasterTrayApp", out var createdNew);
         if (!createdNew)
@@ -28,13 +24,13 @@ internal static class Program
                 "MyScrumMaster",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information);
-            return false;
+            return null;
         }
 
         AppUpdater.DeleteReplaced(AppContext.BaseDirectory);
         ApplicationConfiguration.Initialize();
         using var context = new TrayApplicationContext();
         Application.Run(context);
-        return context.RestartRequested;
+        return context.RestartPath;
     }
 }

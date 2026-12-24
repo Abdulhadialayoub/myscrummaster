@@ -18,7 +18,8 @@ public sealed class AppUpdater(HttpClient http, string folder)
         => Uri.TryCreate(serverUrl, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.IsLoopback);
 
     /// <summary>Empty when everything is current, or when the server offers no programs.</summary>
-    public async Task<List<OutdatedApp>> FindAsync(string serverUrl, CancellationToken cancellationToken = default)
+    /// <param name="addCli">Also returns msm.exe when it is not on this computer yet.</param>
+    public async Task<List<OutdatedApp>> FindAsync(string serverUrl, bool addCli = false, CancellationToken cancellationToken = default)
     {
         var server = new Uri(serverUrl.TrimEnd('/') + "/");
         // A program built from source has its .dll next to it and is not replaced.
@@ -34,7 +35,9 @@ public sealed class AppUpdater(HttpClient http, string folder)
                  })
         {
             var path = Path.Combine(folder, name);
-            if (!string.IsNullOrEmpty(sha256) && File.Exists(path) && !await HasSha256Async(path, sha256, cancellationToken))
+            if (string.IsNullOrEmpty(sha256))
+                continue;
+            if (File.Exists(path) ? !await HasSha256Async(path, sha256, cancellationToken) : addCli && name == CliName)
                 outdated.Add(new OutdatedApp(path, new Uri(server, url), sha256));
         }
         return outdated;
@@ -57,6 +60,12 @@ public sealed class AppUpdater(HttpClient http, string folder)
 
             foreach (var app in apps)
             {
+                if (!File.Exists(app.Path))
+                {
+                    File.Move(NewPath(app), app.Path);
+                    continue;
+                }
+
                 // Windows does not let a running program be overwritten, but it can be renamed.
                 var old = $"{app.Path}.{Guid.NewGuid():N}.old";
                 File.Move(app.Path, old);

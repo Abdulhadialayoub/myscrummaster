@@ -7,7 +7,7 @@
 - Import of any Markdown plan, tidied into milestones, sections, and tasks
 - Use case, sequence, flow, data, and state diagrams with live task status
 - MCP tools and automatic setup for five AI tools
-- Windows tray app that updates itself from the server
+- Windows tray app with a setup guide, which updates itself from the server
 - Encrypted team chat, notes on tasks, @mentions, and notifications for messages and assigned tasks, also in a small tray chat window
 - Azure DevOps webhooks and manual sync
 - Two-factor sign-in, personal tokens, and project roles
