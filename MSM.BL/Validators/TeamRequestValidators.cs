@@ -31,6 +31,18 @@ public class DeveloperHeartbeatValidator : AbstractValidator<DeveloperHeartbeatD
                 .NotEmpty()
                 .MaximumLength(500);
         });
+
+        RuleFor(x => x.Agent!).ChildRules(agent =>
+        {
+            agent.RuleFor(a => a.Id).NotEmpty().MaximumLength(64);
+            agent.RuleFor(a => a.Name).NotEmpty().MaximumLength(100);
+            agent.RuleFor(a => a.Tasks)
+                .Must(tasks => tasks is not null && tasks.Count <= 100 && tasks.TrueForAll(t => t is not null && t.Length <= 2000))
+                .WithMessage("Agent tasks cannot exceed 100 entries of 2000 characters.");
+            agent.RuleFor(a => a.Files)
+                .Must(files => files is not null && files.Count <= 100)
+                .WithMessage("Agent files cannot exceed 100 entries.");
+        }).When(x => x.Agent is not null);
     }
 }
 

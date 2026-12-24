@@ -11,7 +11,8 @@ public record DeveloperActivitySummaryDto(
     List<ActiveFileDto> ModifiedFiles,
     string? ClaimedTaskSummary,
     List<string> PlannedFiles,
-    DateTime LastHeartbeatUtc
+    DateTime LastHeartbeatUtc,
+    List<AgentWorkDto>? Agents = null
 );
 
 public record TeamActivityResponseDto(

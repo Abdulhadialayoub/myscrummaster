@@ -106,9 +106,15 @@ export const FAQ_ITEMS: FaqItem[] = [
   },
   {
     category: 'AI Agents & MCP',
+    question: 'Can I run several AI agents at the same time?',
+    answer:
+      'Yes. Each window of Claude, Cursor, Kiro, or another AI tool counts as its own agent under your account, and Live Radar shows what each one does. If one starts a task or files that another one is working on, it stops and tells you. The task is free again when the agent finishes it or you close the tool. Subagents inside one window count as one agent, and they are stopped in the same way when they start tasks on the same files.',
+  },
+  {
+    category: 'AI Agents & MCP',
     question: 'Why did my AI agent stop and ask me before it started a task?',
     answer:
-      'A teammate, or their agent, is already changing the same files or doing similar work. The agent tells you who it is. Talk to them, choose another task, or tell the agent to continue anyway.',
+      'A teammate, their agent, or another agent of yours is already on the same files or the same task. The agent tells you who it is. Talk to them, choose another task, or tell the agent to continue anyway.',
   },
   {
     category: 'Setup & CLI',

@@ -36,7 +36,8 @@ public class InMemoryActiveWorkStore(
                 RepositoryName = heartbeat.RepositoryName.Trim(),
                 ActiveBranch = heartbeat.ActiveBranch.Trim(),
                 ModifiedFiles = normalizedFiles,
-                LastHeartbeatUtc = clampedTimestamp
+                LastHeartbeatUtc = clampedTimestamp,
+                Agents = StoredDeveloperState.UpdateAgents([], heartbeat.Agent, utcNow)
             },
             (_, existing) => new StoredDeveloperState
             {
@@ -50,7 +51,8 @@ public class InMemoryActiveWorkStore(
                 ClaimedTaskSummary = existing.ClaimedTaskSummary,
                 PlannedFiles = existing.PlannedFiles,
                 ClaimExpiresAtUtc = existing.ClaimExpiresAtUtc,
-                LastHeartbeatUtc = clampedTimestamp
+                LastHeartbeatUtc = clampedTimestamp,
+                Agents = StoredDeveloperState.UpdateAgents(existing.Agents, heartbeat.Agent, utcNow)
             });
 
         return Task.FromResult(state.ToSummary(utcNow, _options));
@@ -95,7 +97,8 @@ public class InMemoryActiveWorkStore(
                 ClaimedTaskSummary = claim.Summary.Trim(),
                 PlannedFiles = normalizedFiles,
                 ClaimExpiresAtUtc = claim.ExpiresAtUtc,
-                LastHeartbeatUtc = utcNow
+                LastHeartbeatUtc = utcNow,
+                Agents = existing.Agents
             });
 
         return Task.FromResult(state.ToSummary(utcNow, _options));

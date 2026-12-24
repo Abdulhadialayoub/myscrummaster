@@ -69,6 +69,40 @@ public class OverlapEngineTests
     }
 
     [Fact]
+    public async Task OwnAgents_WarnEachOther_UntilTheTaskEnds()
+    {
+        var (store, engine, time) = CreateSut();
+
+        Task ReportAsync(string agentId, string? task, params string[] files) => store.RecordHeartbeatAsync(new DeveloperHeartbeatDto(
+            "me@company.com", "Me", "shop", "main",
+            [new ActiveFileDto("src/both-see-this.js", time.GetUtcNow().UtcDateTime, false)],
+            time.GetUtcNow().UtcDateTime, new AgentWorkDto(agentId, "Kiro", task is null ? [] : [task], [.. files])));
+        Task<OverlapCheckResponseDto> CheckAsync(string email, string? agentId, string task, params string[] files) => engine.CheckOverlapAsync(
+            new OverlapCheckRequestDto(email, "shop", "main", task, [.. files], agentId));
+
+        await ReportAsync("a", "Add tax", "./src/cart.js");
+        await ReportAsync("b", "Write docs", "README.md");
+
+        var sameFile = await CheckAsync("me@company.com", "b", "Add discount", "src/cart.js");
+        Assert.Equal(OverlapStatus.DirectConflict, sameFile.Status);
+        Assert.Equal("Kiro", Assert.Single(sameFile.Matches).OwnAgentName);
+        Assert.Equal(OverlapStatus.DirectConflict, (await CheckAsync("me@company.com", "b", "add tax")).Status);
+
+        // Its own task, a file that both only see as modified, and callers without an agent do not warn.
+        Assert.False((await CheckAsync("me@company.com", "a", "Add tax", "src/cart.js")).HasOverlap);
+        Assert.False((await CheckAsync("me@company.com", "b", "Other", "src/both-see-this.js")).HasOverlap);
+        Assert.False((await CheckAsync("me@company.com", null, "Add tax", "src/cart.js")).HasOverlap);
+        // Teammates see the files of every agent, not only of the last one.
+        Assert.Equal(OverlapStatus.DirectConflict, (await CheckAsync("ali@company.com", "c", "Add discount", "src/cart.js")).Status);
+
+        await ReportAsync("a", null);
+        Assert.False((await CheckAsync("me@company.com", "b", "Add discount", "src/cart.js")).HasOverlap);
+
+        time.Advance(TimeSpan.FromMinutes(3));
+        Assert.False((await CheckAsync("me@company.com", "a", "Write docs", "README.md")).HasOverlap);
+    }
+
+    [Fact]
     public async Task SynonymPrompt_MatchesAuthBranchAndFile_AsInProgress()
     {
         var (store, engine, time) = CreateSut();

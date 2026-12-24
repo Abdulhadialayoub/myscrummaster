@@ -44,6 +44,7 @@ public class DistributedActiveWorkStore(
             state.ActiveBranch = heartbeat.ActiveBranch.Trim();
             state.ModifiedFiles = normalizedFiles;
             state.LastHeartbeatUtc = StoredDeveloperState.ClampHeartbeatUtc(heartbeat.TimestampUtc, utcNow);
+            state.Agents = StoredDeveloperState.UpdateAgents(state.Agents, heartbeat.Agent, utcNow);
 
             await SaveStateAsync(key, state, cancellationToken);
             return state.ToSummary(utcNow, _options);

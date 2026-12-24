@@ -59,7 +59,16 @@ export function DeveloperCard({ dev, conflictFiles, onOpen }: DeveloperCardProps
         <span className="text-zinc-600">{dev.repositoryName}</span>
       </div>
 
-      {dev.claimedTaskSummary && (
+      {dev.agents?.map((agent) => (
+        <div
+          key={agent.id}
+          className="mt-3 rounded-lg border border-white/[0.07] bg-[#09090B] px-3 py-2 text-xs break-words text-zinc-300"
+        >
+          <span className="font-medium text-zinc-100">{agent.name}:</span> {agent.tasks.join(', ')}
+        </div>
+      ))}
+
+      {dev.claimedTaskSummary && !dev.agents?.length && (
         <div className="mt-3 rounded-lg border border-white/[0.07] bg-[#09090B] px-3 py-2 text-xs text-zinc-300">
           <span className="font-medium text-zinc-100">Active Task:</span>{' '}
           {dev.claimedTaskSummary}

@@ -358,9 +358,13 @@ public static class Program
         var apiClient = new MsmApiClient(httpClient, config);
 
         Task? watcherTask = null;
+        McpStdioServer? mcpServer = null;
+        var watcher = new RepoWatcherService(repoPath, config, inspector, apiClient, Console.Error, getAgent: () => mcpServer!.Agent);
+        mcpServer = new McpStdioServer(
+            repoPath, config, inspector, apiClient, announceWork: token => watcher.SyncOnceAsync(repoPath, token));
+
         if (!noWatch && (!string.IsNullOrWhiteSpace(config.DeveloperEmail) || !string.IsNullOrWhiteSpace(config.PersonalAccessToken)))
         {
-            var watcher = new RepoWatcherService(repoPath, config, inspector, apiClient, Console.Error);
             watcherTask = Task.Run(async () =>
             {
                 try
@@ -373,7 +377,6 @@ public static class Program
             }, cts.Token);
         }
 
-        var mcpServer = new McpStdioServer(repoPath, config, inspector, apiClient);
         await mcpServer.RunAsync(cts.Token);
 
         await cts.CancelAsync();

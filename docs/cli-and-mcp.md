@@ -63,6 +63,15 @@ Deleting projects or tasks and managing members stay on the website, so an agent
 
 If a teammate changes a file you are working on, the next tool result ends with a `TEAM ALERT`.
 
+### Several Agents at Once
+
+Each AI tool window runs its own `msm mcp-serve`, so it counts as its own agent, also when all of them use your account. Live Radar lists them by name.
+
+- When an agent starts a task or files that another agent of yours is working on, `msm_start_task` returns `started: false`, the same as for a teammate.
+- The task is free again when the agent moves it to In Review or Done, or when you close the AI tool. An agent that was stopped by force is forgotten after two minutes.
+- Agents share the plan and the messages. They do not send work to each other; you, or one agent that you make the lead, decide who does what.
+- Subagents inside one window share its connection, so Live Radar shows them as one agent with several tasks. A second task on the same files is stopped until the first one is in In Review or Done.
+
 ## `plan.md` Format
 
 ```markdown
