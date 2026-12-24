@@ -71,7 +71,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: 'Setup & CLI',
     question: 'Why is the Windows System Tray (msm-tray.exe) icon amber?',
     answer:
-      'Amber means you are not signed in or the server is unreachable. The first line of the right-click menu says which. Choose "Sign In..." there, click "Sign in with browser", and approve on the website.',
+      'Amber means you are not signed in or the server is unreachable. The first line of the tray menu says which. Choose "Sign In..." there, click "Sign in with browser", and approve on the website.',
     tip: 'msm login --server https://your-domain.com',
   },
   {
@@ -132,7 +132,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: 'Setup & CLI',
     question: 'I do not get Windows notifications. What should I check?',
     answer:
-      'Turn off Do Not Disturb in Windows, and check under Settings > System > Notifications that they are on. The first line of the tray menu must say Connected. The summary every 10 minutes appears only when a teammate did something.',
+      'Turn off Do Not Disturb in Windows, and check under Settings > System > Notifications that they are on. The first line of the tray menu must say Connected. Team news appears only when a teammate did something, and you choose under Notifications in the menu how often.',
   },
   {
     category: 'Server & DB',
@@ -156,7 +156,7 @@ export const SITE_PAGES: Record<SitePage, { path: string; title: string; descrip
       'Conflict alerts: a warning while the change is still local, not at merge time.',
       'Project Plan and Project Map: milestones, sections, and tasks, imported from plan.md or edited on the board.',
       'AI agent tools (MCP): agents check for conflicts, claim a task, and update the plan themselves.',
-      'Windows tray app: conflict alerts, a team summary every 10 minutes, and your open tasks without opening the browser.',
+      'Windows tray app: conflict alerts, live team news, and your open tasks without opening the browser.',
       'Privacy: only file paths, branch names, line counts, and symbol names reach the server. Source code never does.',
     ],
   },

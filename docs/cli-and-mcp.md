@@ -126,6 +126,8 @@ The first time you open it, the **setup guide** leads you through everything: in
 
 When you are signed in, a small window above the clock shows that the app starts and whether it reached your server. It closes by itself, or when you click it.
 
+Click the icon next to the clock, with the left or right button, to open the menu. **Open Dashboard** is the first item.
+
 ### Team Chat
 
 Choose **Team Chat** in the tray menu, or click a message notification. A small window opens with the chat of each project; a notification about a task opens the notes of that task. Enter sends, Shift+Enter starts a new line, and Esc closes the window. The **@** button mentions a member.
@@ -138,12 +140,12 @@ Choose **Team Chat** in the tray menu, or click a message notification. A small 
 | A message in the team chat or a note on a task, in any of your projects. When someone writes `@` and your full name or email, the title says that they mentioned you | At once |
 | A new version of the app is ready on your server | Once a week, or as often as you chose under **Updates** |
 | Someone is editing the same file as you, with the project, person, and file | At once |
-| News from a project: who started working, and who added, moved, or finished which tasks | One summary every 10 minutes, only if something happened. Your own changes are left out |
+| News from a project: who started working, and who added, moved, or finished which tasks | At once, or in one summary every 10 minutes: you choose under **Notifications**. Your own changes are left out |
 | You are offline or the server cannot be reached, and when the app is connected again | After about 30 seconds |
 | Your sign-in is about to end | 3 days and 1 day before the token expires |
 | You were signed out: the token expired or was removed, or the account was disabled | Within about a minute |
 
-Click a sign-in notification to sign in again. Turn the sound or the 10-minute summary off under **Notifications** in the menu. Windows can hide notifications while Do Not Disturb is on.
+Click a sign-in notification to sign in again. Turn the sound or the team news off under **Notifications** in the menu. Windows can hide notifications while Do Not Disturb is on.
 
 ### Updates
 

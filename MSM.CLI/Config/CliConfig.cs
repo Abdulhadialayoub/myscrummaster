@@ -40,8 +40,11 @@ public class CliConfig : ServerProfile
 {
     public List<ServerProfile> OtherServers { get; set; } = [];
 
-    /// <summary>Whether the tray shows a summary of the team's work every 10 minutes.</summary>
+    /// <summary>Whether the tray shows news of the team's work.</summary>
     public bool TeamSummary { get; set; } = true;
+
+    /// <summary>Shows team news when it happens. Otherwise one summary comes every 10 minutes.</summary>
+    public bool TeamNewsAtOnce { get; set; } = true;
 
     /// <summary>The tray's first-run guide was finished or skipped.</summary>
     public bool SetupGuideDone { get; set; }

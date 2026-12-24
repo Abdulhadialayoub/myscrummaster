@@ -24,6 +24,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
     /// <summary>One failed request is often only a computer that just woke up.</summary>
     private const int FailuresUntilOffline = 2;
     private static readonly TimeSpan SummaryInterval = TimeSpan.FromMinutes(10);
+    // Joins changes that come together, and leaves the previous notification on screen long enough to click it.
+    private static readonly TimeSpan NewsInterval = TimeSpan.FromSeconds(5);
 
     private readonly NotifyIcon _notifyIcon;
     private readonly ContextMenuStrip _contextMenu = new();
@@ -47,9 +49,14 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private readonly ToolStripMenuItem _refreshItem = new("Refresh Now");
     private readonly ToolStripMenuItem _notificationsItem = new("Notifications");
     private readonly ToolStripMenuItem _soundItem = new("Sound Alerts") { Checked = true, CheckOnClick = true };
-    private readonly ToolStripMenuItem _summaryItem = new("Team Summary Every 10 Minutes");
+    private readonly (bool Show, bool AtOnce, ToolStripMenuItem Item)[] _newsSchedule =
+    [
+        (true, true, new("Team News at Once")),
+        (true, false, new("Team News Every 10 Minutes")),
+        (false, false, new("No Team News"))
+    ];
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = (int)PollInterval.TotalMilliseconds };
-    private readonly System.Windows.Forms.Timer _summaryTimer = new() { Interval = (int)SummaryInterval.TotalMilliseconds };
+    private readonly System.Windows.Forms.Timer _summaryTimer = new() { Interval = (int)NewsInterval.TotalMilliseconds };
     private readonly SynchronizationContext _uiContext;
     private readonly CancellationTokenSource _shutdown = new();
     private readonly HashSet<string> _knownConflicts = [];
@@ -111,10 +118,11 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _updatesItem.DropDownItems.AddRange([_updateItem, new ToolStripSeparator(), .. _updateSchedule.Select(s => s.Item)]);
         foreach (var (days, item) in _updateSchedule)
             item.Click += (_, _) => SetUpdateSchedule(days);
-        _summaryItem.Click += (_, _) => UpdateConfig(config => config.TeamSummary = !config.TeamSummary);
+        foreach (var (show, atOnce, item) in _newsSchedule)
+            item.Click += (_, _) => UpdateConfig(config => (config.TeamSummary, config.TeamNewsAtOnce) = (show, atOnce));
         _chatItem.Click += (_, _) => OpenChat();
         _refreshItem.Click += (_, _) => RefreshAll();
-        _notificationsItem.DropDownItems.AddRange([_soundItem, _summaryItem]);
+        _notificationsItem.DropDownItems.AddRange([_soundItem, new ToolStripSeparator(), .. _newsSchedule.Select(s => s.Item)]);
         var help = new ToolStripMenuItem("Help");
         help.DropDownItems.AddRange(
         [
@@ -161,7 +169,14 @@ internal sealed class TrayApplicationContext : ApplicationContext
             ContextMenuStrip = _contextMenu,
             Visible = true
         };
-        _notifyIcon.DoubleClick += (_, _) => OpenInBrowser(_config.ServerUrl);
+        _notifyIcon.MouseClick += (_, e) =>
+        {
+            if (e.Button != MouseButtons.Left)
+                return;
+            _contextMenu.Show(Cursor.Position);
+            // Windows closes the menu on a click elsewhere only when it is in the foreground.
+            SetForegroundWindow(_contextMenu.Handle);
+        };
         _notifyIcon.BalloonTipClicked += (_, _) => _notificationClick?.Invoke();
         UpdateTrayIcon(TrayHealthState.Disconnected);
 
@@ -328,6 +343,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     {
         // Read every time because 'msm login' can change the same file.
         _config = CliConfigStore.Load();
+        _summaryTimer.Interval = (int)(_config.TeamNewsAtOnce ? NewsInterval : SummaryInterval).TotalMilliseconds;
         if (!_config.HasCredentials())
         {
             CloseSession();
@@ -585,6 +601,11 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private void Notify(string title, string text, ToolTipIcon icon, Action onClick)
     {
         _notificationClick = onClick;
+        if (_config.TeamNewsAtOnce)
+        {
+            _summaryTimer.Stop();
+            _summaryTimer.Start();
+        }
         // Windows cuts longer text without a sign that something is missing.
         _notifyIcon.ShowBalloonTip(5000, Shorten(title, 63), Shorten(text, 250), icon);
     }
@@ -641,7 +662,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
         // Without an account these have nothing to show.
         foreach (var item in new[] { _tasksItem, _conflictsItem, _chatItem, _refreshItem, _repositoriesItem, _notificationsItem })
             item.Visible = _config.HasCredentials() && !rejected;
-        _summaryItem.Checked = _config.TeamSummary;
+        foreach (var (show, atOnce, item) in _newsSchedule)
+            item.Checked = show == _config.TeamSummary && (!show || atOnce == _config.TeamNewsAtOnce);
         foreach (var (days, item) in _updateSchedule)
             item.Checked = days == _config.UpdateCheckDays;
 
@@ -803,7 +825,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 "You are ready",
                 () => """
                     • The app runs next to the clock. If you do not see it, open the ^ arrow and drag it out.
-                    • Right-click it for your tasks, the team chat, and settings. Double-click opens the dashboard.
+                    • Click it for your tasks, the team chat, and settings.
                     • Green means connected, red means someone edits the same file as you, and yellow means offline.
                     • Restart your AI tool, then ask it: "Show me the project plan."
 
@@ -1196,4 +1218,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool DestroyIcon(IntPtr hIcon);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hWnd);
 }

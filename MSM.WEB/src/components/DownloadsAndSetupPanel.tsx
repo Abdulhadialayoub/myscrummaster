@@ -244,7 +244,7 @@ args = ["mcp-serve", "--repo", ${JSON.stringify(normalizedRepo)}]`,
               </li>
               <li className="flex items-center gap-2">
                 <span className="h-1.5 w-1.5 rounded-full bg-zinc-500" />
-                Sums up your team’s work every 10 minutes. Right-click to see your open tasks and current conflicts.
+                Tells you what your team did, at once or every 10 minutes. Click the icon to see your open tasks and current conflicts.
               </li>
             </ul>
             <p className="mt-3 text-xs leading-relaxed text-zinc-400">
