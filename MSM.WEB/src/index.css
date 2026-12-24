@@ -338,10 +338,6 @@ html[data-theme="light"] .msm-spotlight-card {
   box-shadow: 0 1px 2px rgba(9, 9, 11, 0.045);
 }
 
-html[data-theme="light"] .msm-demo-shell {
-  box-shadow: 0 24px 64px -24px rgba(9, 9, 11, 0.14);
-}
-
 /* Translucent Chrome & Overlays */
 html[data-theme="light"] .bg-\[\#09090B\]\/80 {
   background-color: rgba(255, 255, 255, 0.86);
