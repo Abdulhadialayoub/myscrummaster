@@ -21,6 +21,9 @@ public class ServerProfile
     public bool IsServer(string serverUrl)
         => string.Equals(ServerUrl.Trim().TrimEnd('/'), serverUrl.Trim().TrimEnd('/'), StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Removes the account and its repositories, so the next account starts empty. Only the address stays.</summary>
+    public void SignOut() => CopyFrom(new ServerProfile { ServerUrl = ServerUrl });
+
     internal void CopyFrom(ServerProfile other)
     {
         ServerUrl = other.ServerUrl;

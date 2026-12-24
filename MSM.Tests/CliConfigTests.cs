@@ -105,4 +105,20 @@ public class CliConfigTests
         config.UseServerFor(work);
         Assert.Equal("https://home.test", config.ServerUrl);
     }
+
+    [Fact]
+    public void SignOut_KeepsOnlyTheAddressAndTheOtherServers()
+    {
+        var config = TwoServers();
+        var server = config.ServerUrl;
+        config.PersonalAccessToken = "token";
+        config.DeveloperEmail = "ann@example.test";
+        config.SignOut();
+
+        Assert.Equal(server, config.ServerUrl);
+        Assert.False(config.HasCredentials());
+        Assert.Empty(config.DeveloperEmail);
+        Assert.Empty(config.WatchedRepositories);
+        Assert.Single(config.OtherServers);
+    }
 }

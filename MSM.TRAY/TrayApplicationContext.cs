@@ -40,6 +40,9 @@ internal sealed class TrayApplicationContext : ApplicationContext
         (0, new("Stay on This Version..."))
     ];
     private readonly ToolStripMenuItem _signOutItem = new("Sign Out...");
+    private readonly ToolStripMenuItem _chatItem = new("Team Chat");
+    private readonly ToolStripMenuItem _refreshItem = new("Refresh Now");
+    private readonly ToolStripMenuItem _notificationsItem = new("Notifications");
     private readonly ToolStripMenuItem _soundItem = new("Sound Alerts") { Checked = true, CheckOnClick = true };
     private readonly ToolStripMenuItem _summaryItem = new("Team Summary Every 10 Minutes");
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = (int)PollInterval.TotalMilliseconds };
@@ -104,8 +107,9 @@ internal sealed class TrayApplicationContext : ApplicationContext
         foreach (var (days, item) in _updateSchedule)
             item.Click += (_, _) => SetUpdateSchedule(days);
         _summaryItem.Click += (_, _) => UpdateConfig(config => config.TeamSummary = !config.TeamSummary);
-        var notifications = new ToolStripMenuItem("Notifications");
-        notifications.DropDownItems.AddRange([_soundItem, _summaryItem]);
+        _chatItem.Click += (_, _) => OpenChat();
+        _refreshItem.Click += (_, _) => RefreshAll();
+        _notificationsItem.DropDownItems.AddRange([_soundItem, _summaryItem]);
         var help = new ToolStripMenuItem("Help");
         help.DropDownItems.AddRange(
         [
@@ -124,13 +128,13 @@ internal sealed class TrayApplicationContext : ApplicationContext
             new ToolStripMenuItem("Open Dashboard", null, (_, _) => OpenPage(string.Empty)),
             _tasksItem,
             _conflictsItem,
-            new ToolStripMenuItem("Team Chat", null, (_, _) => OpenChat()),
-            new ToolStripMenuItem("Refresh Now", null, (_, _) => RefreshAll()),
+            _chatItem,
+            _refreshItem,
             new ToolStripSeparator(),
             SectionLabel("MANAGEMENT"),
             _repositoriesItem,
             _serversItem,
-            notifications,
+            _notificationsItem,
             new ToolStripSeparator(),
             SectionLabel("TOOLS && SUPPORT"),
             _updatesItem,
@@ -275,6 +279,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
         {
             SetStatus(TrayHealthState.Disconnected, "Signed out. Sign in again");
+            ClearTeamData();
             // Once per token: the timer keeps trying, because a disabled account can be enabled again.
             if (_session is not null && _rejectedSessionKey != _session.Key)
             {
@@ -586,9 +591,15 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _chat?.Close();
         _session?.Close();
         _session = null;
+        ClearTeamData();
+    }
+
+    private void ClearTeamData()
+    {
         _myTasks = [];
         _conflicts = [];
         _knownConflicts.Clear();
+        _planChanged = true;
     }
 
     private void SetStatus(TrayHealthState state, string statusText)
@@ -607,6 +618,9 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _signInItem.Visible = rejected || !_config.HasCredentials();
         _signOutItem.Visible = _config.HasCredentials();
         _signInItem.Text = rejected ? "Sign In Again..." : "Sign In...";
+        // Without an account these have nothing to show.
+        foreach (var item in new[] { _tasksItem, _conflictsItem, _chatItem, _refreshItem, _repositoriesItem, _notificationsItem })
+            item.Visible = _config.HasCredentials() && !rejected;
         _summaryItem.Checked = _config.TeamSummary;
         foreach (var (days, item) in _updateSchedule)
             item.Checked = days == _config.UpdateCheckDays;
@@ -756,7 +770,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
                     + (CliConfigStore.Load().WatchedRepositories is { Count: > 0 } repositories ? $"\n\nAdded: {string.Join(", ", repositories.Take(5).Select(Path.GetFileName))}" : string.Empty),
                 "Add Repository...",
                 AddRepositoryAsync,
-                () => CliConfigStore.Load().WatchedRepositories.Count > 0),
+                () => CliConfigStore.Load().WatchedRepositories.Count > 0,
+                () => CliConfigStore.Load().HasCredentials() ? null : "Sign in first."),
             new(
                 "Connect your AI tools",
                 () => "Claude Code, Cursor, Codex, Antigravity, and OpenCode can read the shared plan and check for overlapping work before they write code.\n\nThe app shows every change to your files before it makes it.",
@@ -861,7 +876,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         var account = CliConfigStore.Load();
         var confirmed = false;
         ShowDialogOnce(() => confirmed = MessageBox.Show(
-            $"Sign out of {account.ServerUrl}?\n\nThe access token is removed from this computer and from the server. msm and your AI tools use the same token, so they are signed out here too. Your repository list stays.",
+            $"Sign out of {account.ServerUrl}?\n\nThe access token is removed from this computer and from the server. msm and your AI tools use the same token, so they are signed out here too. Your repository list on this computer is cleared; the repositories themselves do not change.",
             "MyScrumMaster", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes);
         if (!confirmed)
             return;
@@ -870,10 +885,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
         CloseSession();
         UpdateConfig(config =>
         {
-            if (!config.IsServer(account.ServerUrl))
-                return;
-            config.PersonalAccessToken = config.ApiKey = config.DeveloperName = null;
-            config.DeveloperEmail = string.Empty;
+            if (config.IsServer(account.ServerUrl))
+                config.SignOut();
         });
 
         if (await TryRevokeTokenAsync(account))
