@@ -7,7 +7,7 @@ import { ConnectDevicePage } from './components/ConnectDevicePage';
 import { DashboardHeader } from './components/dashboard/DashboardHeader';
 import { DashboardSidebar } from './components/dashboard/DashboardSidebar';
 import { ADMIN_TAB_GROUPS, buildTabGroups, PROFILE_TAB } from './components/dashboard/dashboardTabs';
-import { SessionError, SessionSkeleton } from './components/dashboard/SessionScreens';
+import { ConnectionNotice } from './components/dashboard/ConnectionNotice';
 import { DevOpsStreamPanel } from './components/DevOpsStreamPanel';
 import { DocsContent } from './components/DocsPage';
 import { DownloadsAndSetupPanel } from './components/DownloadsAndSetupPanel';
@@ -21,6 +21,7 @@ import { ProjectMapTabs } from './components/ProjectMapTabs';
 import { ProjectPlanPanel } from './components/ProjectPlanPanel';
 import { ProjectsPanel } from './components/ProjectsPanel';
 import { PublicPages } from './components/PublicPages';
+import { StartScreen } from './components/StartScreen';
 import { TeamChatPanel } from './components/TeamChatPanel';
 import { TokensPanel } from './components/TokensPanel';
 import { AuroraBackground } from './components/reactbits/AuroraBackground';
@@ -55,6 +56,9 @@ import type {
   UserProfileDto,
 } from './lib/types';
 
+/** Lets the logo finish drawing. The dashboard loads its data meanwhile. */
+const START_SCREEN_MS = 900;
+
 export default function App() {
   const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_STORAGE_KEY));
   const [user, setUser] = useState<UserProfileDto | null>(null);
@@ -63,6 +67,12 @@ export default function App() {
   );
   const [view, setViewState] = useState<ViewMode>(() =>
     resolveViewFromPath(window.location.pathname, Boolean(localStorage.getItem(TOKEN_STORAGE_KEY)))
+  );
+  const [starting, setStarting] = useState(
+    () =>
+      authChecking &&
+      (view === 'dashboard' || view === 'mindmap') &&
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches
   );
   const [authMode, setAuthMode] = useState<AuthScreenMode>(() =>
     resolveAuthModeFromPath(window.location.pathname)
@@ -104,6 +114,11 @@ export default function App() {
   const projectsReqIdRef = useRef(0);
   const planReqIdRef = useRef(0);
   const dashboardReqIdRef = useRef(0);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setStarting(false), START_SCREEN_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const setActiveTab = useCallback((nextTab: TabKey) => {
     setActiveTabState(nextTab);
@@ -400,6 +415,7 @@ export default function App() {
     setPlanItems,
     reloadDashboard: loadDashboardData,
     reloadProjects: loadProjects,
+    onUnauthorized: () => setAuthRetryTick((n) => n + 1),
     onDiagramsChanged: () => setDiagramChanges((count) => count + 1),
     onMessage: (message) => setLatestMessageId(message.id),
     isReading: (message) =>
@@ -439,12 +455,12 @@ export default function App() {
     localStorage.setItem(REPO_STORAGE_KEY, project.repositoryName);
   }
 
-  if (authChecking) return <SessionSkeleton />;
+  if (authChecking || starting) return <StartScreen />;
 
   if (token && !user && authError && (view === 'dashboard' || view === 'mindmap')) {
     return (
-      <SessionError
-        message={authError}
+      <StartScreen
+        error={authError}
         onRetry={() => setAuthRetryTick((n) => n + 1)}
         onSignOut={handleLogout}
       />
@@ -566,6 +582,8 @@ export default function App() {
   return (
     <div className="relative flex min-h-screen text-zinc-100">
       <AuroraBackground variant="dashboard" />
+
+      {usesProjects && repositoryName.trim() && <ConnectionNotice hubState={hubState} />}
 
       {/* Desktop Collapsible Left Sidebar */}
       <aside

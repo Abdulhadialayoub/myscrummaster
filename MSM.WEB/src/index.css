@@ -225,6 +225,58 @@ html[data-theme="light"] {
   animation: msm-fade-up 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* The start screen: both branches draw, then the shared hub appears and sends out a signal. */
+@keyframes msm-start-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes msm-start-hub {
+  from {
+    transform: scale(0);
+  }
+  60% {
+    transform: scale(1.35);
+  }
+}
+
+@keyframes msm-start-ring {
+  from {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  to {
+    transform: scale(4.2);
+    opacity: 0;
+  }
+}
+
+.msm-start-branch {
+  stroke-dasharray: 1;
+  animation: msm-start-draw 0.55s cubic-bezier(0.65, 0, 0.35, 1) backwards;
+}
+
+.msm-start-hub,
+.msm-start-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.msm-start-hub {
+  animation: msm-start-hub 0.3s 0.45s ease-out backwards;
+}
+
+.msm-start-ring {
+  opacity: 0;
+  animation: msm-start-ring 1.6s 0.7s ease-out infinite;
+}
+
+/* Waits a moment, so a short interruption shows nothing. */
+.msm-notice {
+  animation: msm-fade-up 0.32s 1s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 .msm-grid-bg {
   background-image:
     linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
@@ -290,8 +342,14 @@ html.lenis body {
   }
   .msm-beam-drift,
   .msm-flow-card,
-  .msm-pulse-ring {
+  .msm-pulse-ring,
+  .msm-start-branch,
+  .msm-start-hub,
+  .msm-start-ring {
     animation: none;
+  }
+  .msm-notice {
+    animation-duration: 0s;
   }
   .msm-flow-signal {
     display: none;

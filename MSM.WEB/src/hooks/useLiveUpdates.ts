@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
+import { HttpError } from '@microsoft/signalr';
 import { createTeamHubConnection } from '../lib/signalr';
 import {
   playActivitySound,
@@ -16,6 +17,9 @@ import type {
   UserProfileDto,
 } from '../lib/types';
 
+/** SignalR itself stops trying after about 40 seconds. */
+const RETRY_MS = 5000;
+
 interface LiveUpdatesOptions {
   token: string | null;
   user: UserProfileDto | null;
@@ -28,6 +32,8 @@ interface LiveUpdatesOptions {
   setPlanItems: Dispatch<SetStateAction<PlanItemDto[]>>;
   reloadDashboard: () => Promise<void>;
   reloadProjects: (preferredId?: string) => Promise<void>;
+  /** The server no longer accepts the session. */
+  onUnauthorized: () => void;
   onDiagramsChanged: () => void;
   onMessage: (message: ProjectMessageDto) => void;
   /** True when the message is already on screen, so it needs no alert. */
@@ -48,6 +54,7 @@ export function useLiveUpdates({
   setPlanItems,
   reloadDashboard,
   reloadProjects,
+  onUnauthorized,
   onDiagramsChanged,
   onMessage,
   isReading,
@@ -63,6 +70,8 @@ export function useLiveUpdates({
   reloadDashboardRef.current = reloadDashboard;
   const reloadProjectsRef = useRef(reloadProjects);
   reloadProjectsRef.current = reloadProjects;
+  const onUnauthorizedRef = useRef(onUnauthorized);
+  onUnauthorizedRef.current = onUnauthorized;
   const onDiagramsChangedRef = useRef(onDiagramsChanged);
   onDiagramsChangedRef.current = onDiagramsChanged;
   const onMessageRef = useRef(onMessage);
@@ -82,9 +91,41 @@ export function useLiveUpdates({
     }
 
     let disposed = false;
+    let lost = false;
+    let retryTimer: number | undefined;
+
+    function changeState(nextState: HubState) {
+      if (disposed) return;
+      setHubState(nextState);
+      if (nextState === 'connected' && lost) {
+        // Whatever happened meanwhile did not arrive as an event.
+        void reloadDashboardRef.current();
+        notifyRef.current('You are connected again.', 'info');
+      }
+      lost = nextState !== 'connected';
+    }
+
+    async function start() {
+      try {
+        await connection.start();
+        if (disposed) return;
+        changeState('connected');
+      } catch (err) {
+        if (disposed) return;
+        changeState('disconnected');
+        if (err instanceof HttpError && err.statusCode === 401) onUnauthorizedRef.current();
+        else retryTimer = window.setTimeout(() => void start(), RETRY_MS);
+        return;
+      }
+      await connection.invoke('JoinRepository', repo).catch(() => changeState('disconnected'));
+    }
+
+    setHubState('connecting');
     const connection = createTeamHubConnection(token, repo, {
       onStateChange: (nextState) => {
-        if (!disposed) setHubState(nextState);
+        changeState(nextState);
+        // Closed after its own attempts to reconnect.
+        if (!disposed && nextState === 'disconnected') void start();
       },
       onActivityUpdated: (updated) => {
         if (disposed) return;
@@ -174,19 +215,11 @@ export function useLiveUpdates({
       },
     });
 
-    connection
-      .start()
-      .then(async () => {
-        if (disposed) return;
-        setHubState('connected');
-        await connection.invoke('JoinRepository', repo);
-      })
-      .catch(() => {
-        if (!disposed) setHubState('disconnected');
-      });
+    void start();
 
     return () => {
       disposed = true;
+      window.clearTimeout(retryTimer);
       void connection.stop();
     };
   }, [token, user?.id, repositoryName, enabled]);

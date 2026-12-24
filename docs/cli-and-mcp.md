@@ -124,6 +124,8 @@ The one-line installer on the **CLI & Tray** page saves the server address and a
 
 The first time you open it, the **setup guide** leads you through everything: install the app in a folder you choose, sign in with your browser (or paste a token), add your repository, and connect your AI tools. If the repository has no project, the app offers to create one. If `msm.exe` is missing, the app downloads it from your server, which needs `https`. You can skip a step or the whole guide, and open it again under **Help > Setup Guide**.
 
+When you are signed in, a small window above the clock shows that the app starts and whether it reached your server. It closes by itself, or when you click it.
+
 ### Team Chat
 
 Choose **Team Chat** in the tray menu, or click a message notification. A small window opens with the chat of each project; a notification about a task opens the notes of that task. Enter sends, Shift+Enter starts a new line, and Esc closes the window. The **@** button mentions a member.
@@ -137,6 +139,7 @@ Choose **Team Chat** in the tray menu, or click a message notification. A small 
 | A new version of the app is ready on your server | Once a week, or as often as you chose under **Updates** |
 | Someone is editing the same file as you, with the project, person, and file | At once |
 | News from a project: who started working, and who added, moved, or finished which tasks | One summary every 10 minutes, only if something happened. Your own changes are left out |
+| You are offline or the server cannot be reached, and when the app is connected again | After about 30 seconds |
 | Your sign-in is about to end | 3 days and 1 day before the token expires |
 | You were signed out: the token expired or was removed, or the account was disabled | Within about a minute |
 

@@ -136,6 +136,7 @@ export const TRAY_GUIDE: GuideBlock[] = [
     points: [
       { name: 'At once', text: 'A conflict with your files, a task for you, a message, or a mention.' },
       { name: 'Every 10 minutes', text: 'A short summary of what the team did, only when something happened. Turn it off under Notifications.' },
+      { name: 'Offline', text: 'The app tells you when it cannot reach your server and when it is connected again. It keeps trying by itself.' },
       { name: 'Updates', text: 'The app looks for a new version every day, week, or month, and installs it only when you click. This needs a server with https.' },
       { name: 'Servers', text: 'Use more than one server. Each one keeps its own account and repositories.' },
       { name: 'Sign Out', text: 'Removes the token here and on the server, and clears the repository list. msm and your AI tools are signed out too.' },
