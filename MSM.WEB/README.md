@@ -26,7 +26,7 @@ Open `http://localhost:5173`. Vite forwards `/api`, `/hubs`, `/health`, and the 
 | `src/components/radar/` | Parts of the Live Team Radar: metrics, developer card and drawer, summaries |
 | `src/components/map/` | Diagrams of the Project Map, and drawers it shares with the full-page Mind Map (`MindMapPage.tsx`) |
 | `src/components/profile/` | One file per profile section, plus 2FA setup, management, and recovery codes |
-| `public/demo.mp4`, `demo-poster.jpg` | The demo video of the landing page: a recording of the real dashboard with sample data. Record it again when the design changes much |
+| `public/demo.mp4`, `demo-poster.jpg` | The demo video of the landing page: a short story with a recording of the real dashboard and sample data. It is made in a separate Remotion project; replace both files to change it |
 | `src/components/docs/` | Text of the Docs page: feature guides (`guides.ts`), agent tools, and the live map example |
 | `src/components/reactbits/` | Reusable UI: cards, drawer, select, toasts, text effects |
 | `src/hooks/` | Live updates, team alerts, theme, sound settings, smooth scrolling |
