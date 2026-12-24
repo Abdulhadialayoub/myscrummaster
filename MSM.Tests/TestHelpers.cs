@@ -77,6 +77,18 @@ internal sealed class FakeMsmApiClient : IMsmApiClient
             project.Id, project.Name, project.RepositoryName, project.Description, project.InviteCode, "Owner", project.CreatedAtUtc, []));
     }
 
+    public List<ProjectDiagramDto> Diagrams { get; } = [];
+
+    public Task<List<ProjectDiagramDto>> GetDiagramsAsync(Guid projectId, CancellationToken cancellationToken = default)
+        => Task.FromResult(Diagrams);
+
+    public Task<ProjectDiagramDto> SaveDiagramAsync(Guid projectId, SaveDiagramRequestDto request, CancellationToken cancellationToken = default)
+    {
+        var diagram = new ProjectDiagramDto(Guid.NewGuid(), projectId, request.Title, request.Kind, request.Source, DateTime.UnixEpoch, null);
+        Diagrams.Add(diagram);
+        return Task.FromResult(diagram);
+    }
+
     public List<ProjectMessageDto> Messages { get; } = [];
 
     public Task<List<ProjectMessageDto>> GetMessagesAsync(Guid projectId, Guid? planItemId, CancellationToken cancellationToken = default)

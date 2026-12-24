@@ -1,5 +1,7 @@
 /** Text shared by the pages and by the files that search engines and AI assistants read. Used at build time, so no browser APIs here. */
 
+export const SOURCE_URL = 'https://github.com/Abdulhadialayoub/myscrummaster';
+
 export type HelpCategory =
   | 'All'
   | 'Setup & CLI'
@@ -21,6 +23,11 @@ export const FAQ_ITEMS: FaqItem[] = [
     question: 'What is MyScrumMaster?',
     answer:
       'MyScrumMaster (MSM) is a shared project plan and live activity view for teams that code with AI agents. Before anyone starts a task, it shows whether a teammate, or a teammate’s agent, is already working on the same files.',
+  },
+  {
+    category: 'Team & Projects',
+    question: 'Is MyScrumMaster open source?',
+    answer: `Yes, under the MIT license. The website, server, command line tool, and tray app are in one repository, so you can read the code and run your own server: ${SOURCE_URL}`,
   },
   {
     category: 'AI Agents & MCP',

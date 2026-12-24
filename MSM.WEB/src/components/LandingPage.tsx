@@ -6,6 +6,7 @@ import {
   ArrowRight,
   BookOpen,
   Check,
+  Github,
   GitPullRequest,
   HelpCircle,
   ListTodo,
@@ -16,6 +17,7 @@ import {
 } from 'lucide-react';
 import { InteractiveProductDemo } from './InteractiveProductDemo';
 import { PublicLayout, type PublicPageKey } from './PublicLayout';
+import { SOURCE_URL } from '../lib/siteContent';
 import { BlurText } from './reactbits/BlurText';
 import { CountUp } from './reactbits/CountUp';
 import { SpotlightCard } from './reactbits/SpotlightCard';
@@ -31,7 +33,8 @@ interface LandingPageProps {
 
 const ENGINEERING_PILLS = [
   { label: 'Zero Source Code Transmitted', accent: true },
-  { label: '8 MCP stdio Tools', accent: false },
+  { label: 'Open Source · MIT', accent: false },
+  { label: '15 AI Agent Tools (MCP)', accent: false },
   { label: '.NET 10 + SignalR', accent: false },
   { label: 'React 19 + Vite 6', accent: false },
 ] as const;
@@ -192,6 +195,15 @@ export function LandingPage({
                 <Play className="h-3.5 w-3.5 text-emerald-400" />
                 Try Interactive Demo
               </button>
+              <a
+                href={SOURCE_URL}
+                target="_blank"
+                rel="noopener"
+                className="inline-flex items-center justify-center gap-2 rounded-lg px-4 py-3 text-sm font-medium text-zinc-300 transition hover:bg-white/[0.04] hover:text-white"
+              >
+                <Github className="h-4 w-4" />
+                View the code on GitHub
+              </a>
             </div>
 
             {/* Engineering Credibility Strip */}

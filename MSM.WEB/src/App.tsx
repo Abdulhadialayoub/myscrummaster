@@ -17,7 +17,7 @@ import { LiveRadarPanel } from './components/LiveRadarPanel';
 import { MindMapPage } from './components/MindMapPage';
 import { OverlapTesterPanel } from './components/OverlapTesterPanel';
 import { ProfilePanel } from './components/ProfilePanel';
-import { ProjectMapPanel } from './components/ProjectMapPanel';
+import { ProjectMapTabs } from './components/ProjectMapTabs';
 import { ProjectPlanPanel } from './components/ProjectPlanPanel';
 import { ProjectsPanel } from './components/ProjectsPanel';
 import { PublicPages } from './components/PublicPages';
@@ -386,6 +386,7 @@ export default function App() {
   }, [token, loadsProjectData, projectsLoaded, loadDashboardData]);
 
   const [latestMessageId, setLatestMessageId] = useState('');
+  const [diagramChanges, setDiagramChanges] = useState(0);
   const hubState = useLiveUpdates({
     token,
     user,
@@ -399,6 +400,7 @@ export default function App() {
     setPlanItems,
     reloadDashboard: loadDashboardData,
     reloadProjects: loadProjects,
+    onDiagramsChanged: () => setDiagramChanges((count) => count + 1),
     onMessage: (message) => setLatestMessageId(message.id),
     isReading: (message) =>
       view === 'dashboard' && activeTab === 'chat' && !message.planItemId && message.projectId === selectedProjectId,
@@ -683,7 +685,11 @@ export default function App() {
               />
             )}
             {resolvedTab === 'map' && (
-              <ProjectMapPanel
+              <ProjectMapTabs
+                key={selectedProjectId}
+                token={token}
+                refreshKey={`${hubState}:${diagramChanges}`}
+                onNotify={notify}
                 projectId={selectedProjectId}
                 projectName={selectedProject?.name}
                 items={planItems}

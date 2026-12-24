@@ -614,3 +614,25 @@ html[data-theme="light"] .msm-scrollbar-sidebar::-webkit-scrollbar-thumb:hover {
     animation-duration: 0ms;
   }
 }
+
+/* Project Map diagrams: steps that are plan tasks take the color of their status (lib/diagrams.ts). */
+.msm-diagram svg {
+  display: block;
+  margin-inline: auto;
+}
+/* Mermaid starts these labels at the center of the shape instead of centering them. */
+.msm-diagram .usecase-element .label text {
+  text-anchor: middle;
+}
+.msm-diagram [data-task-status="InProgress"] { --task-color: #f59e0b; }
+.msm-diagram [data-task-status="InReview"] { --task-color: #a1a1aa; }
+.msm-diagram [data-task-status="Done"] { --task-color: #10b981; }
+.msm-diagram g[data-task-status]:not([data-task-status="Todo"]) :is(rect, ellipse, circle, polygon, path):not(.label *) {
+  stroke: var(--task-color) !important;
+  stroke-width: 2px !important;
+}
+.msm-diagram text[data-task-status]:not([data-task-status="Todo"]),
+.msm-diagram text[data-task-status]:not([data-task-status="Todo"]) tspan {
+  fill: var(--task-color) !important;
+  font-weight: 600;
+}

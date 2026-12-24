@@ -61,6 +61,12 @@ public class MsmApiClient : IMsmApiClient
     public Task<ProjectDetailDto> CreateProjectAsync(CreateProjectRequestDto request, CancellationToken cancellationToken = default)
         => PostAsync<CreateProjectRequestDto, ProjectDetailDto>("api/projects", request, cancellationToken);
 
+    public Task<List<ProjectDiagramDto>> GetDiagramsAsync(Guid projectId, CancellationToken cancellationToken = default)
+        => GetListAsync<ProjectDiagramDto>($"api/projects/{projectId}/diagrams", cancellationToken);
+
+    public Task<ProjectDiagramDto> SaveDiagramAsync(Guid projectId, SaveDiagramRequestDto request, CancellationToken cancellationToken = default)
+        => PostAsync<SaveDiagramRequestDto, ProjectDiagramDto>($"api/projects/{projectId}/diagrams", request, cancellationToken);
+
     public Task<List<ProjectMessageDto>> GetMessagesAsync(Guid projectId, Guid? planItemId, CancellationToken cancellationToken = default)
         => GetListAsync<ProjectMessageDto>($"api/projects/{projectId}/messages{(planItemId is null ? "" : $"?planItemId={planItemId}")}", cancellationToken);
 

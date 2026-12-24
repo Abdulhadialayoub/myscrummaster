@@ -186,6 +186,7 @@ public class ProjectRepository(MsmDbContext dbContext) : IProjectRepository
         var repository = project.RepositoryName.Trim().ToUpperInvariant();
 
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await dbContext.ProjectDiagrams.Where(d => d.ProjectId == project.Id).ExecuteDeleteAsync(cancellationToken);
         await dbContext.ProjectMessages.Where(m => m.ProjectId == project.Id).ExecuteDeleteAsync(cancellationToken);
         await dbContext.ProjectPlanItems.Where(i => i.ProjectId == project.Id).ExecuteDeleteAsync(cancellationToken);
         await dbContext.TaskClaims.Where(c => c.RepositoryName.ToUpper() == repository).ExecuteDeleteAsync(cancellationToken);

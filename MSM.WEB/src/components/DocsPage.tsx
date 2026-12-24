@@ -133,7 +133,7 @@ export function DocsContent({ onOpenDownloads, onOpenHelp }: DocsContentProps) {
                   },
                   {
                     step: '04 · Import Your Plan',
-                    desc: 'Run the import_plan prompt in your AI tool, or use Import Markdown on the Project Plan page. Copy AI Prompt there turns any notes into milestones and tasks.',
+                    desc: 'Run the import_plan prompt in your AI tool, or use Import Markdown on the Project Plan page. It puts the lists of any plan into milestones, sections, and tasks, and Copy AI Prompt does the same for free text.',
                   },
                 ].map((item) => (
                   <div

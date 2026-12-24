@@ -4,9 +4,11 @@
 
 - Live activity, overlap detection, and task claims
 - Shared plan with milestones and sections, `plan.md` sync, Project Map, and Mind Map
+- Import of any Markdown plan, tidied into milestones, sections, and tasks
+- Use case, sequence, flow, data, and state diagrams with live task status
 - MCP tools and automatic setup for five AI tools
 - Windows tray app
-- Team chat, notes on tasks, and notifications for messages and assigned tasks
+- Team chat, notes on tasks, and notifications for messages and assigned tasks, also in a small tray chat window
 - Azure DevOps webhooks and manual sync
 - Two-factor sign-in, personal tokens, and project roles
 

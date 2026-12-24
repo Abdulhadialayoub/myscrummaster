@@ -24,7 +24,7 @@ Open `http://localhost:5173`. Vite forwards `/api`, `/hubs`, `/health`, and the 
 | `src/components/plan/` | Parts of the Project Plan: board, filters, and the create, import, and detail drawers |
 | `src/components/projects/` | Parts of Projects & Team: workspace list, overview, members, delete card, and drawers |
 | `src/components/radar/` | Parts of the Live Team Radar: metrics, developer card and drawer, summaries |
-| `src/components/map/` | Drawers of the Project Map and the full-page Mind Map (`MindMapPage.tsx`): task details and the whole plan |
+| `src/components/map/` | Diagrams of the Project Map, and drawers it shares with the full-page Mind Map (`MindMapPage.tsx`) |
 | `src/components/profile/` | One file per profile section, plus 2FA setup, management, and recovery codes |
 | `src/components/demo/` | Parts of the landing page demo, with its sample data in `demoData.ts` |
 | `src/components/reactbits/` | Reusable UI: cards, drawer, select, toasts, text effects |
@@ -49,6 +49,9 @@ When a page grows past a few hundred lines, move its parts into a folder like `p
 | Show and write messages | `components/messages/MessageThread.tsx` |
 | Page paths, tab names, and storage keys | `lib/navigation.ts` |
 | Group the plan by milestone and section, or find who works on a task | `lib/projectMap.ts` |
+| Put any Markdown plan into the import format | `lib/tidyPlan.ts` |
+| Draw a diagram, or list the diagram kinds | `components/map/DiagramView.tsx`, `lib/diagrams.ts` |
+| Address of the source code | `SOURCE_URL` in `lib/siteContent.ts` |
 | Plan columns, priority colors, member options | `components/plan/planShared.ts` |
 | Card, side drawer, dropdown, toast | `SpotlightCard`, `SlideOverDrawer`, `CustomSelect`, `ToastStack` |
 

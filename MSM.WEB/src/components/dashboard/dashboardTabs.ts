@@ -81,7 +81,7 @@ export function buildTabGroups(counts: TabCounts): SidebarTabGroup[] {
         {
           key: 'map',
           label: 'Project Map',
-          subtitle: 'Milestones, sections, and who is working on each task right now',
+          subtitle: 'The plan and the design of the project, with the live status of each task',
           icon: MapIcon,
         },
         {

@@ -256,6 +256,18 @@ export interface ProjectMessageDto {
   createdAtUtc: string;
 }
 
+export interface ProjectDiagramDto {
+  id: string;
+  projectId: string;
+  title: string;
+  /** Position in DIAGRAM_KINDS (lib/diagrams.ts). */
+  kind: number;
+  /** Mermaid text. */
+  source: string;
+  updatedAtUtc: string;
+  updatedByEmail?: string | null;
+}
+
 export interface TaskAssignedDto {
   projectId: string;
   projectName: string;

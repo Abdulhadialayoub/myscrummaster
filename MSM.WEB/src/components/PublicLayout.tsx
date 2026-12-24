@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import gsap from 'gsap';
-import { ArrowRight, ChevronRight, Download, Menu, ShieldCheck, X } from 'lucide-react';
+import { ArrowRight, ChevronRight, Download, Github, Menu, ShieldCheck, X } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
 import { ThemeToggleButton } from './ThemeToggleButton';
 import { AuroraBackground } from './reactbits/AuroraBackground';
@@ -8,7 +8,7 @@ import { ShinyText } from './reactbits/ShinyText';
 import { useSmoothScroll } from '../hooks/useSmoothScroll';
 import { copyText } from '../lib/clipboard';
 import { serverOrigin } from '../lib/serverUrl';
-import { SITE_PAGES } from '../lib/siteContent';
+import { SITE_PAGES, SOURCE_URL } from '../lib/siteContent';
 
 export type PublicPageKey = 'home' | 'download' | 'docs' | 'help';
 
@@ -181,6 +181,16 @@ export function PublicLayout({
           </nav>
 
           <div className="flex items-center gap-2">
+            <a
+              href={SOURCE_URL}
+              target="_blank"
+              rel="noopener"
+              title="Source code on GitHub"
+              aria-label="Source code on GitHub"
+              className="hidden rounded-lg p-2 text-zinc-400 transition hover:bg-white/[0.04] hover:text-zinc-100 md:block"
+            >
+              <Github className="h-4 w-4" />
+            </a>
 
             {isAuthenticated ? (
               <button
@@ -427,6 +437,9 @@ export function PublicLayout({
                 <button type="button" onClick={() => go('help')} className="transition hover:text-zinc-200">
                   Help &amp; FAQ
                 </button>
+                <a href={SOURCE_URL} target="_blank" rel="noopener" className="transition hover:text-zinc-200">
+                  Source code on GitHub (MIT)
+                </a>
               </div>
             </div>
 

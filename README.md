@@ -18,8 +18,9 @@ Before anyone starts a task, MSM shows whether a teammate, or a teammate's agent
 - **Live Team Radar:** who is working on which branch and files right now.
 - **Conflict alerts:** a warning while the change is still local, not at merge time.
 - **Project Plan and Project Map:** milestones, sections, and tasks, imported from `plan.md` or edited on the board. **Mind Map** opens the whole project on one large, live page.
-- **AI agent tools (MCP):** agents check for conflicts, claim a task, and update the plan themselves.
-- **Windows tray app:** conflict alerts, a team summary every 10 minutes, and your open tasks without opening the browser.
+- **Diagrams that follow the plan:** use case, sequence, flow, data, and state diagrams, drawn by you or your AI agent. Steps that are plan tasks take the color of their status.
+- **AI agent tools (MCP):** agents check for conflicts, claim a task, and update the plan and its diagrams themselves.
+- **Windows tray app:** conflict alerts, a team summary every 10 minutes, your open tasks, and a small team chat without opening the browser.
 
 ## Built With
 

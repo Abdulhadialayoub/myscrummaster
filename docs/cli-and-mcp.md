@@ -45,6 +45,7 @@ You do not need to remember these: ask your agent in your own words, for example
 | :--- | :--- | :--- |
 | Look | `msm_get_plan` | Seeing open tasks, or one task in full. Lists tasks with their ids. With item_id it returns the description, acceptance criteria, and files. |
 | Look | `msm_get_messages` | Reading what teammates wrote. Returns the notes on one task, or the team chat without item_id. |
+| Look | `msm_get_diagrams` | Learning how a feature should work. Lists the diagrams of the Project Map. With title it returns the text of one diagram. |
 | Look | `msm_get_team_activity` | Asking who is working right now. Lists branches, changed files, and announced tasks of each teammate. |
 | Look | `msm_get_context` | Learning what changed recently in an area. Finds related team work, commits, and pull requests. |
 | Start | `msm_start_task` | Always, before editing any file. Checks for conflicts, tells the team, and moves the task to In Progress. Stops and asks when a teammate is on the same files. |
@@ -53,6 +54,7 @@ You do not need to remember these: ask your agent in your own words, for example
 | Update | `msm_update_plan_item` | Finishing or changing a task. Moves a task to In Review or Done, or edits it. Only the fields you pass change. |
 | Update | `msm_add_plan_item` | Adding one task. Adds one task. The assignee gets a notification. |
 | Update | `msm_sync_plan` | Sending an approved plan.md to the team. Sends headings and checklist lines only. Repeating it never duplicates or deletes tasks. |
+| Update | `msm_save_diagram` | You ask for a use case, sequence, flow, data, or state diagram. Adds a diagram to the Project Map, or replaces the one with the same title. |
 | Update | `msm_post_message` | You ask the agent to tell the team something. Writes a note on a task, or a team chat message without item_id. Every member is notified. |
 | Set up | `msm_list_projects` | Another tool says there is no project. Lists your projects and marks the one for the open repository. |
 | Set up | `msm_create_project` | The repository has no project and you agree. Creates the project and returns the invite code for teammates. |
@@ -78,7 +80,26 @@ A sync never moves a task backwards on the board.
 ### Import Any Plan or Notes
 
 - **With an agent:** run the `import_plan` prompt of the `msm` server (`/mcp__msm__import_plan notes.md` in Claude Code). The agent keeps only real tasks, sorts them into milestones, asks for your approval, and syncs.
-- **By hand:** on the website, open **Import Markdown** on the Project Plan page and paste your notes. **Copy AI Prompt** gives you the text for any AI chat. Paste its answer back, check the preview, and import.
+- **By hand:** on the website, open **Import Markdown** on the Project Plan page and upload your file. Its headings become milestones and sections, and its lists become tasks, also when it has no checkboxes. For pasted text, choose **Tidy Up**. The page shows the lines it left out, and **Undo** brings your text back. Check the preview, then import.
+- **Free text without lists:** **Copy AI Prompt** gives you the text for any AI chat. Paste its answer back.
+
+How an uploaded plan is read:
+
+| In your file | Becomes |
+| :--- | :--- |
+| Outer heading, or one that starts with Phase, Sprint, Week, and so on | Milestone |
+| Inner heading, bold line, or a list item with other items under it | Section |
+| List item or numbered item | Task. In a file with checkboxes, only the lines with a checkbox |
+| `(High)`, `Priority: high`, `P1` | Priority |
+| `[x]`, ✅, ~~crossed out~~, `(done)` | Done |
+| `[/]`, 🚧, `(in progress)` | In Progress |
+| Normal text, tables, code, and lists under Overview, Notes, Tech Stack, and similar headings | Left out |
+
+## Diagrams
+
+The **Project Map** has a tab for each kind of diagram: use case, sequence, flow, data, and state. Ask your agent, for example "Draw the checkout sequence and save it to MSM", or choose **New Diagram**. Diagrams are [Mermaid](https://mermaid.js.org) text, so no image or source code is stored.
+
+When a label is the exact title of a plan task, it takes the color of that task's status and changes live with the plan. Links, images, and `%%{init}` settings are not allowed.
 
 ## Manual MCP Configuration
 
@@ -98,6 +119,10 @@ Only needed if you do not use `msm setup`. Claude, Cursor, and Antigravity forma
 ## Tray App
 
 The one-line installer on the **CLI & Tray** page saves the server address and adds **MyScrumMaster Tray** to the Start menu. If you downloaded `msm-tray.exe` by itself, type the address in its sign-in window. Open it, click **Sign in with browser**, and approve on the website; you can also paste a token. Then choose **Repositories > Add Repository**. If you have no project for it, the app offers to create one. Connecting AI tools from its menu needs `msm.exe` in the same folder.
+
+### Team Chat
+
+Choose **Team Chat** in the tray menu, or click a message notification. A small window opens with the chat of each project; a notification about a task opens the notes of that task. Enter sends, Shift+Enter starts a new line, and Esc closes the window.
 
 ### Notifications
 

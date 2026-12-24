@@ -42,6 +42,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private TrayHealthState? _currentState;
     private CliConfig _config = new();
     private Session? _session;
+    private ChatForm? _chat;
     private List<PlanItemDto> _myTasks = [];
     private List<FileConflict> _conflicts = [];
     private bool _planChanged = true;
@@ -91,6 +92,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             _serversItem,
             new ToolStripSeparator(),
             new ToolStripMenuItem("Open Dashboard", null, (_, _) => OpenInBrowser(_config.ServerUrl)),
+            new ToolStripMenuItem("Team Chat", null, (_, _) => OpenChat()),
             new ToolStripMenuItem("Refresh Now", null, (_, _) => RefreshAll()),
             _signInItem,
             _soundItem,
@@ -146,27 +148,59 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }, null);
 
     private void OnTaskAssigned(TaskAssignedDto task)
-        => NotifyLive($"{task.ProjectName}: {task.AssignedBy} gave you a task", task.Title);
+        => NotifyLive($"{task.ProjectName}: {task.AssignedBy} gave you a task", task.Title, () => OpenInBrowser(_config.ServerUrl));
 
     private void OnMessage(ProjectMessageDto message)
+        => _uiContext.Post(_ => HandleMessage(message), null);
+
+    private void HandleMessage(ProjectMessageDto message)
     {
-        if (string.Equals(message.AuthorEmail, _config.DeveloperEmail, StringComparison.OrdinalIgnoreCase))
+        if (_isDisposed)
+            return;
+
+        _ = _chat?.ReloadAsync();
+        if (string.Equals(message.AuthorEmail, _config.DeveloperEmail, StringComparison.OrdinalIgnoreCase) || _chat?.IsReading(message) == true)
             return;
 
         var author = message.AuthorName ?? message.AuthorEmail;
         NotifyLive(
             message.PlanItemTitle is null ? $"{message.ProjectName}: message from {author}" : $"{author} on {message.PlanItemTitle}",
-            message.Text);
+            message.Text,
+            () => OpenChat(message));
     }
 
-    private void NotifyLive(string title, string text)
+    /// <param name="openAt">Opens where this message was written: the team chat, or the notes of a task.</param>
+    private void OpenChat(ProjectMessageDto? openAt = null)
+    {
+        if (_session is null)
+        {
+            SignIn();
+            return;
+        }
+
+        if (_chat is null)
+        {
+            _chat = new ChatForm(_session.Api, _config.DeveloperEmail, openAt);
+            _chat.FormClosed += (_, _) => _chat = null;
+            _chat.Show();
+        }
+        else if (openAt is not null)
+        {
+            _chat.GoTo(openAt);
+        }
+        if (_chat.WindowState == FormWindowState.Minimized)
+            _chat.WindowState = FormWindowState.Normal;
+        _chat.Activate();
+    }
+
+    private void NotifyLive(string title, string text, Action onClick)
         => _uiContext.Post(_ =>
         {
             if (_isDisposed)
                 return;
             if (_soundItem.Checked)
                 SystemSounds.Asterisk.Play();
-            Notify(title, text, ToolTipIcon.Info, () => OpenInBrowser(_config.ServerUrl));
+            Notify(title, text, ToolTipIcon.Info, onClick);
         }, null);
 
     private async Task RefreshAsync()
@@ -235,6 +269,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
             return;
         _rejectedSessionKey = null;
         ShowActivity(session, activity.ActiveDevelopers);
+        // Catches up after a lost live connection.
+        _ = _chat?.ReloadAsync();
 
         if (_planChanged)
         {
@@ -379,6 +415,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
     private void CloseSession()
     {
+        _chat?.Close();
         _session?.Close();
         _session = null;
         _myTasks = [];

@@ -21,6 +21,8 @@ export interface TeamHubCallbacks {
   onTaskAssigned: (task: TaskAssignedDto) => void;
   /** A message in any of the signed-in user's projects, their own included. */
   onMessagePosted: (message: ProjectMessageDto) => void;
+  /** Someone saved or deleted a diagram of the open repository's project. */
+  onDiagramsChanged: () => void;
   onMemberJoined?: (memberEvent: ProjectMemberEventDto) => void;
 }
 
@@ -43,6 +45,7 @@ export function createTeamHubConnection(
   connection.on('PlanItemUpdated', callbacks.onPlanItemUpdated);
   connection.on('TaskAssigned', callbacks.onTaskAssigned);
   connection.on('MessagePosted', callbacks.onMessagePosted);
+  connection.on('DiagramsChanged', callbacks.onDiagramsChanged);
   if (callbacks.onMemberJoined) {
     connection.on('MemberJoined', callbacks.onMemberJoined);
   }

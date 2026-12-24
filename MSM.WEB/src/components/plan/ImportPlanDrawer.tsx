@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from 'react';
-import { Bot, Columns2, Eye, FileCode2, Pencil, Sparkles, Upload } from 'lucide-react';
+import { Bot, Columns2, Eye, FileCode2, Pencil, Sparkles, Upload, WandSparkles } from 'lucide-react';
 import { api, ApiError } from '../../lib/api';
 import { copyText } from '../../lib/clipboard';
 import { parseMarkdownPlan, planPrompt, SAMPLE_MARKDOWN_PLAN } from '../../lib/markdownPlan';
+import { tidyPlan } from '../../lib/tidyPlan';
 import type { NotifyFn } from '../../lib/types';
 import { MarkdownPreview } from '../MarkdownPreview';
 import { SlideOverDrawer } from '../reactbits/SlideOverDrawer';
@@ -34,6 +35,8 @@ export function ImportPlanDrawer({
   const [fileDragActive, setFileDragActive] = useState(false);
   const mdFileInputRef = useRef<HTMLInputElement>(null);
 
+  /** The text before tidying, for Undo, and the lines tidying left out. */
+  const [tidied, setTidied] = useState<{ original: string; leftOut: string[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -43,6 +46,19 @@ export function ImportPlanDrawer({
 
   const parsedMarkdown = useMemo(() => parseMarkdownPlan(open ? markdown : ''), [open, markdown]);
 
+  function tidy(source: string) {
+    setError(null);
+    const { markdown: result, tasks, leftOut } = tidyPlan(source);
+    if (tasks === 0) {
+      setMarkdown(source);
+      setTidied(null);
+      setError('No list items were found in this text. Use Copy AI Prompt to let an AI turn it into tasks.');
+      return;
+    }
+    setMarkdown(result);
+    setTidied({ original: source, leftOut });
+  }
+
   async function readMarkdownFile(file: File) {
     setError(null);
     if (file.size > 512 * 1024) {
@@ -51,9 +67,7 @@ export function ImportPlanDrawer({
     }
 
     try {
-      const content = await file.text();
-      setMarkdown(content);
-      onNotify?.(`Loaded ${file.name} into preview.`, 'info');
+      tidy(await file.text());
     } catch {
       setError('Failed to read the Markdown file.');
     }
@@ -93,6 +107,7 @@ export function ImportPlanDrawer({
     setBusy(true);
     try {
       const created = await api.importMarkdownPlan(token, projectId, markdown);
+      setTidied(null);
       onSaved(`Synced ${created.length} ${created.length === 1 ? 'task' : 'tasks'} from Markdown plan.`);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Failed to import Markdown.');
@@ -106,7 +121,7 @@ export function ImportPlanDrawer({
       open={open}
       size="lg"
       title="Import from Markdown Plan"
-      subtitle="Use ## Milestone: Name, ### Section, then - [ ] (To Do), - [/] (In Progress), or - [x] (Done). Importing again updates tasks instead of duplicating them."
+      subtitle="Upload any plan: its lists become milestones, sections and tasks. Check them below before you import. Importing again updates tasks instead of duplicating them."
       onClose={onClose}
     >
       <form onSubmit={handleImportMarkdown} className="space-y-4">
@@ -157,6 +172,15 @@ export function ImportPlanDrawer({
             </button>
             <button
               type="button"
+              title="Turns any list in your text into milestones, sections and tasks"
+              onClick={() => tidy(markdown)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.10] bg-white/[0.03] px-2.5 py-1.5 text-[11px] font-medium text-zinc-200 transition hover:border-white/[0.18] hover:bg-white/[0.07]"
+            >
+              <WandSparkles className="h-3 w-3 text-zinc-400" />
+              <span>Tidy Up</span>
+            </button>
+            <button
+              type="button"
               title="Copies your text with instructions that make any AI keep only the real tasks"
               onClick={() => void handleCopyPrompt()}
               className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.10] bg-white/[0.03] px-2.5 py-1.5 text-[11px] font-medium text-zinc-200 transition hover:border-white/[0.18] hover:bg-white/[0.07]"
@@ -168,6 +192,7 @@ export function ImportPlanDrawer({
               type="button"
               onClick={() => {
                 setMarkdown(SAMPLE_MARKDOWN_PLAN);
+                setTidied(null);
                 setError(null);
               }}
               className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#09090B] px-2.5 py-1.5 text-[11px] font-medium text-zinc-400 transition hover:border-white/[0.16] hover:text-zinc-200"
@@ -177,6 +202,41 @@ export function ImportPlanDrawer({
             </button>
           </div>
         </div>
+
+        {tidied && (
+          <div className="rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-2.5 text-xs text-zinc-300">
+            <div role="status" className="flex flex-wrap items-center justify-between gap-2">
+              <span>
+                Your plan is now in the MSM format
+                {tidied.leftOut.length > 0 &&
+                  `. ${tidied.leftOut.length} ${tidied.leftOut.length === 1 ? 'line is' : 'lines are'} not a task and will not be imported`}
+                .
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setMarkdown(tidied.original);
+                  setTidied(null);
+                }}
+                className="rounded-md px-2 py-1 font-medium text-zinc-200 underline decoration-white/20 hover:text-white"
+              >
+                Undo
+              </button>
+            </div>
+            {tidied.leftOut.length > 0 && (
+              <details className="mt-1.5">
+                <summary className="cursor-pointer text-zinc-400 hover:text-zinc-200">Show what was left out</summary>
+                <ul dir="auto" className="msm-scrollbar mt-1.5 max-h-32 space-y-1 overflow-y-auto text-zinc-400">
+                  {tidied.leftOut.map((line, index) => (
+                    <li key={index} className="break-words">
+                      {line}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </div>
+        )}
 
         {/* Editor & Live Rendered Preview */}
         <div
@@ -246,7 +306,7 @@ export function ImportPlanDrawer({
 
           {parsedMarkdown.tasks.length === 0 ? (
             <div className="py-4 text-center text-[11px] text-zinc-500">
-              No task lines detected yet. Add lines like{' '}
+              No task lines detected yet. Choose <span className="text-zinc-300">Tidy Up</span>, or add lines like{' '}
               <code className="font-mono text-zinc-300">- [ ] Task title</code>,{' '}
               <code className="font-mono text-zinc-300">- [/] In progress</code>, or{' '}
               <code className="font-mono text-zinc-300">- [x] Completed</code>.

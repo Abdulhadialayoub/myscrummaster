@@ -76,6 +76,7 @@ public class McpStdioServerTests
             [
                 "msm_get_plan",
                 "msm_get_messages",
+                "msm_get_diagrams",
                 "msm_get_team_activity",
                 "msm_get_context",
                 "msm_start_task",
@@ -84,6 +85,7 @@ public class McpStdioServerTests
                 "msm_update_plan_item",
                 "msm_add_plan_item",
                 "msm_sync_plan",
+                "msm_save_diagram",
                 "msm_post_message",
                 "msm_list_projects",
                 "msm_create_project"
@@ -176,6 +178,11 @@ public class McpStdioServerTests
         Assert.Equal(new UpdatePlanItemRequestDto(null, null, null, null, "Sign-in API"), client.LastUpdate);
         await CallToolAsync(server, "msm_update_plan_item", $$"""{"item_id":"{{id}}","status":"Done"}""");
         Assert.Equal("main", client.LastUpdate!.LinkedBranch);
+
+        Assert.Contains("Unknown kind", await CallToolAsync(server, "msm_save_diagram", """{"title":"Checkout","kind":"7","source":"x"}"""));
+        await CallToolAsync(server, "msm_save_diagram", """{"title":"Checkout","kind":"Sequence","source":"sequenceDiagram"}""");
+        Assert.DoesNotContain("sequenceDiagram", await CallToolAsync(server, "msm_get_diagrams", "{}"));
+        Assert.Contains("sequenceDiagram", await CallToolAsync(server, "msm_get_diagrams", """{"title":"checkout"}"""));
 
         await CallToolAsync(server, "msm_post_message", $$"""{"item_id":"{{id}}","text":"API is ready"}""");
         Assert.Contains("API is ready", await CallToolAsync(server, "msm_get_messages", $$"""{"item_id":"{{id}}"}"""));

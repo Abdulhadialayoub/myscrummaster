@@ -23,6 +23,12 @@ export const MCP_TOOL_GROUPS: McpToolGroup[] = [
         desc: 'Returns the notes on one task, or the team chat without item_id.',
       },
       {
+        name: 'msm_get_diagrams',
+        when: 'Learning how a feature should work',
+        params: 'title',
+        desc: 'Lists the diagrams of the Project Map. With title it returns the text of one diagram.',
+      },
+      {
         name: 'msm_get_team_activity',
         when: 'Asking who is working right now',
         params: 'branch',
@@ -81,6 +87,12 @@ export const MCP_TOOL_GROUPS: McpToolGroup[] = [
         when: 'Sending an approved plan.md to the team',
         params: 'path',
         desc: 'Sends headings and checklist lines only. Repeating it never duplicates or deletes tasks.',
+      },
+      {
+        name: 'msm_save_diagram',
+        when: 'You ask for a use case, sequence, flow, data, or state diagram',
+        params: 'title, kind, source',
+        desc: 'Adds a diagram to the Project Map, or replaces the one with the same title.',
       },
       {
         name: 'msm_post_message',

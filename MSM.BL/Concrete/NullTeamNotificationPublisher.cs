@@ -25,4 +25,7 @@ public sealed class NullTeamNotificationPublisher : ITeamNotificationPublisher
 
     public Task PublishMessagePostedAsync(ProjectMessageDto message, IReadOnlyCollection<Guid> readerIds, CancellationToken cancellationToken = default)
         => Task.CompletedTask;
+
+    public Task PublishDiagramsChangedAsync(Guid projectId, string repositoryName, CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
 }

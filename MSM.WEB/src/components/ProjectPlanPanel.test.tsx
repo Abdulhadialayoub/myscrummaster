@@ -63,6 +63,18 @@ describe('ProjectPlanPanel', () => {
     expect(screen.getByText('Invoice PDF')).toBeTruthy();
   });
 
+  it('tidies an uploaded plan, and gives the original text back', async () => {
+    renderPlan();
+    await userEvent.click(screen.getByRole('button', { name: 'Import Markdown' }));
+    const original = 'Intro text\n## Phase 1\n1. Order API (High)';
+    await userEvent.upload(document.querySelector<HTMLInputElement>('input[type=file]')!, new File([original], 'plan.md'));
+    const editor = screen.getByPlaceholderText<HTMLTextAreaElement>(/Milestone: Login/);
+    await waitFor(() => expect(editor.value).toBe('## Milestone: Phase 1\n- [ ] [High] Order API'));
+    expect(screen.getByText('Intro text')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(editor.value).toBe(original);
+  });
+
   it('imports a Markdown plan and closes the drawer', async () => {
     const { calls, onRefresh } = renderPlan({ 'POST /api/projects/p1/plan/import-markdown': [login] });
     await userEvent.click(screen.getByRole('button', { name: 'Import Markdown' }));

@@ -15,6 +15,7 @@ import type {
   PatSummaryDto,
   PlanItemDto,
   ProjectDetailDto,
+  ProjectDiagramDto,
   ProjectMessageDto,
   ProjectMemberDto,
   ProjectSummaryDto,
@@ -439,6 +440,22 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ markdown }),
     });
+  },
+
+  getDiagrams(token: string, projectId: string) {
+    return requestJson<ProjectDiagramDto[]>(`/api/projects/${projectId}/diagrams`, token);
+  },
+
+  /** Adds a diagram, or replaces the one with the same title. */
+  saveDiagram(token: string, projectId: string, diagram: Pick<ProjectDiagramDto, 'title' | 'kind' | 'source'>) {
+    return requestJson<ProjectDiagramDto>(`/api/projects/${projectId}/diagrams`, token, {
+      method: 'POST',
+      body: JSON.stringify(diagram),
+    });
+  },
+
+  deleteDiagram(token: string, projectId: string, diagramId: string) {
+    return requestJson<void>(`/api/projects/${projectId}/diagrams/${diagramId}`, token, { method: 'DELETE' });
   },
 
   getMessages(token: string, projectId: string, planItemId?: string) {

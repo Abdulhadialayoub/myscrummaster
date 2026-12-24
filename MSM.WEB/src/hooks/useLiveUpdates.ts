@@ -28,6 +28,7 @@ interface LiveUpdatesOptions {
   setPlanItems: Dispatch<SetStateAction<PlanItemDto[]>>;
   reloadDashboard: () => Promise<void>;
   reloadProjects: (preferredId?: string) => Promise<void>;
+  onDiagramsChanged: () => void;
   onMessage: (message: ProjectMessageDto) => void;
   /** True when the message is already on screen, so it needs no alert. */
   isReading: (message: ProjectMessageDto) => boolean;
@@ -47,6 +48,7 @@ export function useLiveUpdates({
   setPlanItems,
   reloadDashboard,
   reloadProjects,
+  onDiagramsChanged,
   onMessage,
   isReading,
   notify,
@@ -61,6 +63,8 @@ export function useLiveUpdates({
   reloadDashboardRef.current = reloadDashboard;
   const reloadProjectsRef = useRef(reloadProjects);
   reloadProjectsRef.current = reloadProjects;
+  const onDiagramsChangedRef = useRef(onDiagramsChanged);
+  onDiagramsChangedRef.current = onDiagramsChanged;
   const onMessageRef = useRef(onMessage);
   onMessageRef.current = onMessage;
   const isReadingRef = useRef(isReading);
@@ -150,6 +154,9 @@ export function useLiveUpdates({
           `${message.authorName || message.authorEmail} in ${message.planItemTitle || message.projectName}: ${text}`,
           'info'
         );
+      },
+      onDiagramsChanged: () => {
+        if (!disposed) onDiagramsChangedRef.current();
       },
       onMemberJoined: (memberEvent) => {
         if (disposed) return;
