@@ -211,7 +211,7 @@ export function NotificationsSection({ onNotify }: { onNotify?: NotifyFn }) {
             </div>
             <p className="mt-1 leading-relaxed text-zinc-400">
               The bottom-right system tray menu includes a{' '}
-              <code className="font-mono text-zinc-200">Sound Alerts</code> toggle. When
+              <code className="font-mono text-zinc-200">Notifications &gt; Sound Alerts</code> toggle. When
               enabled, new conflicts and newly active teammates trigger Windows alert sounds
               and toast notifications.
             </p>

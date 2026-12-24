@@ -136,7 +136,7 @@ Choose **Team Chat** in the tray menu, or click a message notification. A small 
 | Your sign-in is about to end | 3 days and 1 day before the token expires |
 | You were signed out: the token expired or was removed, or the account was disabled | Within about a minute |
 
-Click a sign-in notification to sign in again. Turn the summary off with **Team Summary Every 10 Minutes** in the menu. Windows can hide notifications while Do Not Disturb is on.
+Click a sign-in notification to sign in again. Turn the sound or the 10-minute summary off under **Notifications** in the menu. Windows can hide notifications while Do Not Disturb is on.
 
 ### Updates
 
@@ -145,6 +145,10 @@ The tray app asks your server for a new version once a week. When there is one, 
 The **Updates** menu changes how often it checks: every day, every week, or every month. **Stay on This Version** stops the checks. This is not recommended: you get no security fixes, and the app can stop working when the server changes.
 
 Updates need a server with `https`. The app always takes the version of the server that is selected.
+
+### Help and About
+
+**Help** in the menu opens the documentation and the FAQ of your server. **About MyScrumMaster** shows the build, when it was installed, and the server and account in use.
 
 ### Sign Out
 

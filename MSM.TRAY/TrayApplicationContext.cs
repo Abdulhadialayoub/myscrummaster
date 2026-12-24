@@ -3,6 +3,7 @@ using System.Drawing.Drawing2D;
 using System.Media;
 using System.Net;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using MSM.CLI.Concrete;
 using MSM.CLI.Config;
 using MSM.CLI.Init;
@@ -101,23 +102,38 @@ internal sealed class TrayApplicationContext : ApplicationContext
         foreach (var (days, item) in _updateSchedule)
             item.Click += (_, _) => SetUpdateSchedule(days);
         _summaryItem.Click += (_, _) => UpdateConfig(config => config.TeamSummary = !config.TeamSummary);
+        var notifications = new ToolStripMenuItem("Notifications");
+        notifications.DropDownItems.AddRange([_soundItem, _summaryItem]);
+        var help = new ToolStripMenuItem("Help");
+        help.DropDownItems.AddRange(
+        [
+            new ToolStripMenuItem("Documentation", null, (_, _) => OpenPage("docs")),
+            new ToolStripMenuItem("Help && FAQ", null, (_, _) => OpenPage("help")),
+            new ToolStripSeparator(),
+            new ToolStripMenuItem("About MyScrumMaster", null, (_, _) => ShowAbout())
+        ]);
+        // The sections have the same names as in the dashboard sidebar.
         _contextMenu.Items.AddRange(
         [
             _statusItem,
             new ToolStripSeparator(),
+            SectionLabel("WORKSPACE"),
+            new ToolStripMenuItem("Open Dashboard", null, (_, _) => OpenPage(string.Empty)),
             _tasksItem,
             _conflictsItem,
-            _repositoriesItem,
-            _serversItem,
-            new ToolStripSeparator(),
-            new ToolStripMenuItem("Open Dashboard", null, (_, _) => OpenInBrowser(_config.ServerUrl)),
             new ToolStripMenuItem("Team Chat", null, (_, _) => OpenChat()),
             new ToolStripMenuItem("Refresh Now", null, (_, _) => RefreshAll()),
-            _signInItem,
-            _soundItem,
-            _summaryItem,
             new ToolStripSeparator(),
+            SectionLabel("MANAGEMENT"),
+            _repositoriesItem,
+            _serversItem,
+            notifications,
+            new ToolStripSeparator(),
+            SectionLabel("TOOLS && SUPPORT"),
             _updatesItem,
+            help,
+            new ToolStripSeparator(),
+            _signInItem,
             _signOutItem,
             new ToolStripMenuItem("Exit", null, (_, _) => ExitApplication())
         ]);
@@ -658,6 +674,32 @@ internal sealed class TrayApplicationContext : ApplicationContext
         item.DropDownItems.Add(new ToolStripMenuItem("Stop Watching", null, (_, _) => UpdateConfig(config => config.WatchedRepositories.Remove(path))));
         return item;
     }
+
+    private static ToolStripLabel SectionLabel(string text)
+        => new(text) { Font = new Font("Segoe UI", 7.5f, FontStyle.Bold), ForeColor = SystemColors.GrayText };
+
+    private void OpenPage(string path) => OpenInBrowser($"{_config.ServerUrl.TrimEnd('/')}/{path}");
+
+    private void ShowAbout()
+        => ShowDialogOnce(() =>
+        {
+            // The programs have no version number; the start of the checksum tells two builds apart.
+            using var exe = File.OpenRead(Environment.ProcessPath!);
+            var build = Convert.ToHexStringLower(SHA256.HashData(exe))[..8];
+            ShowMessage(
+                $"""
+                MyScrumMaster Tray
+                One shared plan and live alerts for your team and its AI agents.
+
+                Build: {build}
+                Installed: {File.GetLastWriteTime(exe.Name):yyyy-MM-dd HH:mm}
+                Server: {_config.ServerUrl}
+                Account: {(_config.HasCredentials() ? _config.DeveloperEmail : "Not signed in")}
+
+                The contents of your files are never sent to the server.
+                """,
+                MessageBoxIcon.Information);
+        });
 
     private static void FillMenu(ToolStripMenuItem parent, string emptyText, IEnumerable<ToolStripMenuItem> items)
     {
