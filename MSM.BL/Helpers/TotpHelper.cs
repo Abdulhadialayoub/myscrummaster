@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
+using MSM.BL.Options;
 
 namespace MSM.BL.Helpers;
 
@@ -137,6 +138,11 @@ public static class TotpHelper
 
         return EncryptedPrefix + Convert.ToBase64String(combined);
     }
+
+    /// <summary>Also reads values saved with the JWT signing key before a separate DataProtectionKey was set.</summary>
+    public static bool TryUnprotectSecret(string? protectedValue, MsmOptions options, out string plainText)
+        => TryUnprotectSecret(protectedValue, options.GetSecretEncryptionKey(), out plainText)
+            || TryUnprotectSecret(protectedValue, options.JwtSigningKey, out plainText);
 
     public static bool TryUnprotectSecret(string? protectedValue, string masterKey, out string plainText)
     {

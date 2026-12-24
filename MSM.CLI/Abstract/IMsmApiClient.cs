@@ -9,6 +9,7 @@ public interface IMsmApiClient
     Task RevokeTokenAsync(Guid tokenId, CancellationToken cancellationToken = default);
     Task<CreatedPatResponseDto> ConnectDeviceAsync(ConnectDeviceRequestDto request, CancellationToken cancellationToken = default);
     Task<List<ProjectSummaryDto>> GetProjectsAsync(CancellationToken cancellationToken = default);
+    Task<ProjectDetailDto> GetProjectAsync(Guid projectId, CancellationToken cancellationToken = default);
     Task<ProjectDetailDto> CreateProjectAsync(CreateProjectRequestDto request, CancellationToken cancellationToken = default);
     Task<List<ProjectDiagramDto>> GetDiagramsAsync(Guid projectId, CancellationToken cancellationToken = default);
     Task<ProjectDiagramDto> SaveDiagramAsync(Guid projectId, SaveDiagramRequestDto request, CancellationToken cancellationToken = default);

@@ -55,7 +55,7 @@ You do not need to remember these: ask your agent in your own words, for example
 | Update | `msm_add_plan_item` | Adding one task. Adds one task. The assignee gets a notification. |
 | Update | `msm_sync_plan` | Sending an approved plan.md to the team. Sends headings and checklist lines only. Repeating it never duplicates or deletes tasks. |
 | Update | `msm_save_diagram` | You ask for a use case, sequence, flow, data, or state diagram. Adds a diagram to the Project Map, or replaces the one with the same title. |
-| Update | `msm_post_message` | You ask the agent to tell the team something. Writes a note on a task, or a team chat message without item_id. Every member is notified. |
+| Update | `msm_post_message` | You ask the agent to tell the team something. Writes a note on a task, or a team chat message without item_id. Every member is notified, and @Full Name mentions someone. |
 | Set up | `msm_list_projects` | Another tool says there is no project. Lists your projects and marks the one for the open repository. |
 | Set up | `msm_create_project` | The repository has no project and you agree. Creates the project and returns the invite code for teammates. |
 
@@ -122,14 +122,14 @@ The one-line installer on the **CLI & Tray** page saves the server address and a
 
 ### Team Chat
 
-Choose **Team Chat** in the tray menu, or click a message notification. A small window opens with the chat of each project; a notification about a task opens the notes of that task. Enter sends, Shift+Enter starts a new line, and Esc closes the window.
+Choose **Team Chat** in the tray menu, or click a message notification. A small window opens with the chat of each project; a notification about a task opens the notes of that task. Enter sends, Shift+Enter starts a new line, and Esc closes the window. The **@** button mentions a member.
 
 ### Notifications
 
 | Windows notification | When |
 | :--- | :--- |
 | Someone gave you a task, with the project, person, and task | At once |
-| A message in the team chat or a note on a task, in any of your projects | At once |
+| A message in the team chat or a note on a task, in any of your projects. When someone writes `@` and your full name or email, the title says that they mentioned you | At once |
 | Someone is editing the same file as you, with the project, person, and file | At once |
 | News from a project: who started working, and who added, moved, or finished which tasks | One summary every 10 minutes, only if something happened. Your own changes are left out |
 | Your sign-in is about to end | 3 days and 1 day before the token expires |

@@ -58,6 +58,14 @@ public class MsmApiClient : IMsmApiClient
     public Task<List<ProjectSummaryDto>> GetProjectsAsync(CancellationToken cancellationToken = default)
         => GetListAsync<ProjectSummaryDto>("api/projects", cancellationToken);
 
+    public async Task<ProjectDetailDto> GetProjectAsync(Guid projectId, CancellationToken cancellationToken = default)
+    {
+        using var response = await _httpClient.GetAsync($"api/projects/{projectId}", cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<ProjectDetailDto>(JsonOptions, cancellationToken)
+               ?? throw new InvalidOperationException($"Empty response for project {projectId}.");
+    }
+
     public Task<ProjectDetailDto> CreateProjectAsync(CreateProjectRequestDto request, CancellationToken cancellationToken = default)
         => PostAsync<CreateProjectRequestDto, ProjectDetailDto>("api/projects", request, cancellationToken);
 

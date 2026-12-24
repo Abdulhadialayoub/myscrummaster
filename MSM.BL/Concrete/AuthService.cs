@@ -137,7 +137,7 @@ public class AuthService(
         var developer = await developerRepository.GetByIdAsync(developerId, cancellationToken);
         if (developer is null
             || !developer.TwoFactorEnabled
-            || !TryUnprotectTwoFactorSecret(developer.TwoFactorSecretProtected, out var secret))
+            || !TotpHelper.TryUnprotectSecret(developer.TwoFactorSecretProtected, _options, out var secret))
         {
             return ServiceResult<AuthResponseDto>.Unauthorized(
                 ApiErrorCodes.AuthTwoFactorNotConfigured,
@@ -240,7 +240,7 @@ public class AuthService(
                 "Two-factor authentication is already enabled on this account.");
         }
 
-        if (!TryUnprotectTwoFactorSecret(developer.TwoFactorPendingSecretProtected, out var pendingSecret))
+        if (!TotpHelper.TryUnprotectSecret(developer.TwoFactorPendingSecretProtected, _options, out var pendingSecret))
         {
             return ServiceResult<EnableTwoFactorResponseDto>.BadRequest(
                 ApiErrorCodes.AuthTwoFactorNotConfigured,
@@ -285,7 +285,7 @@ public class AuthService(
         }
 
         if (!developer.TwoFactorEnabled
-            || !TryUnprotectTwoFactorSecret(developer.TwoFactorSecretProtected, out var secret))
+            || !TotpHelper.TryUnprotectSecret(developer.TwoFactorSecretProtected, _options, out var secret))
         {
             return ServiceResult.BadRequest(
                 ApiErrorCodes.AuthTwoFactorNotConfigured,
@@ -332,7 +332,7 @@ public class AuthService(
         }
 
         if (!developer.TwoFactorEnabled
-            || !TryUnprotectTwoFactorSecret(developer.TwoFactorSecretProtected, out var secret))
+            || !TotpHelper.TryUnprotectSecret(developer.TwoFactorSecretProtected, _options, out var secret))
         {
             return ServiceResult<EnableTwoFactorResponseDto>.BadRequest(
                 ApiErrorCodes.AuthTwoFactorNotConfigured,
@@ -736,18 +736,6 @@ public class AuthService(
 
         await patRepository.TouchLastUsedAsync(token.Id, utcNow, cancellationToken);
         return developer;
-    }
-
-    private bool TryUnprotectTwoFactorSecret(string? protectedValue, out string secret)
-    {
-        var primaryKey = _options.GetSecretEncryptionKey();
-        if (TotpHelper.TryUnprotectSecret(protectedValue, primaryKey, out secret))
-            return true;
-
-        if (!string.Equals(primaryKey, _options.JwtSigningKey, StringComparison.Ordinal))
-            return TotpHelper.TryUnprotectSecret(protectedValue, _options.JwtSigningKey, out secret);
-
-        return false;
     }
 
     private static bool TryVerifyNonReplayedTotp(

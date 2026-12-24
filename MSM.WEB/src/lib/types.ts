@@ -243,6 +243,13 @@ export interface PlanItemDto {
   updatedAtUtc: string;
 }
 
+/** A member's name in a message: where it starts, its length with the @, and who it means. */
+export interface MessageMentionDto {
+  start: number;
+  length: number;
+  emails: string[];
+}
+
 export interface ProjectMessageDto {
   id: string;
   projectId: string;
@@ -254,6 +261,7 @@ export interface ProjectMessageDto {
   authorName?: string | null;
   text: string;
   createdAtUtc: string;
+  mentions: MessageMentionDto[];
 }
 
 export interface ProjectDiagramDto {

@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Options;
 using MSM.BL.Abstract;
 using MSM.BL.Concrete;
+using MSM.BL.Helpers;
 using MSM.BL.Options;
 using MSM.COMMON.Dtos;
 using MSM.DAL.Concrete.InMemory;
@@ -40,7 +41,7 @@ public class ProjectMessageServiceTests
     public async Task Messages_AreForActiveMembersOnly_AndTaskNotesStaySeparateFromTheChat()
     {
         var projectId = await CreateProjectAsync();
-        var service = new ProjectMessageService(new InMemoryProjectMessageRepository(), _projects, _plan, _published, _time);
+        var service = new ProjectMessageService(new InMemoryProjectMessageRepository(), _projects, _plan, _published, Options.Create(new MsmOptions()), _time);
         var task = await _plan.AddAsync(new ProjectPlanItemEntity { ProjectId = projectId, Title = "Login" });
         var foreignTask = await _plan.AddAsync(new ProjectPlanItemEntity { ProjectId = Guid.NewGuid(), Title = "Other" });
 
@@ -59,6 +60,61 @@ public class ProjectMessageServiceTests
         }
         Assert.Equal(404, (await service.GetAsync(projectId, foreignTask.Id, _ids[Owner], Owner)).Error!.StatusCode);
         Assert.Equal(2, _published.Messages.Count);
+    }
+
+    [Fact]
+    public async Task Messages_AreStoredEncrypted_AndStayReadableWhenASeparateKeyIsAdded()
+    {
+        var projectId = await CreateProjectAsync();
+        var stored = new InMemoryProjectMessageRepository();
+        ProjectMessageService Service(MsmOptions options) => new(stored, _projects, _plan, _published, Options.Create(options), _time);
+        var signingKey = TestSecrets.Get("signing");
+        var longest = new string('\u20ac', 2000);
+        async Task<List<string>> ReadAsync(MsmOptions options)
+            => [.. (await Service(options).GetAsync(projectId, null, _ids[Ann], Ann)).Value!.Select(m => m.Text)];
+
+        await Service(new MsmOptions { JwtSigningKey = signingKey }).PostAsync(projectId, _ids[Owner], Owner, "owner", new PostMessageRequestDto(longest));
+        var row = Assert.Single(await stored.GetLatestAsync(projectId, null, 10));
+        Assert.StartsWith("v1:", row.Text);
+        Assert.InRange(row.Text.Length, 1, 8100);
+
+        Assert.Equal([longest], await ReadAsync(new MsmOptions { JwtSigningKey = signingKey, DataProtectionKey = TestSecrets.Get("data") }));
+        Assert.DoesNotContain(longest, await ReadAsync(new MsmOptions { JwtSigningKey = TestSecrets.Get("other") }));
+    }
+
+    [Fact]
+    public async Task Mentions_ReachTheMembersThatAreNamed_InTheChatAndOnTasks()
+    {
+        var projectId = await CreateProjectAsync();
+        var service = new ProjectMessageService(new InMemoryProjectMessageRepository(), _projects, _plan, _published, Options.Create(new MsmOptions()), _time);
+        var task = await _plan.AddAsync(new ProjectPlanItemEntity { ProjectId = projectId, Title = "Login" });
+
+        foreach (var itemId in new Guid?[] { null, task.Id })
+        {
+            await service.PostAsync(projectId, _ids[Owner], Owner, "owner", new PostMessageRequestDto(" Hi @Ann, please check", itemId));
+            var message = Assert.Single((await service.GetAsync(projectId, itemId, _ids[Ann], Ann)).Value!);
+            Assert.True(message.IsMentioned(Ann));
+            Assert.False(message.IsMentioned(Owner));
+            Assert.Equal("@Ann", message.Text.Substring(message.Mentions[0].Start, message.Mentions[0].Length));
+            Assert.True(_published.Messages[^1].Message.IsMentioned(Ann));
+        }
+    }
+
+    [Theory]
+    [InlineData("@Ann Dev and @bob@x.test", "ann.dev@x.test|bob@x.test")]
+    [InlineData("@ann: hi", "ann@x.test")]
+    [InlineData("@Annabel, mail me at me@ann or @Gone @", "")]
+    [InlineData("\u064a\u0627 @\u0633\u0627\u0631\u0629\u060c \u0634\u0648\u0641\u064a", "sara@x.test")]
+    [InlineData("@Sam", "sam1@x.test,sam2@x.test")]
+    public void FindMentions_ReadsFullNamesAndEmails(string text, string expected)
+    {
+        ProjectMemberEntity Member(string email, string? name, string status = "Active") => new() { Email = email, DisplayName = name, Status = status };
+        var mentions = MentionHelper.FindMentions(text,
+        [
+            Member("ann@x.test", "Ann"), Member("ann.dev@x.test", "Ann Dev"), Member("bob@x.test", null), Member("sara@x.test", "\u0633\u0627\u0631\u0629"),
+            Member("sam1@x.test", "Sam"), Member("sam2@x.test", "sam"), Member("gone@x.test", "Gone", "Invited")
+        ]);
+        Assert.Equal(expected, string.Join('|', mentions.Select(m => string.Join(',', m.Emails))));
     }
 
     [Fact]

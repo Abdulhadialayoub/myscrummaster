@@ -171,7 +171,7 @@ Redis is not needed: with one server the app keeps live activity in memory. It s
    | Name | Value |
    |---|---|
    | `ConnectionStrings__Postgres` | `Host=...;Port=5432;Database=...;Username=...;Password=...` (a `postgres://` link does not work) |
-   | `Msm__JwtSigningKey` | A random secret of at least 32 characters. Changing it later signs everyone out and breaks stored 2FA and Azure DevOps secrets |
+   | `Msm__JwtSigningKey` | A random secret of at least 32 characters. Changing it later signs everyone out and breaks stored 2FA and Azure DevOps secrets, and makes older chat messages and task notes unreadable |
    | `Msm__AutoMigrate` | `true` (creates and updates the tables at startup) |
    | `Msm__ActivityRetentionHours` | Optional: how long commits, pull requests, and task claims are kept. Default `24`; `0` keeps them forever. A Super Admin can change it under **System Admin**, and that value then wins |
    | `Msm__PublicUrl` | The site address, e.g. `https://msm.example.com` |

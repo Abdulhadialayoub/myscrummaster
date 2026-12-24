@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Send } from 'lucide-react';
 import { api, ApiError } from '../../lib/api';
 import { getInitials } from '../../lib/format';
 import type { ProjectMessageDto } from '../../lib/types';
+import { MessageInput } from './MessageInput';
 
 interface MessageThreadProps {
   token: string;
@@ -13,6 +14,21 @@ interface MessageThreadProps {
   refreshKey: string;
   emptyText: string;
   listClassName: string;
+}
+
+function highlightMentions({ text, mentions }: ProjectMessageDto): ReactNode[] {
+  const parts: ReactNode[] = [];
+  let end = 0;
+  for (const { start, length } of mentions) {
+    parts.push(
+      text.slice(end, start),
+      <strong key={start} className="rounded bg-white/[0.09] px-1 font-medium text-zinc-100">
+        {text.slice(start, start + length)}
+      </strong>
+    );
+    end = start + length;
+  }
+  return [...parts, text.slice(end)];
 }
 
 /** Messages of one place, oldest first, with a box to write a new one. */
@@ -67,14 +83,6 @@ export function MessageThread({ token, projectId, planItemId, refreshKey, emptyT
     void send();
   }
 
-  function handleKeyDown(event: KeyboardEvent) {
-    // isComposing: Enter also confirms a word in Arabic, Chinese and other input methods.
-    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-      event.preventDefault();
-      void send();
-    }
-  }
-
   return (
     <div className="text-xs">
       <div
@@ -120,7 +128,7 @@ export function MessageThread({ token, projectId, planItemId, refreshKey, emptyT
                     </time>
                   </div>
                   <p dir="auto" className="mt-0.5 leading-relaxed break-words whitespace-pre-wrap text-zinc-300">
-                    {message.text}
+                    {highlightMentions(message)}
                   </p>
                 </div>
               </article>
@@ -130,17 +138,7 @@ export function MessageThread({ token, projectId, planItemId, refreshKey, emptyT
       </div>
 
       <form onSubmit={handleSubmit} className="mt-3 flex items-end gap-2">
-        <textarea
-          dir="auto"
-          rows={2}
-          maxLength={2000}
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          onKeyDown={handleKeyDown}
-          aria-label="Message"
-          placeholder="Write a message. Do not paste code or passwords."
-          className="min-w-0 flex-1 resize-none rounded-lg border border-white/[0.10] bg-[#09090B] px-3 py-2 text-zinc-100 placeholder:text-zinc-500"
-        />
+        <MessageInput token={token} projectId={projectId} value={text} onChange={setText} onSend={() => void send()} />
         <button
           type="submit"
           disabled={sending || !text.trim()}

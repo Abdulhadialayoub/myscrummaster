@@ -128,7 +128,8 @@ public class MsmDbContext(DbContextOptions<MsmDbContext> options) : DbContext(op
             entity.HasKey(e => e.Id);
             entity.Property(e => e.AuthorEmail).HasMaxLength(320).IsRequired();
             entity.Property(e => e.AuthorName).HasMaxLength(200);
-            entity.Property(e => e.Text).HasMaxLength(2000).IsRequired();
+            // The encrypted form of 2000 characters.
+            entity.Property(e => e.Text).HasMaxLength(8100).IsRequired();
             entity.HasIndex(e => new { e.ProjectId, e.PlanItemId, e.CreatedAtUtc });
         });
 

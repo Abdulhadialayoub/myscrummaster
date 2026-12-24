@@ -15,5 +15,13 @@ public record ProjectMessageDto(
     string AuthorEmail,
     string? AuthorName,
     string Text,
-    DateTime CreatedAtUtc
-);
+    DateTime CreatedAtUtc,
+    List<MessageMentionDto> Mentions
+)
+{
+    public bool IsMentioned(string? email)
+        => Mentions is not null && Mentions.Exists(m => m.Emails.Contains(email, StringComparer.OrdinalIgnoreCase));
+}
+
+/// <summary>A member's name in the text: where it starts, its length with the @, and who it means.</summary>
+public record MessageMentionDto(int Start, int Length, List<string> Emails);

@@ -146,12 +146,14 @@ export function useLiveUpdates({
       onMessagePosted: (message) => {
         if (disposed) return;
         onMessageRef.current(message);
-        const isMine = message.authorEmail.toLowerCase() === userRef.current?.email.toLowerCase();
+        const myEmail = userRef.current?.email.toLowerCase();
+        const isMine = message.authorEmail.toLowerCase() === myEmail;
         if (isMine || isReadingRef.current(message)) return;
         if (!silentRef.current) playNotificationSound();
         const text = message.text.length > 120 ? `${message.text.slice(0, 120)}…` : message.text;
+        const mentionsMe = message.mentions.some((m) => m.emails.some((email) => email.toLowerCase() === myEmail));
         notifyRef.current(
-          `${message.authorName || message.authorEmail} in ${message.planItemTitle || message.projectName}: ${text}`,
+          `${message.authorName || message.authorEmail} ${mentionsMe ? 'mentioned you in' : 'in'} ${message.planItemTitle || message.projectName}: ${text}`,
           'info'
         );
       },

@@ -264,18 +264,7 @@ public class AzureDevOpsSyncService(
         if (!storedPat.StartsWith("v1:", StringComparison.Ordinal))
             return storedPat;
 
-        var key = msmOptions.Value.GetSecretEncryptionKey();
-        if (TotpHelper.TryUnprotectSecret(storedPat, key, out var decrypted))
-            return decrypted;
-
-        // Fallback to JwtSigningKey if DataProtectionKey was rotated after PAT storage
-        if (!string.Equals(key, msmOptions.Value.JwtSigningKey, StringComparison.Ordinal)
-            && TotpHelper.TryUnprotectSecret(storedPat, msmOptions.Value.JwtSigningKey, out decrypted))
-        {
-            return decrypted;
-        }
-
-        return null;
+        return TotpHelper.TryUnprotectSecret(storedPat, msmOptions.Value, out var decrypted) ? decrypted : null;
     }
 
     private static async Task<bool> IsAllowedExternalHostAsync(string orgUrl, CancellationToken cancellationToken)

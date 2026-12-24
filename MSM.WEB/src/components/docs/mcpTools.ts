@@ -98,7 +98,7 @@ export const MCP_TOOL_GROUPS: McpToolGroup[] = [
         name: 'msm_post_message',
         when: 'You ask the agent to tell the team something',
         params: 'text, item_id',
-        desc: 'Writes a note on a task, or a team chat message without item_id. Every member is notified.',
+        desc: 'Writes a note on a task, or a team chat message without item_id. Every member is notified, and @Full Name mentions someone.',
       },
     ],
   },

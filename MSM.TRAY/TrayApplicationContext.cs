@@ -163,8 +163,11 @@ internal sealed class TrayApplicationContext : ApplicationContext
             return;
 
         var author = message.AuthorName ?? message.AuthorEmail;
+        var mentioned = message.IsMentioned(_config.DeveloperEmail);
         NotifyLive(
-            message.PlanItemTitle is null ? $"{message.ProjectName}: message from {author}" : $"{author} on {message.PlanItemTitle}",
+            message.PlanItemTitle is null
+                ? $"{message.ProjectName}: {(mentioned ? $"{author} mentioned you" : $"message from {author}")}"
+                : $"{author} {(mentioned ? "mentioned you on" : "on")} {message.PlanItemTitle}",
             message.Text,
             () => OpenChat(message));
     }

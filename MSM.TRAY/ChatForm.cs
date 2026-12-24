@@ -27,7 +27,7 @@ internal sealed class ChatForm : Form
     {
         Name = "text",
         AccessibleName = "Message",
-        PlaceholderText = "Write a message. Enter sends it.",
+        PlaceholderText = "Write a message. Enter sends it, @ mentions a member.",
         Dock = DockStyle.Fill,
         Multiline = true,
         Height = 56,
@@ -35,7 +35,8 @@ internal sealed class ChatForm : Form
         ScrollBars = ScrollBars.Vertical
     };
     private readonly Label _error = new() { Name = "error", AutoSize = true, Dock = DockStyle.Fill, ForeColor = Color.Firebrick };
-    private readonly Button _send = new() { Name = "send", Text = "&Send", AutoSize = true, Dock = DockStyle.Right };
+    private readonly Button _send = new() { Name = "send", Text = "&Send", AutoSize = true };
+    private readonly Button _mention = new() { Name = "mention", Text = "@", AccessibleName = "Mention a member", AutoSize = true };
     private readonly CancellationTokenSource _closed = new();
     private readonly Font _bold;
     private readonly ProjectMessageDto? _openAt;
@@ -75,7 +76,9 @@ internal sealed class ChatForm : Form
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        layout.Controls.AddRange([_place, _messages, _error, _text, _send]);
+        var buttons = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, Margin = Padding.Empty };
+        buttons.Controls.AddRange([_send, _mention]);
+        layout.Controls.AddRange([_place, _messages, _error, _text, buttons]);
         Controls.Add(layout);
 
         _place.SelectedIndexChanged += async (_, _) =>
@@ -85,6 +88,7 @@ internal sealed class ChatForm : Form
             await ReloadAsync();
         };
         _send.Click += async (_, _) => await SendAsync();
+        _mention.Click += async (_, _) => await ShowMembersAsync();
         _text.KeyDown += async (_, e) =>
         {
             if (e.KeyCode != Keys.Enter || e.Shift)
@@ -152,7 +156,14 @@ internal sealed class ChatForm : Form
                 var mine = string.Equals(message.AuthorEmail, _myEmail, StringComparison.OrdinalIgnoreCase);
                 Append(mine ? "You" : message.AuthorName ?? message.AuthorEmail, _bold, SystemColors.WindowText);
                 Append($"  {DateTime.SpecifyKind(message.CreatedAtUtc, DateTimeKind.Utc).ToLocalTime():g}\n", Font, SystemColors.GrayText);
-                Append($"{message.Text}\n\n", Font, SystemColors.WindowText);
+                var end = 0;
+                foreach (var mention in message.Mentions ?? [])
+                {
+                    Append(message.Text[end..mention.Start], Font, SystemColors.WindowText);
+                    end = mention.Start + mention.Length;
+                    Append(message.Text[mention.Start..end], _bold, SystemColors.HotTrack);
+                }
+                Append($"{message.Text[end..]}\n\n", Font, SystemColors.WindowText);
             }
             _messages.ScrollToCaret();
         });
@@ -191,6 +202,32 @@ internal sealed class ChatForm : Form
         if (!IsDisposed)
             _send.Enabled = true;
     }
+
+    /// <summary>Offers the project's members and writes the chosen one into the message.</summary>
+    private Task ShowMembersAsync()
+        => RunAsync("Could not load the members. You can also type @ and a full name.", async () =>
+        {
+            if (_place.SelectedItem is not Place place)
+                return;
+
+            var project = await _api.GetProjectAsync(place.ProjectId, _closed.Token);
+            var members = project.Members.FindAll(m => string.Equals(m.Status, "Active", StringComparison.OrdinalIgnoreCase));
+            var menu = new ContextMenuStrip();
+            foreach (var member in members)
+            {
+                // A name that two members share would mention both, so those are written with their email.
+                var shared = members.Count(m => string.Equals(m.DisplayName, member.DisplayName, StringComparison.OrdinalIgnoreCase)) > 1;
+                var label = shared || string.IsNullOrWhiteSpace(member.DisplayName) ? member.Email : member.DisplayName.Trim();
+                menu.Items.Add(label.Replace("&", "&&"), null, (_, _) =>
+                {
+                    var needsSpace = _text.SelectionStart > 0 && !char.IsWhiteSpace(_text.Text[_text.SelectionStart - 1]);
+                    _text.SelectedText = $"{(needsSpace ? " " : "")}@{label} ";
+                    _text.Focus();
+                });
+            }
+            menu.Closed += (_, _) => BeginInvoke(menu.Dispose);
+            menu.Show(_mention, new Point(0, 0), ToolStripDropDownDirection.AboveRight);
+        });
 
     private async Task RunAsync(string failure, Func<Task> action)
     {

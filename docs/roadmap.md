@@ -8,7 +8,7 @@
 - Use case, sequence, flow, data, and state diagrams with live task status
 - MCP tools and automatic setup for five AI tools
 - Windows tray app
-- Team chat, notes on tasks, and notifications for messages and assigned tasks, also in a small tray chat window
+- Encrypted team chat, notes on tasks, @mentions, and notifications for messages and assigned tasks, also in a small tray chat window
 - Azure DevOps webhooks and manual sync
 - Two-factor sign-in, personal tokens, and project roles
 

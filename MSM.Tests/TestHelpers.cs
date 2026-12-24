@@ -89,6 +89,9 @@ internal sealed class FakeMsmApiClient : IMsmApiClient
         return Task.FromResult(diagram);
     }
 
+    public Task<ProjectDetailDto> GetProjectAsync(Guid projectId, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException();
+
     public List<ProjectMessageDto> Messages { get; } = [];
 
     public Task<List<ProjectMessageDto>> GetMessagesAsync(Guid projectId, Guid? planItemId, CancellationToken cancellationToken = default)
@@ -97,7 +100,7 @@ internal sealed class FakeMsmApiClient : IMsmApiClient
     public Task<ProjectMessageDto> PostMessageAsync(Guid projectId, PostMessageRequestDto request, CancellationToken cancellationToken = default)
     {
         var message = new ProjectMessageDto(
-            Guid.NewGuid(), projectId, "Shop", request.PlanItemId, null, "me@company.com", "Me", request.Text, DateTime.UnixEpoch);
+            Guid.NewGuid(), projectId, "Shop", request.PlanItemId, null, "me@company.com", "Me", request.Text, DateTime.UnixEpoch, []);
         Messages.Add(message);
         return Task.FromResult(message);
     }

@@ -398,8 +398,8 @@ namespace MSM.DAL.Migrations
 
                     b.Property<string>("Text")
                         .IsRequired()
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)");
+                        .HasMaxLength(8100)
+                        .HasColumnType("character varying(8100)");
 
                     b.HasKey("Id");
 

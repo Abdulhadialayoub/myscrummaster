@@ -393,7 +393,7 @@ public class McpStdioServer(
                     type = "object",
                     properties = new
                     {
-                        text = new { type = "string", description = "Plain text, up to 2000 characters. No source code, passwords, or tokens." },
+                        text = new { type = "string", description = "Plain text, up to 2000 characters. Mention a member with @ and their full name or email, for example '@Ann Dev'. No source code, passwords, or tokens." },
                         item_id = new { type = "string", description = "Add it as a note on this task. Omit to write to the team chat." },
                         repository = new { type = "string", description = "Optional repository name override." }
                     },
