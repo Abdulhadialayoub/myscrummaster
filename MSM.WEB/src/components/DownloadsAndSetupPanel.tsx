@@ -15,6 +15,12 @@ function formatBytesToMb(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+const TRAY_FEATURES = [
+  'Sign in with your browser, add your repositories, and connect your AI tools without commands.',
+  'Get a notification when someone edits the same file as you.',
+  'See what your team does in real time, your open tasks, and the team chat.',
+];
+
 export function DownloadsAndSetupPanel() {
   const [downloadInfo, setDownloadInfo] = useState<DownloadInfoDto | null>(null);
   const [copiedField, setCopiedField] = useState<string | null>(null);
@@ -214,95 +220,67 @@ args = ["mcp-serve", "--repo", ${JSON.stringify(normalizedRepo)}]`,
 
   return (
     <div className="space-y-6">
-      {/* 2-Column Direct Downloads */}
-      <div className="grid gap-4 lg:grid-cols-2">
-        <SpotlightCard className="flex flex-col justify-between p-5">
-          <div>
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/[0.08] bg-[#09090B] text-zinc-200">
-                  <AppWindow className="h-4 w-4" />
-                </div>
-                <div>
-                  <h2 className="text-sm font-semibold text-zinc-100">Windows System Tray (`msm-tray.exe`)</h2>
-                  <p className="text-xs text-zinc-500">The app to open: live status and conflict alerts</p>
-                </div>
+      {/* The tray app is the main download; it fetches msm.exe by itself. */}
+      <SpotlightCard className="p-5 sm:p-6">
+        <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-[#09090B] text-zinc-200">
+                <AppWindow className="h-4 w-4" />
               </div>
-              <span className="rounded-md border border-white/[0.08] bg-[#09090B] px-2 py-0.5 font-mono text-[11px] text-zinc-400">
-                {downloadInfo?.trayAvailable ? formatBytesToMb(downloadInfo.traySizeBytes) : 'win-x64'}
-              </span>
+              <div>
+                <h2 className="text-base font-semibold text-zinc-100">MyScrumMaster for Windows</h2>
+                <p className="text-xs text-zinc-400">One app. It guides you through the setup when you open it.</p>
+              </div>
             </div>
 
-            <ul className="mt-3 space-y-1.5 text-xs text-zinc-400">
-              <li className="flex items-center gap-2">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                Sign in with your browser, watch several repositories, and connect AI tools without commands.
-              </li>
-              <li className="flex items-center gap-2">
-                <span className="h-1.5 w-1.5 rounded-full bg-red-400" />
-                Notifies you live when someone edits the same file as you.
-              </li>
-              <li className="flex items-center gap-2">
-                <span className="h-1.5 w-1.5 rounded-full bg-zinc-500" />
-                Tells you what your team did, at once or every 10 minutes. Click the icon to see your open tasks and current conflicts.
-              </li>
+            <ul className="mt-4 space-y-1.5 text-xs text-zinc-400">
+              {TRAY_FEATURES.map((feature) => (
+                <li key={feature} className="flex items-start gap-2">
+                  <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                  {feature}
+                </li>
+              ))}
             </ul>
-            <p className="mt-3 text-xs leading-relaxed text-zinc-400">
+            <p className="mt-4 text-xs leading-relaxed text-zinc-400">
               Server address to enter when it asks:{' '}
-              <code className="font-mono break-all text-zinc-200 select-all">{serverOrigin}</code>. The one-line
-              installer fills it in for you.
+              <code className="font-mono break-all text-zinc-200 select-all">{serverOrigin}</code>
             </p>
           </div>
 
-          <div className="mt-5">
+          <div className="shrink-0 text-center md:w-56">
             <a
               href={`${serverOrigin}/downloads/msm-tray-win-x64.exe`}
               download="msm-tray.exe"
-              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-zinc-100 px-4 py-2 text-xs font-medium text-zinc-950 transition hover:bg-white"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-zinc-100 px-4 py-3 text-sm font-medium text-zinc-950 transition hover:bg-white"
             >
-              <Download className="h-3.5 w-3.5" />
-              Download msm-tray.exe
+              <Download className="h-4 w-4" />
+              Download for Windows
             </a>
-          </div>
-        </SpotlightCard>
-
-        <SpotlightCard className="flex flex-col justify-between p-5">
-          <div>
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/[0.08] bg-[#09090B] text-zinc-200">
-                  <Terminal className="h-4 w-4" />
-                </div>
-                <div>
-                  <h2 className="text-sm font-semibold text-zinc-100">MSM CLI (`msm.exe`)</h2>
-                  <p className="text-xs text-zinc-500">For the terminal and your AI tools, no window</p>
-                </div>
-              </div>
-              <span className="rounded-md border border-white/[0.08] bg-[#09090B] px-2 py-0.5 font-mono text-[11px] text-zinc-400">
-                {downloadInfo?.cliAvailable ? formatBytesToMb(downloadInfo.cliSizeBytes) : 'win-x64'}
-              </span>
-            </div>
-
-            <p className="mt-3 text-xs leading-relaxed text-zinc-400">
-              Runs standalone even on machines without the .NET SDK installed. Sends only local{' '}
-              <code className="font-mono text-zinc-300">.git/HEAD</code> and{' '}
-              <code className="font-mono text-zinc-300">git diff --numstat</code> metadata to the
-              server and gives the MSM tools (MCP) to your AI agent.
+            <p className="mt-2 font-mono text-[11px] text-zinc-500">
+              msm-tray.exe · {downloadInfo?.trayAvailable ? formatBytesToMb(downloadInfo.traySizeBytes) : 'win-x64'}
             </p>
           </div>
+        </div>
 
-          <div className="mt-5">
-            <a
-              href={`${serverOrigin}/downloads/msm-win-x64.exe`}
-              download="msm.exe"
-              className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-white/[0.10] bg-white/[0.03] px-4 py-2 text-xs font-medium text-zinc-200 transition hover:border-white/[0.16] hover:bg-white/[0.07]"
-            >
-              <Download className="h-3.5 w-3.5" />
-              Download msm.exe
-            </a>
-          </div>
-        </SpotlightCard>
-      </div>
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-white/[0.06] pt-4 text-xs text-zinc-400">
+          <p className="flex min-w-0 items-start gap-2">
+            <Terminal className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>
+              <span className="font-medium text-zinc-200">For terminal users:</span> msm.exe has the commands without the
+              app. If you use the app, it gets msm.exe for you.
+            </span>
+          </p>
+          <a
+            href={`${serverOrigin}/downloads/msm-win-x64.exe`}
+            download="msm.exe"
+            className="inline-flex items-center gap-1.5 font-medium text-zinc-200 underline underline-offset-4 transition hover:text-white"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Download msm.exe{downloadInfo?.cliAvailable && ` (${formatBytesToMb(downloadInfo.cliSizeBytes)})`}
+          </a>
+        </div>
+      </SpotlightCard>
 
       {/* Compact 2-Column IDE Setup Center */}
       <SpotlightCard className="p-5">

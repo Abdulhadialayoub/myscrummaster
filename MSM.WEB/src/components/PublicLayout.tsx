@@ -308,15 +308,6 @@ export function PublicLayout({
               </div>
               <div className="grid grid-cols-2 gap-2.5">
                 <a
-                  href={`${serverOrigin}/downloads/msm-win-x64.exe`}
-                  download="msm.exe"
-                  onClick={() => setMobileNavOpen(false)}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#111113] px-3 py-2.5 text-xs font-medium text-zinc-200"
-                >
-                  <Download className="h-3.5 w-3.5 text-zinc-400" />
-                  msm.exe
-                </a>
-                <a
                   href={`${serverOrigin}/downloads/msm-tray-win-x64.exe`}
                   download="msm-tray.exe"
                   onClick={() => setMobileNavOpen(false)}
@@ -324,6 +315,15 @@ export function PublicLayout({
                 >
                   <Download className="h-3.5 w-3.5 text-zinc-400" />
                   msm-tray.exe
+                </a>
+                <a
+                  href={`${serverOrigin}/downloads/msm-win-x64.exe`}
+                  download="msm.exe"
+                  onClick={() => setMobileNavOpen(false)}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#111113] px-3 py-2.5 text-xs font-medium text-zinc-200"
+                >
+                  <Download className="h-3.5 w-3.5 text-zinc-400" />
+                  msm.exe
                 </a>
               </div>
             </div>
@@ -446,11 +446,11 @@ export function PublicLayout({
             <div className="space-y-2.5 text-xs">
               <div className="font-medium text-zinc-200">Downloads</div>
               <div className="flex flex-col items-start gap-2 text-zinc-500">
-                <a href={`${serverOrigin}/downloads/msm-win-x64.exe`} download="msm.exe" className="transition hover:text-zinc-200">
-                  msm.exe (Windows CLI)
-                </a>
                 <a href={`${serverOrigin}/downloads/msm-tray-win-x64.exe`} download="msm-tray.exe" className="transition hover:text-zinc-200">
-                  msm-tray.exe (System Tray)
+                  Windows app (msm-tray.exe)
+                </a>
+                <a href={`${serverOrigin}/downloads/msm-win-x64.exe`} download="msm.exe" className="transition hover:text-zinc-200">
+                  Terminal only (msm.exe)
                 </a>
                 <button type="button" onClick={() => void copyInstallCommand()} className="text-left transition hover:text-zinc-200">
                   Copy install command (PowerShell)
