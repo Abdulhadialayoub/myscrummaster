@@ -47,6 +47,7 @@ When a page grows past a few hundred lines, move its parts into a folder like `p
 | AI agent names and logos | `components/AgentIcon.tsx` |
 | Copy to the clipboard | `lib/clipboard.ts` |
 | React to a live event | `hooks/useLiveUpdates.ts` |
+| Play a sound for an event | `playSound` in `lib/sound.ts` |
 | Show and write messages | `components/messages/MessageThread.tsx` |
 | Text box with @mentions | `components/messages/MessageInput.tsx` |
 | Tell users what changed (What's New) | `lib/updates.ts` |

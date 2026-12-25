@@ -4,7 +4,7 @@ import {
   isSoundEnabled,
   type NotificationPreferenceKey,
   type NotificationPreferences,
-  playNotificationSound,
+  playSound,
   PREFS_CHANGE_EVENT,
   PREFS_KEY,
   resetNotificationPreferencesState,
@@ -56,7 +56,7 @@ export function useSoundSettings() {
     setSoundEnabledState(next);
     setEnabled(next);
     if (next) {
-      playNotificationSound(true);
+      playSound('additions', true);
     }
   }, []);
 
@@ -65,7 +65,7 @@ export function useSoundSettings() {
     setSoundEnabledState(next);
     setEnabled(next);
     if (next) {
-      playNotificationSound(true);
+      playSound('additions', true);
     }
   }, [soundEnabled]);
 

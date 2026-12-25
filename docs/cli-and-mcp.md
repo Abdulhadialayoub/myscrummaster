@@ -143,6 +143,8 @@ Choose **Team Chat** in the tray menu, or click a message notification. A window
 
 The right side lists who is online in the project: everybody who was active in the last 15 minutes. Under each name is their work: the tasks of their AI agents, else their announced task, else their changed files or branch. **Conflict** marks a person who changes the same file as you. Point at a card to read a long text in full.
 
+The two buttons beside the chat's title hide or show the projects and the online list, and the window gets narrower or wider with them. The app remembers your choice. The person button always shows how many people are online, in red when someone changes the same file as you.
+
 ### Notifications
 
 | Windows notification | When |
@@ -156,7 +158,7 @@ The right side lists who is online in the project: everybody who was active in t
 | Your sign-in is about to end | 3 days and 1 day before the token expires |
 | You were signed out: the token expired or was removed, or the account was disabled | Within about a minute |
 
-Click a sign-in notification to sign in again. Turn the sound or the team news off under **Notifications** in the menu. Windows can hide notifications while Do Not Disturb is on.
+Click a sign-in notification to sign in again. Conflicts, tasks, messages, and team news each have their own sound, the same as on the website; the other notifications use the sound of Windows. Turn all sounds or the team news off under **Notifications** in the menu. Windows can hide notifications while Do Not Disturb is on.
 
 ### Updates
 

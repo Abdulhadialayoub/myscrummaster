@@ -46,6 +46,12 @@ public class CliConfig : ServerProfile
     /// <summary>Shows team news when it happens. Otherwise one summary comes every 10 minutes.</summary>
     public bool TeamNewsAtOnce { get; set; } = true;
 
+    /// <summary>Whether the tray's team chat shows the list of projects.</summary>
+    public bool ChatShowsProjects { get; set; } = true;
+
+    /// <summary>Whether the tray's team chat shows who is online.</summary>
+    public bool ChatShowsOnline { get; set; } = true;
+
     /// <summary>The tray's first-run guide was finished or skipped.</summary>
     public bool SetupGuideDone { get; set; }
 

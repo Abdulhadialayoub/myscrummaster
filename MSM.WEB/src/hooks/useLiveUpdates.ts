@@ -1,12 +1,7 @@
 import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import { HttpError } from '@microsoft/signalr';
 import { createTeamHubConnection } from '../lib/signalr';
-import {
-  playActivitySound,
-  playMemberJoinedSound,
-  playNotificationSound,
-  playSuccessSound,
-} from '../lib/sound';
+import { playSound } from '../lib/sound';
 import type {
   ContextItemDto,
   DeveloperActivitySummaryDto,
@@ -147,7 +142,7 @@ export function useLiveUpdates({
         const isOther =
           !currentUser || claim.developerEmail.toLowerCase() !== currentUser.email.toLowerCase();
         if (isOther) {
-          if (!silentRef.current) playActivitySound();
+          if (!silentRef.current) playSound('activity');
           notifyRef.current(
             `${claim.developerName || claim.developerEmail} claimed a new task: ${claim.summary}`,
             'info'
@@ -157,7 +152,7 @@ export function useLiveUpdates({
       },
       onDevOpsEvent: (item) => {
         if (disposed) return;
-        if (!silentRef.current) playNotificationSound();
+        if (!silentRef.current) playSound('devops');
         notifyRef.current(`DevOps event: ${item.title}`, 'info');
         setEvents((prev) => [item, ...prev].slice(0, 30));
       },
@@ -169,7 +164,7 @@ export function useLiveUpdates({
         const now = Date.now();
         if (now - lastPlanSoundAtRef.current >= 800) {
           lastPlanSoundAtRef.current = now;
-          if (!silentRef.current) playSuccessSound();
+          if (!silentRef.current) playSound('additions');
         }
         setPlanItems((prev) => {
           const idx = prev.findIndex((p) => p.id === updatedItem.id);
@@ -181,7 +176,7 @@ export function useLiveUpdates({
       },
       onTaskAssigned: (task) => {
         if (disposed) return;
-        if (!silentRef.current) playNotificationSound();
+        if (!silentRef.current) playSound('task');
         notifyRef.current(`${task.assignedBy} gave you a task in ${task.projectName}: ${task.title}`, 'info');
       },
       onMessagePosted: (message) => {
@@ -190,7 +185,7 @@ export function useLiveUpdates({
         const myEmail = userRef.current?.email.toLowerCase();
         const isMine = message.authorEmail.toLowerCase() === myEmail;
         if (isMine || isReadingRef.current(message)) return;
-        if (!silentRef.current) playNotificationSound();
+        if (!silentRef.current) playSound('message');
         const text = message.text.length > 120 ? `${message.text.slice(0, 120)}…` : message.text;
         const mentionsMe = message.mentions.some((m) => m.emails.some((email) => email.toLowerCase() === myEmail));
         notifyRef.current(
@@ -208,8 +203,9 @@ export function useLiveUpdates({
         const isSelf =
           currentUser && memberEvent.member.email.toLowerCase() === currentUser.email.toLowerCase();
         if (!isSelf) {
-          if (!silentRef.current) playMemberJoinedSound();
-          notifyRef.current(`${actor} joined "${memberEvent.projectName}".`, 'success');
+          if (!silentRef.current) playSound('memberJoined');
+          // Not 'success': that tone has a sound of its own.
+          notifyRef.current(`${actor} joined "${memberEvent.projectName}".`, 'info');
         }
         void reloadProjectsRef.current(selectedProjectIdRef.current ?? undefined);
       },

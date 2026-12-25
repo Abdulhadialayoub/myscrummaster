@@ -1,8 +1,10 @@
 import {
   Activity,
   AlertTriangle,
+  ClipboardCheck,
   GitPullRequest,
   ListTodo,
+  MessageSquare,
   Monitor,
   RotateCcw,
   Terminal,
@@ -12,11 +14,7 @@ import {
 } from 'lucide-react';
 import { useSoundSettings } from '../../hooks/useSoundSettings';
 import {
-  playActivitySound,
-  playConflictSound,
-  playMemberJoinedSound,
-  playNotificationSound,
-  playSuccessSound,
+  playSound,
   type NotificationPreferenceKey,
 } from '../../lib/sound';
 import type { NotifyFn } from '../../lib/types';
@@ -28,49 +26,57 @@ interface SoundCategory {
   desc: string;
   icon: typeof Activity;
   iconClass: string;
-  onTest: () => void;
 }
 
 const SOUND_CATEGORIES: SoundCategory[] = [
   {
     key: 'conflict',
     title: 'File & Parallel Work Conflicts',
-    desc: 'Plays a distinct alert tone when teammates edit the same file or conflicting branches.',
+    desc: 'A harsh alarm that jumps between high and low, when teammates edit the same file.',
     icon: AlertTriangle,
     iconClass: 'text-red-400',
-    onTest: () => playConflictSound(true),
+  },
+  {
+    key: 'task',
+    title: 'Tasks Given to You',
+    desc: 'Two knocks and a long higher note, when someone gives you a task.',
+    icon: ClipboardCheck,
+    iconClass: 'text-zinc-200',
+  },
+  {
+    key: 'message',
+    title: 'Chat Messages & Mentions',
+    desc: 'Two very short high pops, when someone writes in the team chat or on a task.',
+    icon: MessageSquare,
+    iconClass: 'text-zinc-200',
   },
   {
     key: 'memberJoined',
     title: 'New Team Member Joined',
-    desc: 'Plays a warm welcome chime when someone joins the project via invite code or member add.',
+    desc: 'A melody that climbs four steps, when someone joins the project.',
     icon: UserPlus,
     iconClass: 'text-emerald-400',
-    onTest: () => playMemberJoinedSound(true),
   },
   {
     key: 'activity',
     title: 'Live Coding & Task Claims',
-    desc: 'Notifies you when a teammate starts modifying files or claims a task.',
+    desc: 'One long low hum, when a teammate starts changing files or claims a task.',
     icon: Activity,
     iconClass: 'text-amber-400',
-    onTest: () => playActivitySound(true),
   },
   {
     key: 'devops',
     title: 'Azure DevOps Push & Pull Requests',
-    desc: 'Plays a brief notification chime when a new push or PR arrives in the remote repo.',
+    desc: 'A slow doorbell that falls, when a push or pull request arrives.',
     icon: GitPullRequest,
     iconClass: 'text-zinc-200',
-    onTest: () => playNotificationSound(true),
   },
   {
     key: 'additions',
     title: 'Plan Updates & Save Confirmations',
-    desc: 'Plays a confirmation chime when tasks are created or moved, or when settings are saved.',
+    desc: 'One short tick, when tasks are created or moved, or when something is saved.',
     icon: ListTodo,
     iconClass: 'text-emerald-300',
-    onTest: () => playSuccessSound(true),
   },
 ];
 
@@ -163,7 +169,7 @@ export function NotificationsSection({ onNotify }: { onNotify?: NotifyFn }) {
                 <div className="flex shrink-0 items-center gap-2">
                   <button
                     type="button"
-                    onClick={item.onTest}
+                    onClick={() => playSound(item.key, true)}
                     className="rounded-lg border border-white/[0.09] bg-[#111113] px-2.5 py-1.5 text-[11px] font-medium text-zinc-200 transition hover:border-white/[0.18] hover:text-white"
                   >
                     Test
@@ -212,8 +218,8 @@ export function NotificationsSection({ onNotify }: { onNotify?: NotifyFn }) {
             <p className="mt-1 leading-relaxed text-zinc-400">
               The bottom-right system tray menu includes a{' '}
               <code className="font-mono text-zinc-200">Notifications &gt; Sound Alerts</code> toggle. When
-              enabled, new conflicts and newly active teammates trigger Windows alert sounds
-              and toast notifications.
+              enabled, conflicts, tasks, messages, and team news play the same sounds as here. When
+              disabled, notifications arrive without a sound.
             </p>
           </div>
 
