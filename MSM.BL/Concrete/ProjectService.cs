@@ -159,7 +159,7 @@ public class ProjectService(
                     "Only project Owners or Admins can modify an Owner.");
             }
 
-            if (normalizedRole != "Owner" && members.Count(m => m.Role == "Owner") <= 1)
+            if (normalizedRole != "Owner" && !HasOtherOwner(members, existingTarget))
             {
                 return ServiceResult<ProjectMemberDto>.Conflict(
                     ApiErrorCodes.ProjectOwnerCannotBeRemoved,
@@ -214,7 +214,9 @@ public class ProjectService(
                         || (requesterMember is not null
                             && requesterMember.Role is "Owner" or "Maintainer");
 
-        if (!canManage)
+        // Everyone may leave.
+        var isLeaving = targetMember.Id == requesterMember?.Id;
+        if (!canManage && !isLeaving)
         {
             return ServiceResult.Forbidden(
                 ApiErrorCodes.ProjectAccessDenied,
@@ -228,7 +230,7 @@ public class ProjectService(
                 "Only project Owners or Admins can remove an Owner.");
         }
 
-        if (targetMember.Role == "Owner" && members.Count(m => m.Role == "Owner") <= 1)
+        if (targetMember.Role == "Owner" && !HasOtherOwner(members, targetMember))
         {
             return ServiceResult.Conflict(
                 ApiErrorCodes.ProjectOwnerCannotBeRemoved,
@@ -236,6 +238,15 @@ public class ProjectService(
         }
 
         await projectRepository.RemoveMemberAsync(projectId, memberId, cancellationToken);
+        await activeWorkStore.RemoveDeveloperAsync(project.RepositoryName, targetMember.Email, cancellationToken);
+        // A person who was only invited never had access, so nobody needs to hear about it.
+        if (string.Equals(targetMember.Status, "Active", StringComparison.OrdinalIgnoreCase))
+        {
+            await notificationPublisher.PublishMemberLeftAsync(
+                new ProjectMemberLeftDto(project.Id, project.Name, project.RepositoryName, ToMemberDto(targetMember), isLeaving ? null : requesterEmail),
+                members.Where(m => m.Id != memberId).ToList().GetActiveDeveloperIds(),
+                cancellationToken);
+        }
         return ServiceResult.Ok();
     }
 
@@ -491,6 +502,10 @@ public class ProjectService(
             !string.IsNullOrWhiteSpace(project.AzureDevOpsPat),
             project.LastDevOpsSyncAtUtc);
     }
+
+    /// <summary>An invited Owner does not count: they may never join, and the project would have nobody to manage it.</summary>
+    private static bool HasOtherOwner(IEnumerable<ProjectMemberEntity> members, ProjectMemberEntity member)
+        => members.Any(m => m.Id != member.Id && m.Role == "Owner" && string.Equals(m.Status, "Active", StringComparison.OrdinalIgnoreCase));
 
     private static ProjectMemberDto ToMemberDto(ProjectMemberEntity m)
         => new(m.Id, m.DeveloperId, m.Email, m.DisplayName, m.Role, m.Status, m.JoinedAtUtc);

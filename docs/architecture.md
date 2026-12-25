@@ -66,4 +66,6 @@ MSM compares file paths, folders, branch names, and words in the task descriptio
 | Owner, Maintainer | One project | Adds and removes members. Only the Owner deletes the project. |
 | Member | One project | Works on the plan. |
 
+Everyone can leave a project without approval, and the others are told. The only Owner first makes another active member an Owner. Access and live updates stop at once; the person's tasks stay in the plan.
+
 More in [SECURITY.md](../.github/SECURITY.md).

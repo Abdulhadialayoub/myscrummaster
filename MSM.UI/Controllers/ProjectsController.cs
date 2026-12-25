@@ -88,7 +88,7 @@ public class ProjectsController(
     }
 
     [HttpDelete("{id:guid}/members/{memberId:guid}")]
-    [EndpointSummary("Remove a member")]
+    [EndpointSummary("Remove a member, or leave the project")]
     public async Task<IActionResult> RemoveMember(
         Guid id,
         Guid memberId,

@@ -209,6 +209,19 @@ export function useLiveUpdates({
         }
         void reloadProjectsRef.current(selectedProjectIdRef.current ?? undefined);
       },
+      onMemberLeft: ({ member, projectName, removedBy }) => {
+        if (disposed) return;
+        const myEmail = userRef.current?.email.toLowerCase();
+        const isMe = member.email.toLowerCase() === myEmail;
+        // My own click already says what happened.
+        if (removedBy ? removedBy.toLowerCase() !== myEmail : !isMe) {
+          if (!silentRef.current) playSound('memberLeft');
+          const who = isMe ? 'You were' : `${member.displayName || member.email} ${removedBy ? 'was' : 'left'}`;
+          notifyRef.current(`${who} ${removedBy ? 'removed from ' : ''}"${projectName}".`, 'info');
+        }
+        void reloadProjectsRef.current(selectedProjectIdRef.current ?? undefined);
+        if (!isMe) void reloadDashboardRef.current();
+      },
     });
 
     void start();

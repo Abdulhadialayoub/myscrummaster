@@ -37,6 +37,20 @@ public class SignalRNotificationPublisher(IHubContext<TeamHub> hubContext) : ITe
         return hubContext.Clients.Group(group).SendAsync("MemberJoined", memberEvent, cancellationToken);
     }
 
+    public async Task PublishMemberLeftAsync(ProjectMemberLeftDto memberLeft, IReadOnlyCollection<Guid> remainingMemberIds, CancellationToken cancellationToken = default)
+    {
+        var receivers = remainingMemberIds.Select(id => id.ToString()).ToList();
+        if (memberLeft.Member.DeveloperId is { } developerId)
+        {
+            foreach (var connectionId in TeamHub.GetConnectionIds(developerId))
+                await hubContext.Groups.RemoveFromGroupAsync(connectionId, TeamHub.NormalizeGroupName(memberLeft.RepositoryName), cancellationToken);
+            // Their own open pages and apps must drop the project too.
+            receivers.Add(developerId.ToString());
+        }
+
+        await hubContext.Clients.Users(receivers).SendAsync("MemberLeft", memberLeft, cancellationToken);
+    }
+
     public Task PublishTaskAssignedAsync(TaskAssignedDto assignment, Guid assigneeId, CancellationToken cancellationToken = default)
         => hubContext.Clients.User(assigneeId.ToString()).SendAsync("TaskAssigned", assignment, cancellationToken);
 

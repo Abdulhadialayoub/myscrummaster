@@ -180,12 +180,15 @@ interface AddMemberDrawerProps extends DrawerProps {
 export function AddMemberDrawer({ token, open, onClose, onFeedback, detail, onAdded }: AddMemberDrawerProps) {
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteName, setInviteName] = useState('');
-  const [inviteRole, setInviteRole] = useState<'Member' | 'Maintainer'>('Member');
+  const [inviteRole, setInviteRole] = useState('Member');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (open) setError(null);
+    if (!open) return;
+    setError(null);
+    // The last role may not be allowed in this project.
+    setInviteRole('Member');
   }, [open]);
 
   async function handleAddMember(e: FormEvent) {
@@ -229,7 +232,8 @@ export function AddMemberDrawer({ token, open, onClose, onFeedback, detail, onAd
         <p className="rounded-lg border border-white/[0.07] bg-[#09090B] p-3 text-xs leading-relaxed text-zinc-400">
           They are listed as <span className="text-amber-400">Pending Invite</span> with the role you choose, and
           become <span className="text-emerald-400">Active</span> when they sign in and enter the project&apos;s
-          invite code. No email is sent, so share the code yourself.
+          invite code. No email is sent, so share the code yourself. To change the role of a member, enter their email
+          again.
         </p>
         <div>
           <label className="mb-1.5 block text-xs font-medium text-zinc-300">Email</label>
@@ -259,10 +263,13 @@ export function AddMemberDrawer({ token, open, onClose, onFeedback, detail, onAd
             surface="base"
             ariaLabel="Project Role"
             value={inviteRole}
-            onChange={(val) => setInviteRole(val as 'Member' | 'Maintainer')}
+            onChange={(val) => setInviteRole(val)}
             options={[
               { value: 'Member', label: 'Member', description: 'Developer' },
               { value: 'Maintainer', label: 'Maintainer', description: 'Can manage members' },
+              ...(detail?.currentUserRole === 'Owner'
+                ? [{ value: 'Owner', label: 'Owner', description: 'Can also delete the project' }]
+                : []),
             ]}
           />
         </div>

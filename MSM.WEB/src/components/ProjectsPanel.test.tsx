@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { errorReply, mockApi, project, projectDetail } from '../test/helpers';
+import { errorReply, mockApi, project, projectDetail, user } from '../test/helpers';
 import { ProjectsPanel } from './ProjectsPanel';
 
 const projects = [project];
@@ -12,6 +12,7 @@ async function renderProjects(role: string, routes: Parameters<typeof mockApi>[0
   render(
     <ProjectsPanel
       token="session"
+      user={role === 'Owner' ? user : { ...user, id: 'u2', email: 'ann@example.test' }}
       projects={projects}
       selectedProjectId="p1"
       onSelectProject={() => undefined}
@@ -45,6 +46,20 @@ describe('ProjectsPanel', () => {
     expect(calls.some((c) => c.route.startsWith('DELETE'))).toBe(false);
     await userEvent.click(button('Remove')!);
     expect(calls.map((c) => c.route)).toContain('DELETE /api/projects/p1/members/m2');
+  });
+
+  it('leaves the project after confirmation', async () => {
+    const { calls, onProjectsChanged } = await renderProjects('Member', { 'DELETE /api/projects/p1/members/m2': undefined });
+    await userEvent.click(button('Leave Project')!);
+    expect(calls.some((c) => c.route.startsWith('DELETE'))).toBe(false);
+    await userEvent.click(button('Leave')!);
+    await waitFor(() => expect(onProjectsChanged).toHaveBeenCalledWith());
+    expect(calls.map((c) => c.route)).toContain('DELETE /api/projects/p1/members/m2');
+  });
+
+  it('does not let the only Owner leave', async () => {
+    await renderProjects('Owner');
+    expect((button('Leave Project') as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('deletes the project only after confirmation', async () => {

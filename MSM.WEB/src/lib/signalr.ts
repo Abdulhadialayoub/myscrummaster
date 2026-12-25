@@ -5,6 +5,7 @@ import type {
   HubState,
   PlanItemDto,
   ProjectMemberEventDto,
+  ProjectMemberLeftDto,
   ProjectMessageDto,
   TaskAssignedDto,
   TaskClaimResponseDto,
@@ -24,6 +25,8 @@ export interface TeamHubCallbacks {
   /** Someone saved or deleted a diagram of the open repository's project. */
   onDiagramsChanged: () => void;
   onMemberJoined?: (memberEvent: ProjectMemberEventDto) => void;
+  /** Someone left or was removed, in any of the signed-in user's projects; also the user themselves. */
+  onMemberLeft: (memberLeft: ProjectMemberLeftDto) => void;
 }
 
 export function createTeamHubConnection(
@@ -46,6 +49,7 @@ export function createTeamHubConnection(
   connection.on('TaskAssigned', callbacks.onTaskAssigned);
   connection.on('MessagePosted', callbacks.onMessagePosted);
   connection.on('DiagramsChanged', callbacks.onDiagramsChanged);
+  connection.on('MemberLeft', callbacks.onMemberLeft);
   if (callbacks.onMemberJoined) {
     connection.on('MemberJoined', callbacks.onMemberJoined);
   }

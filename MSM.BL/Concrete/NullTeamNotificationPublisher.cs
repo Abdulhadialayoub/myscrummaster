@@ -20,6 +20,9 @@ public sealed class NullTeamNotificationPublisher : ITeamNotificationPublisher
     public Task PublishMemberJoinedAsync(ProjectMemberEventDto memberEvent, CancellationToken cancellationToken = default)
         => Task.CompletedTask;
 
+    public Task PublishMemberLeftAsync(ProjectMemberLeftDto memberLeft, IReadOnlyCollection<Guid> remainingMemberIds, CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
+
     public Task PublishTaskAssignedAsync(TaskAssignedDto assignment, Guid assigneeId, CancellationToken cancellationToken = default)
         => Task.CompletedTask;
 

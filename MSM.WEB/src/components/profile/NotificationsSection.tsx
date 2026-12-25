@@ -8,6 +8,7 @@ import {
   Monitor,
   RotateCcw,
   Terminal,
+  UserMinus,
   UserPlus,
   Volume2,
   VolumeX,
@@ -56,6 +57,13 @@ const SOUND_CATEGORIES: SoundCategory[] = [
     desc: 'A melody that climbs four steps, when someone joins the project.',
     icon: UserPlus,
     iconClass: 'text-emerald-400',
+  },
+  {
+    key: 'memberLeft',
+    title: 'Team Member Left',
+    desc: 'A melody that goes down three steps, when someone leaves or is removed from the project.',
+    icon: UserMinus,
+    iconClass: 'text-zinc-200',
   },
   {
     key: 'activity',

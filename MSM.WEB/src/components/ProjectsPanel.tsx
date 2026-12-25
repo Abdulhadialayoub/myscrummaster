@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
-import { FolderKanban, FolderPlus, Ticket, Users } from 'lucide-react';
+import { FolderKanban, FolderPlus, LogOut, Ticket, Trash2, Users } from 'lucide-react';
 import { api, ApiError } from '../lib/api';
-import type { NotifyFn, ProjectDetailDto, ProjectSummaryDto } from '../lib/types';
-import { DeleteProjectCard } from './projects/DeleteProjectCard';
+import type { NotifyFn, ProjectDetailDto, ProjectSummaryDto, UserProfileDto } from '../lib/types';
+import { ConfirmActionCard } from './projects/ConfirmActionCard';
 import { AddMemberDrawer, CreateProjectDrawer, JoinProjectDrawer } from './projects/ProjectDrawers';
 import { ProjectListRail } from './projects/ProjectListRail';
 import { ProjectOverviewCard } from './projects/ProjectOverviewCard';
@@ -13,6 +13,7 @@ import { SpotlightCard } from './reactbits/SpotlightCard';
 
 interface ProjectsPanelProps {
   token: string;
+  user: UserProfileDto | null;
   projects: ProjectSummaryDto[];
   loadingProjects?: boolean;
   selectedProjectId: string | null;
@@ -26,6 +27,7 @@ type DrawerKind = 'create' | 'join' | 'invite' | null;
 
 export function ProjectsPanel({
   token,
+  user,
   projects,
   loadingProjects = false,
   selectedProjectId,
@@ -133,6 +135,19 @@ export function ProjectsPanel({
     }
   }
 
+  async function handleLeaveProject(memberId: string) {
+    if (!detail) return;
+    setError(null);
+    setFeedback(null);
+    try {
+      await api.removeProjectMember(token, detail.id, memberId);
+      onNotify?.(`You left '${detail.name}'.`, 'info');
+      onProjectsChanged();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to leave the project.');
+    }
+  }
+
   async function handleDeleteProject() {
     if (!detail) return;
     setError(null);
@@ -160,6 +175,11 @@ export function ProjectsPanel({
   }
 
   const canOwn = detail?.currentUserRole === 'Owner';
+  const activeMembers = detail?.members.filter((m) => m.status === 'Active') ?? [];
+  const me = activeMembers.find(
+    (m) => user && (m.developerId === user.id || m.email.toLowerCase() === user.email.toLowerCase())
+  );
+  const isOnlyOwner = me?.role === 'Owner' && !activeMembers.some((m) => m !== me && m.role === 'Owner');
   const drawerProps = { token, onClose: () => setOpenDrawer(null), onFeedback: setFeedback };
 
   return (
@@ -241,7 +261,33 @@ export function ProjectsPanel({
                 onAddMember={() => openDrawerFor('invite')}
                 onRemoveMember={handleRemoveMember}
               />
-              {canOwn && <DeleteProjectCard projectName={detail.name} onDelete={handleDeleteProject} />}
+              {me && (
+                <ConfirmActionCard
+                  icon={LogOut}
+                  label="Leave Project"
+                  text={
+                    isOnlyOwner
+                      ? 'You are the only Owner. To leave, first make a teammate an Owner: enter their email under Add Member.'
+                      : 'Leave this project. The others stay in it and are told that you left.'
+                  }
+                  confirmText={`Leave '${detail.name}'? You lose access at once and need the invite code to come back. Your tasks stay in the plan.`}
+                  confirmLabel="Leave"
+                  busyLabel="Leaving..."
+                  disabled={isOnlyOwner}
+                  onConfirm={() => handleLeaveProject(me.id)}
+                />
+              )}
+              {canOwn && (
+                <ConfirmActionCard
+                  icon={Trash2}
+                  label="Delete Project"
+                  text="Delete this project. Your Git repository is not affected."
+                  confirmText={`Delete '${detail.name}' with its plan, team and activity for everyone? This cannot be undone.`}
+                  confirmLabel="Delete Permanently"
+                  busyLabel="Deleting..."
+                  onConfirm={handleDeleteProject}
+                />
+              )}
             </div>
           )}
         </div>

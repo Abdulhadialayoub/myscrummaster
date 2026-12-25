@@ -63,7 +63,7 @@ const ERROR_CODE_MESSAGES: Record<string, string> = {
   PROJECT_ACCESS_DENIED: 'You do not have permission to access this project or perform this action.',
   PROJECT_REPOSITORY_TAKEN: 'This repository is already linked to another project. Ask its owner for an invite code.',
   PROJECT_INVALID_INVITE_CODE: 'The invite code is invalid or has expired.',
-  PROJECT_OWNER_CANNOT_BE_REMOVED: 'The project owner cannot be removed from the team.',
+  PROJECT_OWNER_CANNOT_BE_REMOVED: 'A project needs an Owner. Make another member an Owner first, or delete the project.',
   PLAN_ITEM_NOT_FOUND: 'Plan item not found.',
   DEVOPS_NOT_CONFIGURED: 'Azure DevOps integration is not configured for this project.',
   DEVOPS_SYNC_FAILED: 'An error occurred while syncing with Azure DevOps.',

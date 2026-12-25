@@ -13,6 +13,16 @@ export interface ProductUpdate {
 export const UPDATES: ProductUpdate[] = [
   {
     date: '2026-12-25',
+    title: 'Leave a project yourself',
+    changes: [
+      { kind: 'New', text: 'Leave a project in Projects & Team, without waiting for anyone. The website and the Windows app update at once.' },
+      { kind: 'New', text: 'When someone leaves or is removed, the others get an alert with its own sound.' },
+      { kind: 'New', text: 'An Owner can make another member an Owner: enter their email again under Add Member and choose the role.' },
+      { kind: 'Fixed', text: 'A person who is removed from a project stops receiving its live updates at once.' },
+    ],
+  },
+  {
+    date: '2026-12-25',
     title: 'A new team chat window and notifications in the Windows app',
     changes: [
       { kind: 'New', text: 'In the Windows app, collapse the projects and the online list of the team chat to a narrow bar with initials. The app remembers your choice.' },

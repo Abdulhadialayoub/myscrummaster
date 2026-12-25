@@ -1,9 +1,11 @@
 using Microsoft.Extensions.Options;
+using MSM.BL.Abstract;
 using MSM.BL.Concrete;
 using MSM.BL.Options;
 using MSM.BL.Validators;
 using MSM.COMMON.Dtos;
 using MSM.COMMON.Errors;
+using MSM.COMMON.Results;
 using MSM.DAL.Concrete.InMemory;
 using Xunit;
 
@@ -11,7 +13,9 @@ namespace MSM.Tests;
 
 public class ProjectServiceTests
 {
-    private static (ProjectService Projects, AuthService Auth, InMemoryDeveloperRepository Devs, InMemoryProjectRepository ProjectsRepo) CreateSut()
+    private static (ProjectService Projects, AuthService Auth, InMemoryDeveloperRepository Devs, InMemoryProjectRepository ProjectsRepo) CreateSut(
+        ITeamNotificationPublisher? publisher = null,
+        IActiveWorkStore? work = null)
     {
         var devs = new InMemoryDeveloperRepository();
         var pats = new InMemoryPersonalAccessTokenRepository();
@@ -29,7 +33,7 @@ public class ProjectServiceTests
             options,
             Options.Create(new SmtpOptions { AllowDevPreviewCode = true }),
             time);
-        var projectService = new ProjectService(projectsRepo, devs, new NullTeamNotificationPublisher(), new InMemoryActiveWorkStore(options, time), options, time);
+        var projectService = new ProjectService(projectsRepo, devs, publisher ?? new NullTeamNotificationPublisher(), work ?? new InMemoryActiveWorkStore(options, time), options, time);
         return (projectService, auth, devs, projectsRepo);
     }
 
@@ -298,5 +302,54 @@ public class ProjectServiceTests
         Assert.False((await validator.ValidateAsync(new AzureDevOpsConfigRequestDto("https://localhost:8080/org", "P", "R", null))).IsValid);
         Assert.False((await validator.ValidateAsync(new AzureDevOpsConfigRequestDto("https://10.0.0.5/org", "P", "R", null))).IsValid);
         Assert.True((await validator.ValidateAsync(new AzureDevOpsConfigRequestDto("https://dev.azure.com/myorg", "P", "R", null))).IsValid);
+    }
+
+    [Fact]
+    public async Task Leaving_NeedsNoApproval_RemovesTheActivity_AndTellsTheOthers()
+    {
+        var published = new RecordingPublisher();
+        var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 18, 0, 0, TimeSpan.Zero));
+        var work = new InMemoryActiveWorkStore(Options.Create(new MsmOptions()), time);
+        var (projects, auth, _, _) = CreateSut(published, work);
+        var owner = (await auth.RegisterAsync(new RegisterRequestDto("owner@company.com", TestSecrets.Get("user"), "Owner"))).Value!.User;
+        var ann = (await auth.RegisterAsync(new RegisterRequestDto("ann@company.com", TestSecrets.Get("user"), "Ann"))).Value!.User;
+        var bob = (await auth.RegisterAsync(new RegisterRequestDto("bob@company.com", TestSecrets.Get("user"), "Bob"))).Value!.User;
+        var project = (await projects.CreateProjectAsync(owner.Id, owner.Email, "Owner", new CreateProjectRequestDto("Core", "core-api", null))).Value!;
+        await projects.JoinByInviteCodeAsync(ann.Id, ann.Email, "Ann", project.InviteCode);
+        var members = (await projects.JoinByInviteCodeAsync(bob.Id, bob.Email, "Bob", project.InviteCode)).Value!.Members;
+        Guid MemberId(string email) => members.Single(m => m.Email == email).Id;
+        await work.RecordHeartbeatAsync(new DeveloperHeartbeatDto(ann.Email, "Ann", "core-api", "main", [], time.GetUtcNow().UtcDateTime));
+
+        // A member may remove only themselves.
+        Assert.Equal(403, (await projects.RemoveMemberAsync(project.Id, MemberId(bob.Email), ann.Id, ann.Email, false)).Error!.StatusCode);
+        Assert.Empty(published.Departures);
+
+        Assert.True((await projects.RemoveMemberAsync(project.Id, MemberId(ann.Email), ann.Id, ann.Email, false)).IsSuccess);
+        Assert.Empty(await projects.GetMyProjectsAsync(ann.Id, ann.Email, "Ann"));
+        Assert.Empty(await work.GetActiveWorkAsync("core-api"));
+        var (left, remaining) = Assert.Single(published.Departures);
+        Assert.Equal(ann.Id, left.Member.DeveloperId);
+        Assert.Null(left.RemovedBy);
+        Assert.Equal(new[] { owner.Id, bob.Id }.Order(), remaining.Order());
+
+        await projects.RemoveMemberAsync(project.Id, MemberId(bob.Email), owner.Id, owner.Email, false);
+        Assert.Equal(owner.Email, published.Departures[1].Event.RemovedBy);
+    }
+
+    [Fact]
+    public async Task LastOwner_CanLeaveOnlyAfterAnotherOwnerJoined()
+    {
+        var (projects, auth, _, _) = CreateSut();
+        var owner = (await auth.RegisterAsync(new RegisterRequestDto("owner@company.com", TestSecrets.Get("user"), "Owner"))).Value!.User;
+        var ann = (await auth.RegisterAsync(new RegisterRequestDto("ann@company.com", TestSecrets.Get("user"), "Ann"))).Value!.User;
+        var project = (await projects.CreateProjectAsync(owner.Id, owner.Email, "Owner", new CreateProjectRequestDto("Core", "core-api", null))).Value!;
+        Task<ServiceResult> LeaveAsync() => projects.RemoveMemberAsync(project.Id, project.Members.Single().Id, owner.Id, owner.Email, false);
+
+        await projects.AddMemberAsync(project.Id, owner.Id, owner.Email, false, new AddProjectMemberRequestDto(ann.Email, "Ann", "Owner"));
+        Assert.Equal(ApiErrorCodes.ProjectOwnerCannotBeRemoved, (await LeaveAsync()).Error!.ErrorCode);
+
+        await projects.JoinByInviteCodeAsync(ann.Id, ann.Email, "Ann", project.InviteCode);
+        Assert.True((await LeaveAsync()).IsSuccess);
+        Assert.Equal("Owner", Assert.Single(await projects.GetMyProjectsAsync(ann.Id, ann.Email, "Ann")).CurrentUserRole);
     }
 }

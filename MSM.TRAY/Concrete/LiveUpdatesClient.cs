@@ -18,7 +18,8 @@ internal sealed class LiveUpdatesClient : IAsyncDisposable
         CliConfig config,
         Action<bool> onChanged,
         Action<TaskAssignedDto> onTaskAssigned,
-        Action<ProjectMessageDto> onMessage)
+        Action<ProjectMessageDto> onMessage,
+        Action<ProjectMemberLeftDto> onMemberLeft)
     {
         _connection = new HubConnectionBuilder()
             .WithUrl($"{config.ServerUrl.TrimEnd('/')}/hubs/team", options =>
@@ -36,6 +37,13 @@ internal sealed class LiveUpdatesClient : IAsyncDisposable
         _connection.On<JsonElement>("PlanItemUpdated", _ => onChanged(true));
         _connection.On("TaskAssigned", onTaskAssigned);
         _connection.On("MessagePosted", onMessage);
+        _connection.On<ProjectMemberLeftDto>("MemberLeft", left =>
+        {
+            // The server took a person who left out of the group, so joining the project again must join it again.
+            lock (_joined)
+                _joined.Remove(left.RepositoryName);
+            onMemberLeft(left);
+        });
         // A new connection starts outside every group, so the reload that follows must join them again.
         _connection.Reconnected += _ =>
         {

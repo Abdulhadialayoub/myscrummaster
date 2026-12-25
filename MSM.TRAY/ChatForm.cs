@@ -425,6 +425,18 @@ internal sealed class ChatForm : ThemedForm
                 _error.Text = "You have no project yet. Create or join one on the website.";
         });
 
+    /// <summary>Drops the projects that the person left.</summary>
+    public void RemoveOtherProjects(IReadOnlySet<Guid> projectIds)
+    {
+        foreach (var card in _places.Items.Cast<CardItem>().Where(c => !projectIds.Contains(((Place)c.Value).ProjectId)).ToList())
+        {
+            _projects.Remove(((Place)card.Value).ProjectId);
+            _places.Items.Remove(card);
+        }
+        if (Current is null && _places.Items.Count > 0)
+            _places.SelectedIndex = 0;
+    }
+
     private async Task SendAsync()
     {
         var text = _text.Text.Trim();

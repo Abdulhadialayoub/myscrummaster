@@ -673,6 +673,7 @@ export default function App() {
             {resolvedTab === 'projects' && (
               <ProjectsPanel
                 token={token}
+                user={user}
                 projects={projects}
                 loadingProjects={loadingProjects}
                 selectedProjectId={selectedProjectId}

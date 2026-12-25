@@ -149,6 +149,12 @@ public class InMemoryActiveWorkStore(
         return Task.FromResult<DeveloperActivitySummaryDto?>(null);
     }
 
+    public Task RemoveDeveloperAsync(string repositoryName, string developerEmail, CancellationToken cancellationToken = default)
+    {
+        _states.TryRemove(StoredDeveloperState.BuildKey(repositoryName, developerEmail), out _);
+        return Task.CompletedTask;
+    }
+
     public Task RemoveRepositoryAsync(string repositoryName, CancellationToken cancellationToken = default)
     {
         foreach (var (key, state) in _states)
