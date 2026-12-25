@@ -13,6 +13,15 @@ export interface ProductUpdate {
 export const UPDATES: ProductUpdate[] = [
   {
     date: '2026-12-25',
+    title: 'See who is online, and follow every app update',
+    changes: [
+      { kind: 'New', text: 'Team chat in the Windows app shows who is online, what each person and their AI agent works on, and who changes the same file as you.' },
+      { kind: 'Improved', text: 'App updates have their own window with the download progress. It says when the update succeeded, or why it did not.' },
+      { kind: 'Fixed', text: 'The menu of the Windows app has no empty space at the left anymore.' },
+    ],
+  },
+  {
+    date: '2026-12-25',
     title: 'A new look for the Windows app',
     changes: [
       { kind: 'New', text: 'The app lists the Git repositories on your computer, with those of your projects first.' },

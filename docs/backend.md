@@ -59,6 +59,7 @@ Register new services in `MSM.UI/Program.cs`. Validators are registered automati
 | Find the Git repositories on this computer | `RepositoryFinder.Find` (`MSM.CLI`) |
 | Know which AI tools are supported and installed | `AiTool.All` and `IsInstalled` (`MSM.CLI`) |
 | Build a window, button, list, or message of the tray app | `ThemedForm`, `ThemedButton`, `CardList`, `MessageDialog` (`MSM.TRAY`) |
+| Say what a teammate works on now | `TeamDigest.WorkOf` (`MSM.CLI`) |
 | Announce a task | `ITaskClaimService.ClaimAsync` |
 | Return an expected error | `ServiceResult` with a code from `ApiErrorCodes` |
 | Validate a request in a controller | `MsmControllerBase.ValidateRequestAsync` |

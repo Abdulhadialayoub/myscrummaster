@@ -27,13 +27,18 @@ public sealed class AppUpdaterTests : IDisposable
         {
             var apps = await updater.FindAsync(Server);
             Assert.Equal(2, apps.Count);
-            await updater.InstallAsync(apps);
+            var parts = new PartList();
+            await updater.InstallAsync(apps, parts);
+            Assert.Equal(1, parts[^1]);
+            Assert.Equal(parts.Order(), parts);
         }
 
         Assert.Equal("new cli", File.ReadAllText(PathOf("msm.exe")));
         Assert.Equal("new tray", File.ReadAllText(PathOf("msm-tray.exe")));
         Assert.Empty(await updater.FindAsync(Server));
-        AppUpdater.DeleteReplaced(_folder);
+        Write("msm-tray.exe.new", "cut off");
+        Assert.True(AppUpdater.DeleteReplaced(_folder));
+        Assert.False(AppUpdater.DeleteReplaced(_folder));
         Assert.Equal(2, Directory.GetFiles(_folder).Length);
     }
 
@@ -63,6 +68,30 @@ public sealed class AppUpdaterTests : IDisposable
         Assert.Equal("new cli", File.ReadAllText(PathOf("msm.exe")));
         Write("msm-tray.dll", "");
         Assert.Empty(await updater.FindAsync(Server));
+    }
+
+    [Fact]
+    public async Task StoppedDownload_ChangesNothing()
+    {
+        Write("msm-tray.exe", "old tray");
+        var updater = CreateUpdater("new tray");
+        using var stop = new CancellationTokenSource();
+        var apps = await updater.FindAsync(Server);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => updater.InstallAsync(apps, new StopAtFirstPart(stop), stop.Token));
+
+        Assert.Equal("old tray", File.ReadAllText(PathOf("msm-tray.exe")));
+        Assert.Single(Directory.GetFiles(_folder));
+    }
+
+    private sealed class PartList : List<double>, IProgress<double>
+    {
+        public void Report(double value) => Add(value);
+    }
+
+    private sealed class StopAtFirstPart(CancellationTokenSource stop) : IProgress<double>
+    {
+        public void Report(double value) => stop.Cancel();
     }
 
     private string PathOf(string name) => Path.Combine(_folder, name);

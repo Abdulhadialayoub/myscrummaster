@@ -28,6 +28,22 @@ public sealed class TeamDigest(string myEmail)
         _ => "To Do"
     };
 
+    /// <summary>What a person works on now: the tasks of their AI agents, else their announced task, else their changed files or branch.</summary>
+    public static string WorkOf(DeveloperActivitySummaryDto developer)
+    {
+        var agentTasks = (developer.Agents ?? []).SelectMany(a => a.Tasks.Select(task => $"{a.Name}: {task}")).ToList();
+        if (agentTasks.Count > 0)
+            return string.Join(", ", agentTasks);
+        if (!string.IsNullOrWhiteSpace(developer.ClaimedTaskSummary))
+            return developer.ClaimedTaskSummary;
+        return developer.ModifiedFiles.Count switch
+        {
+            0 => $"On branch {developer.ActiveBranch}",
+            1 => $"Editing {Path.GetFileName(developer.ModifiedFiles[0].RelativePath)}",
+            var count => $"Editing {count} files on {developer.ActiveBranch}"
+        };
+    }
+
     /// <summary>The project's display name, or the repository name while the project is not loaded.</summary>
     public string ProjectName(string repository) => _projects.GetValueOrDefault(repository, repository);
 

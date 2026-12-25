@@ -42,6 +42,21 @@ public class TeamDigestTests
     }
 
     [Fact]
+    public void WorkOf_PrefersAgentTasks_ThenTheAnnouncedTask_ThenFiles()
+    {
+        var file = new ActiveFileDto("src/Cart.cs", DateTime.UnixEpoch, false);
+        var idle = Dev("Ann");
+        var editing = idle with { ModifiedFiles = [file] };
+        var announced = editing with { ClaimedTaskSummary = "Cart page", Agents = [new AgentWorkDto("1", "Cursor", [], [])] };
+
+        Assert.Equal("On branch main", TeamDigest.WorkOf(idle));
+        Assert.Equal("Editing Cart.cs", TeamDigest.WorkOf(editing));
+        Assert.Equal("Editing 2 files on main", TeamDigest.WorkOf(idle with { ModifiedFiles = [file, file] }));
+        Assert.Equal("Cart page", TeamDigest.WorkOf(announced));
+        Assert.Equal("Claude: Login", TeamDigest.WorkOf(announced with { Agents = [new AgentWorkDto("2", "Claude", ["Login"], [])] }));
+    }
+
+    [Fact]
     public void TakeNews_IgnoresShortBreaks_AndTasksOfAProjectJustJoined()
     {
         var digest = new TeamDigest(Me);
