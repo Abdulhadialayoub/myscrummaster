@@ -38,7 +38,9 @@ export function ConnectDevicePage({ request, token, user, onSwitchAccount }: Con
           <MonitorSmartphone className="h-5 w-5 shrink-0 text-zinc-400" />
           <div className="min-w-0">
             <div className="font-medium break-words text-zinc-100">{request.device}</div>
-            <div className="mt-0.5 break-words text-zinc-400">will use your account {user.email}</div>
+            <div className="mt-0.5 break-words text-zinc-400">
+              will use your account <span className="font-medium text-zinc-100">{user.email}</span>
+            </div>
           </div>
         </div>
         <p className="mt-4 text-xs leading-relaxed text-zinc-400">

@@ -29,9 +29,9 @@ public class PersonalAccessTokenAuthHandler(
 
         if (token.StartsWith(AuthService.PatPrefix, StringComparison.Ordinal))
         {
-            var developer = await authService.ValidatePatAsync(token, Context.RequestAborted);
-            if (developer is null)
-                return AuthenticateResult.Fail("Invalid, expired, or revoked personal access token.");
+            var validated = await authService.ValidatePatAsync(token, Context.RequestAborted);
+            if (validated.Value is not { } developer)
+                return AuthenticateResult.Fail(validated.Error!.Message);
 
             var claims = new List<Claim>
             {
@@ -62,6 +62,12 @@ public class PersonalAccessTokenAuthHandler(
         }
 
         return AuthenticateResult.Fail("Invalid API key or token.");
+    }
+
+    protected override async Task HandleChallengeAsync(AuthenticationProperties properties)
+    {
+        if (!await AccountDisabledChallenge.TryWriteAsync(Context, (await HandleAuthenticateOnceSafeAsync()).Failure))
+            await base.HandleChallengeAsync(properties);
     }
 
     private static string? ExtractToken(HttpRequest request)

@@ -146,6 +146,10 @@ internal sealed class LoginForm : ThemedForm
         {
             _error.Text = "The browser sign-in took too long. Try again.";
         }
+        catch (HttpRequestException ex) when (MsmApiClient.IsAccountDisabled(ex))
+        {
+            _error.Text = "This account has been disabled. Contact your administrator.";
+        }
         catch (HttpRequestException ex) when (useBrowser && ex.StatusCode == HttpStatusCode.BadRequest)
         {
             _error.Text = "The browser sign-in expired. Try again.";

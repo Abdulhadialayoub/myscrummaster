@@ -59,7 +59,7 @@ public class WebhookAuthMiddleware(RequestDelegate next)
         await next(context);
     }
 
-    private static async Task WriteProblemAsync(
+    internal static async Task WriteProblemAsync(
         HttpContext context,
         int statusCode,
         string title,

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
-import { HttpError } from '@microsoft/signalr';
+import { api, ApiError } from '../lib/api';
 import { createTeamHubConnection } from '../lib/signalr';
 import { playSound } from '../lib/sound';
 import type {
@@ -85,6 +85,7 @@ export function useLiveUpdates({
       return;
     }
 
+    const session = token;
     let disposed = false;
     let lost = false;
     let retryTimer: number | undefined;
@@ -105,11 +106,14 @@ export function useLiveUpdates({
         await connection.start();
         if (disposed) return;
         changeState('connected');
-      } catch (err) {
+      } catch {
         if (disposed) return;
         changeState('disconnected');
-        if (err instanceof HttpError && err.statusCode === 401) onUnauthorizedRef.current();
-        else retryTimer = window.setTimeout(() => void start(), RETRY_MS);
+        retryTimer = window.setTimeout(() => void start(), RETRY_MS);
+        // SignalR does not say why it was refused, so ask the API whether the session still works.
+        api.getMe(session).catch((err) => {
+          if (!disposed && err instanceof ApiError && err.status === 401) onUnauthorizedRef.current();
+        });
         return;
       }
       await connection.invoke('JoinRepository', repo).catch(() => changeState('disconnected'));

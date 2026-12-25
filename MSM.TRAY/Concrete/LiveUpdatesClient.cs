@@ -44,6 +44,12 @@ internal sealed class LiveUpdatesClient : IAsyncDisposable
                 _joined.Remove(left.RepositoryName);
             onMemberLeft(left);
         });
+        // The server closes the connection of a disabled account, so the reload finds out at once.
+        _connection.Closed += _ =>
+        {
+            onChanged(true);
+            return Task.CompletedTask;
+        };
         // A new connection starts outside every group, so the reload that follows must join them again.
         _connection.Reconnected += _ =>
         {

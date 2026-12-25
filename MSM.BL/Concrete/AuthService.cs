@@ -27,6 +27,7 @@ public class AuthService(
     TimeProvider timeProvider) : IAuthService
 {
     public const string PatPrefix = "msm_pat_";
+    public const string AccountDisabledMessage = "This account has been disabled. Contact your administrator.";
     public const string TwoFactorChallengePurpose = "2fa_challenge";
     private const string DeviceSignInPurpose = "device_sign_in";
     private const string CodeChallengeClaim = "code_challenge";
@@ -51,7 +52,7 @@ public class AuthService(
         }
 
         if (existing?.DisabledAtUtc is not null)
-            return AccountDisabled();
+            return AccountDisabled<AuthResponseDto>();
 
         var utcNow = timeProvider.GetUtcNow().UtcDateTime;
         var userCount = await developerRepository.CountAsync(cancellationToken);
@@ -101,7 +102,7 @@ public class AuthService(
         }
 
         if (developer.DisabledAtUtc.HasValue)
-            return AccountDisabled();
+            return AccountDisabled<AuthResponseDto>();
 
         var utcNow = timeProvider.GetUtcNow().UtcDateTime;
         if (developer.TwoFactorEnabled && !string.IsNullOrWhiteSpace(developer.TwoFactorSecretProtected))
@@ -152,7 +153,7 @@ public class AuthService(
         }
 
         if (developer.DisabledAtUtc.HasValue)
-            return AccountDisabled();
+            return AccountDisabled<AuthResponseDto>();
 
         developer.LastSeenAtUtc = utcNow;
         await developerRepository.UpdateAsync(developer, cancellationToken);
@@ -160,10 +161,8 @@ public class AuthService(
         return ServiceResult<AuthResponseDto>.Ok(IssueJwtResponse(developer, utcNow));
     }
 
-    private static ServiceResult<AuthResponseDto> AccountDisabled()
-        => ServiceResult<AuthResponseDto>.Forbidden(
-            ApiErrorCodes.AuthAccountDisabled,
-            "This account has been disabled. Contact your administrator.");
+    private static ServiceResult<T> AccountDisabled<T>()
+        => ServiceResult<T>.Forbidden(ApiErrorCodes.AuthAccountDisabled, AccountDisabledMessage);
 
     public async Task<ServiceResult<TwoFactorStatusDto>> GetTwoFactorStatusAsync(
         Guid developerId,
@@ -658,12 +657,15 @@ public class AuthService(
         var developer = principal is not null && principal.FindFirst(CodeChallengeClaim)?.Value == challenge
             ? await developerRepository.GetByIdAsync(developerId, cancellationToken)
             : null;
-        if (developer is null || developer.DisabledAtUtc.HasValue)
+        if (developer is null)
         {
             return ServiceResult<CreatedPatResponseDto>.BadRequest(
                 ApiErrorCodes.BadRequest,
                 "This sign-in request is not valid or has expired. Start again from the app.");
         }
+
+        if (developer.DisabledAtUtc.HasValue)
+            return AccountDisabled<CreatedPatResponseDto>();
 
         var deviceName = principal!.FindFirst(JwtRegisteredClaimNames.Name)?.Value;
         return await CreatePatAsync(developer.Id, new CreatePatRequestDto($"Tray on {deviceName}"), cancellationToken: cancellationToken);
@@ -713,30 +715,36 @@ public class AuthService(
         return patRepository.RevokeAsync(tokenId, requesterDeveloperId, isAdmin, utcNow, cancellationToken);
     }
 
-    public async Task<DeveloperEntity?> ValidatePatAsync(string rawToken, CancellationToken cancellationToken = default)
+    public async Task<ServiceResult<DeveloperEntity>> ValidatePatAsync(string rawToken, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(rawToken) || !rawToken.StartsWith(PatPrefix, StringComparison.Ordinal))
-            return null;
+            return InvalidPat();
 
         var hash = ComputeSha256Hex(rawToken);
         var token = await patRepository.GetByHashAsync(hash, cancellationToken);
         if (token is null)
-            return null;
+            return InvalidPat();
 
         var utcNow = timeProvider.GetUtcNow().UtcDateTime;
         if (token.RevokedAtUtc.HasValue || token.ExpiresAtUtc <= utcNow)
-            return null;
+            return InvalidPat();
 
         var developer = await developerRepository.GetByIdAsync(token.DeveloperId, cancellationToken);
-        if (developer is null || developer.DisabledAtUtc.HasValue)
-            return null;
+        if (developer is null)
+            return InvalidPat();
 
         if (developer.TokensValidAfterUtc.HasValue && token.CreatedAtUtc < developer.TokensValidAfterUtc.Value)
-            return null;
+            return InvalidPat();
+
+        if (developer.DisabledAtUtc.HasValue)
+            return AccountDisabled<DeveloperEntity>();
 
         await patRepository.TouchLastUsedAsync(token.Id, utcNow, cancellationToken);
-        return developer;
+        return ServiceResult<DeveloperEntity>.Ok(developer);
     }
+
+    private static ServiceResult<DeveloperEntity> InvalidPat()
+        => ServiceResult<DeveloperEntity>.Unauthorized(ApiErrorCodes.AuthSessionInvalid, "Invalid, expired, or revoked personal access token.");
 
     private static bool TryVerifyNonReplayedTotp(
         DeveloperEntity developer,
