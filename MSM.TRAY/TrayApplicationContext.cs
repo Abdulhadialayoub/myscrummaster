@@ -29,7 +29,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
     private readonly NotifyIcon _notifyIcon;
     private readonly ContextMenuStrip _contextMenu = new();
-    private readonly ToolStripMenuItem _statusItem = new("MSM · Connecting...") { Enabled = false };
+    private readonly ToolStripLabel _statusItem = new("MyScrumMaster\nConnecting...") { ForeColor = Theme.Text, ImageScaling = ToolStripItemImageScaling.None, ImageAlign = ContentAlignment.MiddleLeft, TextAlign = ContentAlignment.MiddleLeft, Margin = new Padding(2, 6, 2, 6) };
     private readonly ToolStripMenuItem _tasksItem = new("My Tasks");
     private readonly ToolStripMenuItem _conflictsItem = new("Conflicts");
     private readonly ToolStripMenuItem _repositoriesItem = new("Repositories");
@@ -311,7 +311,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
         {
             SetStatus(TrayHealthState.Disconnected, "Signed out. Sign in again");
-            ClearTeamData();
+            StopReading();
+            _chat?.Close();
             // Once per token: the timer keeps trying, because a disabled account can be enabled again.
             if (_session is not null && _rejectedSessionKey != _session.Key)
             {
@@ -326,8 +327,10 @@ internal sealed class TrayApplicationContext : ApplicationContext
         catch (Exception)
         {
             SetStatus(TrayHealthState.Disconnected, NetworkInterface.GetIsNetworkAvailable() ? $"Cannot reach {_config.ServerUrl}" : "You are offline");
-            if (++_failures == FailuresUntilOffline)
-                Notify("You are offline", "The app cannot reach your server, so alerts are paused. It keeps trying and tells you when it is back.", ToolTipIcon.Warning, RefreshAll);
+            if (++_failures >= FailuresUntilOffline)
+                StopReading();
+            if (_failures == FailuresUntilOffline)
+                Notify("You are offline", "The app cannot reach your server, so alerts are paused and your repositories are not read. It keeps trying and tells you when it is back.", ToolTipIcon.Warning, RefreshAll);
         }
         finally
         {
@@ -352,12 +355,16 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
 
         var session = OpenSession();
-        session.Watchers.Update(_config.WatchedRepositories);
+        // Nothing is read while the server is away or refuses the token; removed repositories stop at once.
+        var paused = _failures >= FailuresUntilOffline || _rejectedSessionKey == session.Key;
+        session.Watchers.Update(paused ? [] : _config.WatchedRepositories);
 
         var activity = await session.Api.GetTeamActivityAsync(null, null, _shutdown.Token);
         if (session != _session)
             return;
         _rejectedSessionKey = null;
+        if (paused)
+            session.Watchers.Update(_config.WatchedRepositories);
         ShowActivity(session, activity.ActiveDevelopers);
         // Catches up after a lost live connection.
         _ = _chat?.ReloadAsync();
@@ -421,9 +428,9 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private void SetUpdateSchedule(int days)
         => ShowDialogOnce(() =>
         {
-            if (days == 0 && MessageBox.Show(
+            if (days == 0 && !MessageDialog.Ask(
                 "Stay on this version and stop checking for new ones?\n\nThis is not recommended. You will not get security fixes, and the app can stop working when your server changes. You can still use Updates > Check Now at any time.",
-                "MyScrumMaster", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                "Stay on This Version", risky: true))
             {
                 return;
             }
@@ -466,7 +473,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         var serverUrl = _config.ServerUrl;
         if (!AppUpdater.IsAllowed(serverUrl))
         {
-            ShowMessage($"Updates need a server with https. {serverUrl} does not use it, so download the new version from CLI & Tray in the dashboard.", MessageBoxIcon.Warning);
+            MessageDialog.ShowWarning($"Updates need a server with https. {serverUrl} does not use it, so download the new version from CLI & Tray in the dashboard.");
             return;
         }
 
@@ -483,16 +490,12 @@ internal sealed class TrayApplicationContext : ApplicationContext
             var apps = await updater.FindAsync(serverUrl, cancellationToken: limit.Token);
             if (apps.Count == 0)
             {
-                ShowMessage("You have the version that your server offers.", MessageBoxIcon.Information);
+                MessageDialog.ShowInfo("You have the version that your server offers.");
                 return;
             }
 
-            if (ask && MessageBox.Show(
-                "A new version is ready. Update now? The app restarts by itself.",
-                "MyScrumMaster", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
-            {
+            if (ask && !MessageDialog.Ask("A new version is ready. Update now? The app restarts by itself.", "Update Now", "Later"))
                 return;
-            }
 
             _updateItem.Text = "Downloading the Update...";
             var exePath = Environment.ProcessPath; // Read now: the update renames the running file.
@@ -503,7 +506,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         catch (Exception ex) when (IsUpdateError(ex))
         {
             if (!_isDisposed)
-                ShowMessage($"The update was not installed, and your current version keeps working.\n\n{ex.Message}", MessageBoxIcon.Warning);
+                MessageDialog.ShowWarning($"The update was not installed, and your current version keeps working.\n\n{ex.Message}");
         }
         finally
         {
@@ -634,6 +637,13 @@ internal sealed class TrayApplicationContext : ApplicationContext
         ClearTeamData();
     }
 
+    /// <summary>Without a connection or an account, the last known state would be wrong, so it is removed too.</summary>
+    private void StopReading()
+    {
+        _session?.Watchers.Update([]);
+        ClearTeamData();
+    }
+
     private void ClearTeamData()
     {
         _myTasks = [];
@@ -649,7 +659,10 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
         var accent = UpdateTrayIcon(state);
         _start?.ShowResult(statusText, accent);
-        _statusItem.Text = Escape($"MSM · {statusText}");
+        var logo = _statusItem.Image;
+        _statusItem.Image = Theme.CreateLogo(_contextMenu.LogicalToDeviceUnits(30), accent);
+        logo?.Dispose();
+        _statusItem.Text = Escape($"MyScrumMaster\n{statusText}");
         _notifyIcon.Text = Shorten($"MyScrumMaster: {statusText}", 63);
     }
 
@@ -660,8 +673,12 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _signOutItem.Visible = _config.HasCredentials();
         _signInItem.Text = rejected ? "Sign In Again..." : "Sign In...";
         // Without an account these have nothing to show.
-        foreach (var item in new[] { _tasksItem, _conflictsItem, _chatItem, _refreshItem, _repositoriesItem, _notificationsItem })
-            item.Visible = _config.HasCredentials() && !rejected;
+        var signedIn = _config.HasCredentials() && !rejected;
+        foreach (var item in new[] { _refreshItem, _repositoriesItem, _notificationsItem })
+            item.Visible = signedIn;
+        // The last known tasks and conflicts can be wrong while the server is away.
+        foreach (var item in new[] { _tasksItem, _conflictsItem, _chatItem })
+            item.Visible = signedIn && _currentState != TrayHealthState.Disconnected;
         foreach (var (show, atOnce, item) in _newsSchedule)
             item.Checked = show == _config.TeamSummary && (!show || atOnce == _config.TeamNewsAtOnce);
         foreach (var (days, item) in _updateSchedule)
@@ -729,39 +746,29 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private void RemoveServer(string serverUrl)
         => ShowDialogOnce(() =>
         {
-            var answer = MessageBox.Show(
+            if (MessageDialog.Ask(
                 $"Remove {serverUrl} from this computer? Its saved token and repository list are deleted here. Nothing changes on the server.",
-                "MyScrumMaster", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
-            if (answer == DialogResult.Yes)
+                "Remove Server", risky: true))
+            {
                 UpdateConfig(config => config.OtherServers.RemoveAll(s => s.IsServer(serverUrl)));
+            }
         });
 
     private ToolStripMenuItem BuildRepositoryItem(string path)
     {
-        var problem = _session is null ? "sign in to start" : _session.Watchers.GetProblem(path);
+        var problem = _session is null ? "sign in to start" : _failures >= FailuresUntilOffline ? "paused, offline" : _session.Watchers.GetProblem(path);
         var item = new ToolStripMenuItem(Escape(Path.GetFileName(path) + (problem is null ? string.Empty : $" ({problem})")))
         {
             ToolTipText = path
         };
 
-        var connect = new ToolStripMenuItem("Connect AI Tool");
-        connect.DropDownItems.Add(new ToolStripMenuItem("All of them", null, async (_, _) => await ConnectToolsAsync(path, McpConfigFile.SupportedIdes)));
-        connect.DropDownItems.Add(new ToolStripSeparator());
-        foreach (var (ide, label) in new[]
-                 {
-                     ("claude", "Claude Code"), ("cursor", "Cursor"), ("codex", "Codex"), ("antigravity", "Antigravity"), ("opencode", "OpenCode")
-                 })
-        {
-            connect.DropDownItems.Add(new ToolStripMenuItem(label, null, async (_, _) => await ConnectToolsAsync(path, [ide])));
-        }
-
-        item.DropDownItems.Add(connect);
+        item.DropDownItems.Add(new ToolStripMenuItem("Connect AI Tools...", null, async (_, _) => await ConnectToolsAsync(path)));
         item.DropDownItems.Add(new ToolStripMenuItem("Stop Watching", null, (_, _) => UpdateConfig(config => config.WatchedRepositories.Remove(path))));
         return item;
     }
 
     private static ToolStripLabel SectionLabel(string text)
-        => new(text) { Font = new Font("Segoe UI", 7.5f, FontStyle.Bold), ForeColor = SystemColors.GrayText };
+        => new(text) { Font = new Font("Segoe UI", 7.5f, FontStyle.Bold), ForeColor = Theme.Muted };
 
     private void OpenSetupGuide()
     {
@@ -808,17 +815,17 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 () => CliConfigStore.Load().HasCredentials()),
             new(
                 "Add your repository",
-                () => "Choose the Git folder you work in. MyScrumMaster reads the names of the files you change, never their contents, and shows them to your team.\n\nIf there is no project for it yet, the app offers to create one."
+                () => "Choose the project you work in from the Git repositories on this computer. MyScrumMaster reads the names of the files you change, never their contents, and shows them to your team.\n\nIf there is no project for it yet, the app offers to create one."
                     + (CliConfigStore.Load().WatchedRepositories is { Count: > 0 } repositories ? $"\n\nAdded: {string.Join(", ", repositories.Take(5).Select(Path.GetFileName))}" : string.Empty),
-                "Add Repository...",
+                "Choose Repository...",
                 AddRepositoryAsync,
                 () => CliConfigStore.Load().WatchedRepositories.Count > 0,
                 () => CliConfigStore.Load().HasCredentials() ? null : "Sign in first."),
             new(
                 "Connect your AI tools",
-                () => "Claude Code, Cursor, Codex, Antigravity, and OpenCode can read the shared plan and check for overlapping work before they write code.\n\nThe app shows every change to your files before it makes it.",
-                "Connect...",
-                () => ConnectToolsAsync(CliConfigStore.Load().WatchedRepositories[^1], McpConfigFile.SupportedIdes),
+                () => "Claude Code, Cursor, Codex, Antigravity, and OpenCode can read the shared plan and check for overlapping work before they write code.\n\nThe app checks which of them are on this computer, and you choose. It shows every change to your files before it makes it.",
+                "Check My AI Tools...",
+                () => ConnectToolsAsync(CliConfigStore.Load().WatchedRepositories[^1]),
                 () => _toolsConnected,
                 () => CliConfigStore.Load().WatchedRepositories.Count == 0 ? "Add a repository first." : null),
             new(
@@ -862,7 +869,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or COMException)
         {
-            ShowMessage($"The app could not be installed there: {ex.Message}", MessageBoxIcon.Warning);
+            MessageDialog.ShowWarning($"The app could not be installed there: {ex.Message}");
         }
     }
 
@@ -874,7 +881,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             // The programs have no version number; the start of the checksum tells two builds apart.
             using var exe = File.OpenRead(Environment.ProcessPath!);
             var build = Convert.ToHexStringLower(SHA256.HashData(exe))[..8];
-            ShowMessage(
+            MessageDialog.ShowInfo(
                 $"""
                 MyScrumMaster Tray
                 One shared plan and live alerts for your team and its AI agents.
@@ -885,8 +892,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 Account: {(_config.HasCredentials() ? _config.DeveloperEmail : "Not signed in")}
 
                 The contents of your files are never sent to the server.
-                """,
-                MessageBoxIcon.Information);
+                """);
         });
 
     private static void FillMenu(ToolStripMenuItem parent, string emptyText, IEnumerable<ToolStripMenuItem> items)
@@ -917,14 +923,15 @@ internal sealed class TrayApplicationContext : ApplicationContext
     {
         var account = CliConfigStore.Load();
         var confirmed = false;
-        ShowDialogOnce(() => confirmed = MessageBox.Show(
+        ShowDialogOnce(() => confirmed = MessageDialog.Ask(
             $"Sign out of {account.ServerUrl}?\n\nThe access token is removed from this computer and from the server. msm and your AI tools use the same token, so they are signed out here too. Your repository list on this computer is cleared; the repositories themselves do not change.",
-            "MyScrumMaster", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes);
+            "Sign Out", risky: true));
         if (!confirmed)
             return;
 
         // Closed first, so the removed token is not reported as an unexpected sign-out.
         CloseSession();
+        _toolsConnected = false;
         UpdateConfig(config =>
         {
             if (config.IsServer(account.ServerUrl))
@@ -970,14 +977,11 @@ internal sealed class TrayApplicationContext : ApplicationContext
         string? selected = null;
         ShowDialogOnce(() =>
         {
-            using var dialog = new FolderBrowserDialog
-            {
-                Description = "Select a Git repository to watch (read-only)",
-                UseDescriptionForTitle = true,
-                ShowNewFolderButton = false
-            };
-            if (dialog.ShowDialog() == DialogResult.OK)
-                selected = dialog.SelectedPath;
+            using var picker = new RepositoryPickerForm(
+                CliConfigStore.Load().WatchedRepositories,
+                token => _session?.Api.GetProjectsAsync(token) ?? Task.FromResult(new List<ProjectSummaryDto>()));
+            if (picker.ShowDialog() == DialogResult.OK)
+                selected = picker.SelectedPath;
         });
         if (string.IsNullOrWhiteSpace(selected))
             return;
@@ -987,7 +991,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         // .git is a file in worktrees and submodules.
         if (!Path.Exists(Path.Combine(root, ".git")))
         {
-            ShowMessage($"{selected} is not inside a Git repository, or Git is not installed.", MessageBoxIcon.Warning);
+            MessageDialog.ShowWarning($"{selected} is not inside a Git repository, or Git is not installed.");
             return;
         }
 
@@ -1011,15 +1015,18 @@ internal sealed class TrayApplicationContext : ApplicationContext
             if (await RepositorySetup.HasProjectAsync(api, repositoryName, _shutdown.Token))
                 return;
 
-            var answer = DialogResult.No;
-            ShowDialogOnce(() => answer = MessageBox.Show(
-                $"You have no project for '{repositoryName}' yet. Create it now?\n\nChoose No if a teammate already created it, and ask them for an invite code.",
-                "MyScrumMaster", MessageBoxButtons.YesNo, MessageBoxIcon.Question));
-            if (answer != DialogResult.Yes)
+            var create = false;
+            ShowDialogOnce(() => create = MessageDialog.Ask(
+                $"You have no project for '{repositoryName}' yet. Create it now?\n\nIf a teammate already created it, choose Not Now and ask them for an invite code.",
+                "Create Project", "Not Now"));
+            if (!create)
                 return;
 
             var (created, message) = await RepositorySetup.CreateProjectAsync(api, repositoryName, _shutdown.Token);
-            ShowMessage(message, created ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+            if (created)
+                MessageDialog.ShowInfo(message);
+            else
+                MessageDialog.ShowWarning(message);
             RefreshAll();
         }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
@@ -1038,40 +1045,48 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            ShowMessage($"Could not save your settings: {ex.Message}", MessageBoxIcon.Error);
+            MessageDialog.ShowWarning($"Could not save your settings: {ex.Message}");
         }
 
+        _setupGuide?.Reload();
         RefreshAll();
     }
 
-    private async Task ConnectToolsAsync(string path, IEnumerable<string> ides)
+    private async Task ConnectToolsAsync(string path)
     {
         if (ResolveCliExecutable() is null)
             await DownloadCliAsync();
         var msmExe = ResolveCliExecutable();
         if (msmExe is null)
         {
-            ShowMessage("AI tools connect through msm.exe, which was not found. Install it from CLI & Tray in the dashboard, or put it next to msm-tray.exe.", MessageBoxIcon.Warning);
+            MessageDialog.ShowWarning("AI tools connect through msm.exe, which was not found. Install it from CLI & Tray in the dashboard, or put it next to msm-tray.exe.");
             return;
         }
 
         try
         {
-            var setup = await RepositorySetup.PlanAsync(path, ides, msmExe);
-            var answer = DialogResult.No;
-            ShowDialogOnce(() => answer = MessageBox.Show(
-                setup.Describe() + "\n\nApply these changes?", "MyScrumMaster", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2));
-            if (answer != DialogResult.Yes)
+            var setup = await RepositorySetup.PlanAsync(path, McpConfigFile.SupportedIdes, msmExe);
+            _toolsConnected = setup.Configs.Any(c => c.IsConnected);
+            var confirmed = false;
+            ShowDialogOnce(() =>
+            {
+                using var picker = new ToolPickerForm(setup);
+                if (picker.ShowDialog() != DialogResult.OK)
+                    return;
+                setup = setup with { Configs = [.. picker.Chosen] };
+                confirmed = MessageDialog.Ask(setup.Describe(), "Apply Changes");
+            });
+            if (!confirmed)
                 return;
 
             using var report = new StringWriter();
             setup.Apply(report);
             _toolsConnected = true;
-            ShowMessage(report.ToString(), MessageBoxIcon.Information);
+            MessageDialog.ShowInfo(report.ToString());
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            ShowMessage($"Could not finish the setup: {ex.Message}", MessageBoxIcon.Error);
+            MessageDialog.ShowWarning($"Could not finish the setup: {ex.Message}");
         }
     }
 
@@ -1091,9 +1106,6 @@ internal sealed class TrayApplicationContext : ApplicationContext
             _dialogOpen = false;
         }
     }
-
-    private static void ShowMessage(string text, MessageBoxIcon icon)
-        => MessageBox.Show(text, "MyScrumMaster", MessageBoxButtons.OK, icon);
 
     private static string Escape(string text) => text.Replace("&", "&&");
 
@@ -1115,7 +1127,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
         catch (Exception ex)
         {
-            ShowMessage($"Could not open {uri}: {ex.Message}", MessageBoxIcon.Warning);
+            MessageDialog.ShowWarning($"Could not open {uri}: {ex.Message}");
         }
     }
 
@@ -1136,6 +1148,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             _start?.Close();
             CloseSession();
             _notifyIcon.Dispose();
+            _statusItem.Image?.Dispose();
             _contextMenu.Dispose();
             ReleaseCurrentIcon();
         }
@@ -1147,9 +1160,9 @@ internal sealed class TrayApplicationContext : ApplicationContext
     {
         var accent = state switch
         {
-            TrayHealthState.Connected => Color.FromArgb(52, 211, 153),
-            TrayHealthState.Conflict => Color.FromArgb(248, 113, 113),
-            _ => Color.FromArgb(251, 191, 36)
+            TrayHealthState.Connected => Theme.Success,
+            TrayHealthState.Conflict => Theme.Danger,
+            _ => Theme.Warning
         };
         if (_currentState == state)
             return accent;
@@ -1161,7 +1174,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.Clear(Color.Transparent);
 
-            using var bgBrush = new SolidBrush(Color.FromArgb(17, 17, 19));
+            using var bgBrush = new SolidBrush(Theme.Surface);
             using var borderPen = new Pen(Color.FromArgb(82, 82, 91), 1.2f);
             g.FillEllipse(bgBrush, 1, 1, 14, 14);
             g.DrawEllipse(borderPen, 1, 1, 14, 14);

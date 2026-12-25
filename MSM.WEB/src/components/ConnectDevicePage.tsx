@@ -45,6 +45,10 @@ export function ConnectDevicePage({ request, token, user, onSwitchAccount }: Con
           Approve only if you just pressed “Sign in with browser” in the tray app or ran msm in a terminal. You can remove
           its access later under Tokens (PAT).
         </p>
+        <p className="mt-2 text-xs leading-relaxed text-zinc-400">
+          Keep the app or terminal open. If your browser cannot reach 127.0.0.1 after you approve, the app was closed or
+          stopped waiting: start the sign-in there again.
+        </p>
         {error && (
           <p role="alert" className="mt-4 text-xs text-red-400">
             {error}

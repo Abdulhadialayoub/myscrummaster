@@ -2,6 +2,8 @@ import { DocsContent } from './DocsPage';
 import { DownloadsAndSetupPanel } from './DownloadsAndSetupPanel';
 import { HelpContent } from './HelpPage';
 import { PublicLayout, type PublicPageKey } from './PublicLayout';
+import { UpdateList } from './UpdateList';
+import { UPDATES } from '../lib/updates';
 
 export type ContentPageKey = Exclude<PublicPageKey, 'home'>;
 
@@ -23,13 +25,17 @@ const PAGE_INTRO: Record<ContentPageKey, { title: string; description: string }>
     description:
       'Quickstart guide, 100% read-only Git privacy guarantee, AI agent tools, and CLI reference.',
   },
+  updates: {
+    title: 'What’s New',
+    description: 'New features, improvements, and fixes, newest first.',
+  },
   help: {
     title: 'Help Center & FAQ',
     description: 'Quick answers for setup, Git privacy, IDE MCP integration, and database verification.',
   },
 };
 
-/** The Download, Docs, and Help pages: one shared frame with different content. */
+/** The Download, Docs, What's New, and Help pages: one shared frame with different content. */
 export function PublicPages({
   page,
   isAuthenticated,
@@ -62,6 +68,7 @@ export function PublicPages({
               onOpenHelp={() => onNavigatePage('help')}
             />
           )}
+          {page === 'updates' && <UpdateList updates={UPDATES} />}
           {page === 'help' && (
             <HelpContent
               onOpenDownloads={() => onNavigatePage('download')}

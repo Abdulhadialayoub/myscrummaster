@@ -8,6 +8,7 @@ describe('navigation', () => {
     ['/', false, 'home'],
     ['/', true, 'dashboard'],
     ['/DOCS', false, 'docs'],
+    ['/updates/', true, 'updates'],
     ['/reset-password', true, 'auth'],
   ])('opens %s (signed in: %s) as %s', (path, signedIn, view) => {
     expect(resolveViewFromPath(path, signedIn)).toBe(view);

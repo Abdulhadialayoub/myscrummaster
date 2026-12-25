@@ -131,7 +131,7 @@ Only needed if you do not use `msm setup`. Claude, Cursor, and Antigravity forma
 
 The one-line installer on the **CLI & Tray** page saves the server address and adds **MyScrumMaster Tray** to the Start menu. You can also download `msm-tray.exe` by itself.
 
-The first time you open it, the **setup guide** leads you through everything: install the app in a folder you choose, sign in with your browser (or paste a token), add your repository, and connect your AI tools. If the repository has no project, the app offers to create one. If `msm.exe` is missing, the app downloads it from your server, which needs `https`. You can skip a step or the whole guide, and open it again under **Help > Setup Guide**.
+The first time you open it, the **setup guide** leads you through everything: install the app in a folder you choose, sign in with your browser (or paste a token), add your repository, and connect your AI tools. The app lists the Git repositories it finds on this computer, those of your projects first; **Browse** selects any other folder. It then checks which AI tools are installed (Claude Code, Cursor, Codex, Antigravity, OpenCode), chooses those for you, and shows every file change before it makes it. If the repository has no project, the app offers to create one. If `msm.exe` is missing, the app downloads it from your server, which needs `https`. You can skip a step or the whole guide, and open it again under **Help > Setup Guide**.
 
 When you are signed in, a small window above the clock shows that the app starts and whether it reached your server. It closes by itself, or when you click it.
 
@@ -139,7 +139,7 @@ Click the icon next to the clock, with the left or right button, to open the men
 
 ### Team Chat
 
-Choose **Team Chat** in the tray menu, or click a message notification. A small window opens with the chat of each project; a notification about a task opens the notes of that task. Enter sends, Shift+Enter starts a new line, and Esc closes the window. The **@** button mentions a member.
+Choose **Team Chat** in the tray menu, or click a message notification. A window opens with your projects at the left and the chat of the chosen project at the right; a notification about a task opens the notes of that task. Enter sends, Shift+Enter starts a new line, and Esc closes the window. The **@** button mentions a member.
 
 ### Notifications
 
@@ -150,7 +150,7 @@ Choose **Team Chat** in the tray menu, or click a message notification. A small 
 | A new version of the app is ready on your server | Once a week, or as often as you chose under **Updates** |
 | Someone is editing the same file as you, with the project, person, and file | At once |
 | News from a project: who started working, and who added, moved, or finished which tasks | At once, or in one summary every 10 minutes: you choose under **Notifications**. Your own changes are left out |
-| You are offline or the server cannot be reached, and when the app is connected again | After about 30 seconds |
+| You are offline or the server cannot be reached, and when the app is connected again. Until then the app does not read your repositories, and the menu hides the last known tasks and conflicts | After about 30 seconds |
 | Your sign-in is about to end | 3 days and 1 day before the token expires |
 | You were signed out: the token expired or was removed, or the account was disabled | Within about a minute |
 
@@ -170,7 +170,7 @@ Updates need a server with `https`. The app always takes the version of the serv
 
 ### Sign Out
 
-**Sign Out** in the menu removes the access token from this computer and from the server, so you do not need the dashboard. `msm` and AI tools on this computer use the same token, so they are signed out too. The repository list on this computer is cleared, so the next account does not share it; only the server address stays. While you are signed out, the menu shows only what works without an account. To change the account or token, sign out and sign in again.
+**Sign Out** in the menu removes the access token from this computer and from the server, so you do not need the dashboard. `msm` and AI tools on this computer use the same token, so they are signed out too, and they stop reading your repositories. The repository list on this computer is cleared, so the next account does not share it; only the server address stays. While you are signed out, the menu shows only what works without an account. To change the account or token, sign out and sign in again.
 
 ### More Than One Server
 

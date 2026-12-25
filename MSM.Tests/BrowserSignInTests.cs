@@ -38,4 +38,20 @@ public class BrowserSignInTests
     [Fact]
     public async Task RunAsync_ReturnsNull_WhenTheUserCancels()
         => Assert.Null((await RunAsync("error=cancelled")).Token);
+
+    [Fact]
+    public async Task RunAsync_StillAnswersTheBrowser_WhenTheServerDoesNotConfirm()
+    {
+        // HttpClient reports its own timeout this way.
+        var api = new FakeMsmApiClient { ConnectError = new TaskCanceledException() };
+        var opened = new TaskCompletionSource<Uri>();
+        var signIn = BrowserSignIn.RunAsync(api, "https://msm.test/", "My PC", url => opened.SetResult(new Uri(url)));
+        var query = HttpUtility.ParseQueryString((await opened.Task).Query);
+
+        using var browser = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+        var page = await browser.GetStringAsync($"http://127.0.0.1:{query["port"]}/callback?code=abc&state={query["state"]}");
+
+        Assert.Contains("Sign-in did not finish", page);
+        await Assert.ThrowsAsync<TaskCanceledException>(() => signIn);
+    }
 }

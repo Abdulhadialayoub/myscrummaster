@@ -497,7 +497,7 @@ export default function App() {
     );
   }
 
-  if (view === 'download' || view === 'docs' || view === 'help') {
+  if (view === 'download' || view === 'docs' || view === 'updates' || view === 'help') {
     return (
       <PublicPages
         page={view}

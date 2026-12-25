@@ -16,19 +16,17 @@ internal static class Program
     /// <returns>The program to start next, after an install or update.</returns>
     private static string? RunTray()
     {
+        ApplicationConfiguration.Initialize();
+        Application.SetColorMode(SystemColorMode.Dark);
+        ToolStripManager.Renderer = new MenuRenderer();
         using var instanceMutex = new Mutex(true, @"Local\MyScrumMasterTrayApp", out var createdNew);
         if (!createdNew)
         {
-            MessageBox.Show(
-                "MyScrumMaster System Tray is already running in the notification area.",
-                "MyScrumMaster",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Information);
+            MessageDialog.ShowInfo("MyScrumMaster is already running. Its icon is next to the clock; open the ^ arrow if you do not see it.");
             return null;
         }
 
         AppUpdater.DeleteReplaced(AppContext.BaseDirectory);
-        ApplicationConfiguration.Initialize();
         using var context = new TrayApplicationContext();
         Application.Run(context);
         return context.RestartPath;

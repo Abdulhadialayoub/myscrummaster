@@ -16,7 +16,9 @@ import {
   Terminal,
 } from 'lucide-react';
 import { PublicLayout, type PublicPageKey } from './PublicLayout';
+import { UpdateList } from './UpdateList';
 import { SOURCE_URL } from '../lib/siteContent';
+import { UPDATES } from '../lib/updates';
 import { BlurText } from './reactbits/BlurText';
 import { CountUp } from './reactbits/CountUp';
 import { SpotlightCard } from './reactbits/SpotlightCard';
@@ -479,6 +481,22 @@ export function LandingPage({
               </p>
             </SpotlightCard>
           </div>
+        </section>
+
+        {/* Latest update */}
+        <section className="py-10">
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+            <h2 className="text-xl font-semibold tracking-tight text-zinc-100 sm:text-2xl">What’s New</h2>
+            <button
+              type="button"
+              onClick={() => onNavigatePage('updates')}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.10] bg-white/[0.03] px-4 py-2 text-xs font-medium text-zinc-200 transition hover:border-white/[0.16] hover:bg-white/[0.07]"
+            >
+              See All Updates
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          <UpdateList updates={UPDATES.slice(0, 1)} />
         </section>
 
         {/* Bottom Dedicated Navigation CTA */}

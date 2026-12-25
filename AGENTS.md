@@ -17,6 +17,7 @@ This document defines the Backend (.NET 10) and Frontend (`MSM.WEB` React + Type
   - Do not add abstractions, options, or parameters that nothing uses yet, and delete code that is no longer used.
   - Follow the rules in `.github/CONTRIBUTING.md`.
 - **Documentation**: Keep `README.md` a short entry page. Details belong in `docs/` and `MSM.WEB/README.md` (frontend). Update them in the same change as the code.
+- **What's New**: When a change is visible to users, add it to `MSM.WEB/src/lib/updates.ts` in the same change, in plain words for users. It appears on `/updates` and the landing page with the next deploy; there is no API for it.
 
 ---
 
@@ -89,7 +90,7 @@ Target: **0 Warnings, 0 Errors** and all tests (`MSM.Tests`) passing.
 - **Accessibility**: Custom CSS animations in `src/index.css` respect `@media (prefers-reduced-motion: reduce)`.
 
 ### 3.3 Routing & Responsive Rules
-- **Public Pages**: `/`, `/download`, `/docs`, `/help` routes are managed via `history.pushState` in `PublicLayout.tsx`.
+- **Public Pages**: `/`, `/download`, `/docs`, `/updates`, `/help` routes are managed via `history.pushState` in `PublicLayout.tsx`.
 - **Dashboard**: `App.tsx` uses a fluid full-width layout; `components/dashboard/` holds the categorized sidebar (`WORKSPACE`, `MANAGEMENT`, `TOOLS & SUPPORT`).
 - **Mobile Compatibility (`375px+`)**:
   - Strictly prevent horizontal page overflow (`overflow-x`).
