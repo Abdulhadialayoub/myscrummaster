@@ -26,4 +26,11 @@
     <ProjectReference Include="..\MSM.COMMON\MSM.COMMON.csproj" />
   </ItemGroup>
 
+  <!-- The tray uses msm as a library. The settings file msm.exe starts with would only cause warning NETSDK1236. -->
+  <Target Name="LeaveOutCliRuntimeConfig" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Filename)%(Extension)' == 'msm.runtimeconfig.json'" />
+    </ItemGroup>
+  </Target>
+
 </Project>
