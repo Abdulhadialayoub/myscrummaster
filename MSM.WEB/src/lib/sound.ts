@@ -5,6 +5,8 @@ const PREFS_EVENT_NAME = 'msm-notification-prefs-change';
 
 export interface NotificationPreferences {
   conflict: boolean;
+  task: boolean;
+  message: boolean;
   memberJoined: boolean;
   activity: boolean;
   devops: boolean;
@@ -15,6 +17,8 @@ export type NotificationPreferenceKey = keyof NotificationPreferences;
 
 export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
   conflict: true,
+  task: true,
+  message: true,
   memberJoined: true,
   activity: true,
   devops: true,
@@ -52,6 +56,8 @@ export function getNotificationPreferences(): NotificationPreferences {
     const parsed = JSON.parse(raw) as Partial<NotificationPreferences>;
     return {
       conflict: parsed.conflict !== false,
+      task: parsed.task !== false,
+      message: parsed.message !== false,
       memberJoined: parsed.memberJoined !== false,
       activity: parsed.activity !== false,
       devops: parsed.devops !== false,
@@ -110,6 +116,7 @@ function getAudioContext(): AudioContext | null {
   try {
     if (!sharedContext || sharedContext.state === 'closed') {
       sharedContext = new AudioCtx();
+      busyUntil = 0;
     }
     if (sharedContext.state === 'suspended') {
       void sharedContext.resume().catch(() => undefined);
@@ -148,71 +155,51 @@ function playTone(
   oscillator.stop(end + 0.01);
 }
 
-/** Soft ascending 2-note chime for create, save, and successful plan actions */
-export function playSuccessSound(force = false) {
-  if (!force && !isEventSoundEnabled('additions')) return;
-  const ctx = getAudioContext();
-  if (!ctx) return;
-
-  try {
-    playTone(ctx, 0, 523.25, 0.11, 'sine', 0.06);
-    playTone(ctx, 0.075, 659.25, 0.15, 'sine', 0.065);
-  } catch {
-    // Stay silent if blocked by browser autoplay policy.
-  }
+interface SoundDesign {
+  wave: OscillatorType;
+  gain: number;
+  /** Start and length in seconds, frequency in Hz. */
+  notes: [start: number, frequency: number, length: number][];
 }
 
-/** Distinct 2-pulse alert tone for live file conflicts or DirectConflict detection */
-export function playConflictSound(force = false) {
-  if (!force && !isEventSoundEnabled('conflict')) return;
+/** Each sound has its own rhythm and direction, not only its own pitch. The Windows app plays the same ones: keep AlertSounds.cs equal. */
+export const SOUNDS: Record<NotificationPreferenceKey, SoundDesign> = {
+  // Harsh alarm that jumps between high and low.
+  conflict: { wave: 'square', gain: 0.045, notes: [[0, 622, 0.12], [0.13, 440, 0.12], [0.26, 622, 0.12], [0.39, 440, 0.2]] },
+  // Two knocks and a long higher note.
+  task: { wave: 'triangle', gain: 0.1, notes: [[0, 392, 0.09], [0.13, 392, 0.09], [0.26, 587, 0.4]] },
+  // Two very short high pops.
+  message: { wave: 'sine', gain: 0.07, notes: [[0, 1319, 0.06], [0.1, 1319, 0.08]] },
+  // Melody that climbs four steps.
+  memberJoined: { wave: 'sine', gain: 0.07, notes: [[0, 523, 0.14], [0.11, 659, 0.14], [0.22, 784, 0.14], [0.33, 1047, 0.4]] },
+  // One long low hum.
+  activity: { wave: 'triangle', gain: 0.09, notes: [[0, 294, 0.45]] },
+  // Slow doorbell that falls.
+  devops: { wave: 'sine', gain: 0.07, notes: [[0, 988, 0.35], [0.28, 740, 0.5]] },
+  // One short tick.
+  additions: { wave: 'sine', gain: 0.06, notes: [[0, 880, 0.07]] },
+};
+
+/** When the last planned sound ends, on the clock of the audio context. */
+let busyUntil = 0;
+
+/** Plays after the sound before it, because one action can raise several events and mixed sounds cannot be told apart. */
+export function playSound(key: NotificationPreferenceKey, force = false) {
+  if (!force && !isEventSoundEnabled(key)) return;
   const ctx = getAudioContext();
   if (!ctx) return;
 
+  const wait = Math.max(0, busyUntil - ctx.currentTime);
+  // In a burst, a sound that comes much later than its event only confuses.
+  if (wait > 2) return;
+
+  const { wave, gain, notes } = SOUNDS[key];
   try {
-    playTone(ctx, 0, 440, 0.12, 'triangle', 0.075);
-    playTone(ctx, 0.14, 349.23, 0.18, 'triangle', 0.08);
-  } catch {
-    // Stay silent if blocked by browser autoplay policy.
-  }
-}
-
-/** Warm 3-note welcome chime when a new team member joins the project */
-export function playMemberJoinedSound(force = false) {
-  if (!force && !isEventSoundEnabled('memberJoined')) return;
-  const ctx = getAudioContext();
-  if (!ctx) return;
-
-  try {
-    playTone(ctx, 0, 523.25, 0.1, 'sine', 0.05);
-    playTone(ctx, 0.08, 659.25, 0.1, 'sine', 0.055);
-    playTone(ctx, 0.16, 783.99, 0.16, 'sine', 0.06);
-  } catch {
-    // Stay silent if blocked by browser autoplay policy.
-  }
-}
-
-/** Crisp 2-pulse tone when a teammate starts live coding or claims a task */
-export function playActivitySound(force = false) {
-  if (!force && !isEventSoundEnabled('activity')) return;
-  const ctx = getAudioContext();
-  if (!ctx) return;
-
-  try {
-    playTone(ctx, 0, 587.33, 0.09, 'sine', 0.045);
-    playTone(ctx, 0.085, 783.99, 0.12, 'sine', 0.05);
-  } catch {
-    // Stay silent if blocked by browser autoplay policy.
-  }
-}
-
-/** Subtle single notification tone when a DevOps/PR event arrives via SignalR */
-export function playNotificationSound(force = false) {
-  if (!force && !isEventSoundEnabled('devops')) return;
-  const ctx = getAudioContext();
-  if (!ctx) return;
-
-  try {
-    playTone(ctx, 0, 783.99, 0.12, 'sine', 0.045);
+    for (const [start, frequency, length] of notes) {
+      playTone(ctx, wait + start, frequency, length, wave, gain);
+    }
+    const [lastStart, , lastLength] = notes[notes.length - 1];
+    busyUntil = ctx.currentTime + wait + lastStart + lastLength + 0.1;
   } catch {
     // Stay silent if blocked by browser autoplay policy.
   }

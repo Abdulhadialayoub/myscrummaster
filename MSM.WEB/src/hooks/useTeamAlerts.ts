@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { playActivitySound, playConflictSound } from '../lib/sound';
+import { playSound } from '../lib/sound';
 import {
   normalizeActivityStatus,
   type DeveloperActivitySummaryDto,
@@ -96,14 +96,14 @@ export function useTeamAlerts({
     }
 
     if (newlyDetectedPaths.length > 0) {
-      playConflictSound();
+      playSound('conflict');
       const summary =
         newlyDetectedPaths.length === 1
           ? newlyDetectedPaths[0]
           : `${newlyDetectedPaths[0]} (+${newlyDetectedPaths.length - 1} more files)`;
       notify(`Live conflict detected: ${summary}`, 'error');
     } else if (newlyActiveNames.length > 0) {
-      playActivitySound();
+      playSound('activity');
       const label =
         newlyActiveNames.length === 1
           ? newlyActiveNames[0]

@@ -44,7 +44,7 @@ import {
   type TabKey,
   type ViewMode,
 } from './lib/navigation';
-import { playSuccessSound } from './lib/sound';
+import { playSound } from './lib/sound';
 import type {
   AuthResponseDto,
   ContextItemDto,
@@ -131,7 +131,7 @@ export default function App() {
 
   const notify = useCallback<NotifyFn>((message, tone = 'info') => {
     if (tone === 'success') {
-      playSuccessSound();
+      playSound('additions');
     }
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     setToasts((prev) => [...prev.slice(-3), { id, message, tone }]);

@@ -250,7 +250,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }, null);
 
     private void OnTaskAssigned(TaskAssignedDto task)
-        => NotifyLive($"{task.ProjectName}: {task.AssignedBy} gave you a task", task.Title, () => OpenInBrowser(_config.ServerUrl));
+        => NotifyLive($"{task.ProjectName}: {task.AssignedBy} gave you a task", task.Title, () => OpenInBrowser(_config.ServerUrl), AlertSound.Task);
 
     private void OnMessage(ProjectMessageDto message)
         => _uiContext.Post(_ => HandleMessage(message), null);
@@ -271,7 +271,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 ? $"{message.ProjectName}: {(mentioned ? $"{author} mentioned you" : $"message from {author}")}"
                 : $"{author} {(mentioned ? "mentioned you on" : "on")} {message.PlanItemTitle}",
             message.Text,
-            () => OpenChat(message));
+            () => OpenChat(message),
+            AlertSound.Message);
     }
 
     /// <param name="openAt">Opens where this message was written: the team chat, or the notes of a task.</param>
@@ -285,7 +286,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
         if (_chat is null)
         {
-            _chat = new ChatForm(_session.Api, _config.DeveloperEmail, openAt, _team);
+            _chat = new ChatForm(_session.Api, _config, openAt, _team, (projects, online) =>
+                UpdateConfig(config => (config.ChatShowsProjects, config.ChatShowsOnline) = (projects, online)));
             _chat.FormClosed += (_, _) => _chat = null;
             _chat.Show();
         }
@@ -298,14 +300,12 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _chat.Activate();
     }
 
-    private void NotifyLive(string title, string text, Action onClick)
+    private void NotifyLive(string title, string text, Action onClick, AlertSound sound)
         => _uiContext.Post(_ =>
         {
             if (_isDisposed)
                 return;
-            if (_soundItem.Checked)
-                SystemSounds.Asterisk.Play();
-            Notify(title, text, ToolTipIcon.Info, onClick);
+            Notify(title, text, ToolTipIcon.Info, onClick, sound);
         }, null);
 
     private async Task RefreshAsync()
@@ -643,8 +643,6 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
         if (fresh.Count > 0)
         {
-            if (_soundItem.Checked)
-                SystemSounds.Exclamation.Play();
             var lines = fresh.Take(3).Select(c => $"{Shorten(c.NamesExcept(_config.DeveloperEmail), 40)}: {ShortenPath(c.File, 40)}");
             var more = fresh.Count > 3 ? $"\nand {fresh.Count - 3} more" : string.Empty;
             var projects = fresh.Select(c => session.Digest.ProjectName(c.Repository)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
@@ -652,7 +650,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 $"{(projects.Count == 1 ? projects[0] : $"{projects.Count} projects")}: someone is editing the same file as you",
                 string.Join('\n', lines) + more,
                 ToolTipIcon.Warning,
-                () => OpenInBrowser(_config.ServerUrl));
+                () => OpenInBrowser(_config.ServerUrl),
+                AlertSound.Conflict);
         }
 
         var people = active.Select(d => d.DeveloperEmail).Distinct(StringComparer.OrdinalIgnoreCase).Count();
@@ -667,11 +666,12 @@ internal sealed class TrayApplicationContext : ApplicationContext
         // Taken even when turned off, so turning it on later does not report old changes.
         var news = _session?.Digest.TakeNews();
         if (news is not null && _config.TeamSummary)
-            Notify(news.Title, news.Text, ToolTipIcon.Info, () => OpenInBrowser(_config.ServerUrl));
+            Notify(news.Title, news.Text, ToolTipIcon.Info, () => OpenInBrowser(_config.ServerUrl), AlertSound.Activity);
     }
 
     /// <summary>Windows shows the newest notification, so a click always belongs to the last one.</summary>
-    private void Notify(string title, string text, ToolTipIcon icon, Action onClick)
+    /// <param name="sound">Played instead of the sound of Windows.</param>
+    private void Notify(string title, string text, ToolTipIcon icon, Action onClick, AlertSound? sound = null)
     {
         _notificationClick = onClick;
         if (_config.TeamNewsAtOnce)
@@ -680,7 +680,24 @@ internal sealed class TrayApplicationContext : ApplicationContext
             _summaryTimer.Start();
         }
         // Windows cuts longer text without a sign that something is missing.
-        _notifyIcon.ShowBalloonTip(5000, Shorten(title, 63), Shorten(text, 250), icon);
+        title = Shorten(title, 63);
+        text = Shorten(text, 250);
+        if (_soundItem.Checked && sound is null)
+        {
+            _notifyIcon.ShowBalloonTip(5000, title, text, icon);
+            return;
+        }
+
+        SilentBalloon.Show(_notifyIcon, title, text, icon);
+        if (_soundItem.Checked && sound is { } alert)
+        {
+            // PlaySync on another thread: Play() lets the sound data move in memory while Windows reads it.
+            _ = Task.Run(() =>
+            {
+                using var player = new SoundPlayer(new MemoryStream(AlertSounds.CreateWav(alert)));
+                player.PlaySync();
+            });
+        }
     }
 
     private bool IsMine(FileConflict conflict)

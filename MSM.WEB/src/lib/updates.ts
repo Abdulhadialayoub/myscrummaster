@@ -13,6 +13,24 @@ export interface ProductUpdate {
 export const UPDATES: ProductUpdate[] = [
   {
     date: '2026-12-25',
+    title: 'A smaller chat window when you want it',
+    changes: [
+      { kind: 'New', text: 'In the Windows app, hide or show the projects and the online list of the team chat with one click. The app remembers your choice.' },
+      { kind: 'New', text: 'A button in the chat always shows how many people are online, in red when someone changes the same file as you.' },
+    ],
+  },
+  {
+    date: '2026-12-25',
+    title: 'A different sound for every alert',
+    changes: [
+      { kind: 'Improved', text: 'Conflicts, tasks, messages, new members, live coding, pushes, and plan changes each have their own sound. Hear them in your profile under Notifications & Sound.' },
+      { kind: 'New', text: 'Turn the sound of messages and of tasks given to you on or off on its own.' },
+      { kind: 'Improved', text: 'The Windows app plays the same sounds as the website for conflicts, tasks, messages, and team news.' },
+      { kind: 'Fixed', text: 'Turning off Sound Alerts in the Windows app also silences the sound that Windows adds to notifications.' },
+    ],
+  },
+  {
+    date: '2026-12-25',
     title: 'See who is online, and follow every app update',
     changes: [
       { kind: 'New', text: 'Team chat in the Windows app shows who is online, what each person and their AI agent works on, and who changes the same file as you.' },

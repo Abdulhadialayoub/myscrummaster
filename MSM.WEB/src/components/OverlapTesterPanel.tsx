@@ -11,7 +11,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { api, ApiError } from '../lib/api';
-import { playConflictSound, playNotificationSound, playSuccessSound } from '../lib/sound';
+import { playSound } from '../lib/sound';
 import {
   normalizeActivityStatus,
   normalizeOverlapStatus,
@@ -73,11 +73,11 @@ export function OverlapTesterPanel({
       setResult(res);
       const normalizedStatus = normalizeOverlapStatus(res.status);
       if (normalizedStatus === 'DirectConflict') {
-        playConflictSound();
+        playSound('conflict');
       } else if (normalizedStatus === 'Related' || normalizedStatus === 'InProgress') {
-        playNotificationSound();
+        playSound('activity');
       } else {
-        playSuccessSound();
+        playSound('additions');
       }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Overlap check failed.');
@@ -117,7 +117,7 @@ export function OverlapTesterPanel({
         plannedFiles: parseFiles(),
       });
       setClaimMessage(`Task claimed (${claim.activeBranch}) — ID: ${claim.claimId.slice(0, 8)}`);
-      playSuccessSound();
+      playSound('additions');
       setTaskDescription('');
       setPlannedFilesText('');
       setDrawer(null);

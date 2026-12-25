@@ -1,5 +1,6 @@
 using System.Text.Json;
 using MSM.CLI.Abstract;
+using MSM.CLI.Config;
 using MSM.CLI.Watcher;
 using MSM.COMMON.Dtos;
 using MSM.COMMON.Enums;
@@ -48,6 +49,11 @@ internal sealed class ChatForm : ThemedForm
     private readonly Label _error = new() { Name = "error", AutoSize = true, Dock = DockStyle.Fill, ForeColor = Theme.Danger };
     private readonly ThemedButton _send = new("send", "&Send", primary: true);
     private readonly ThemedButton _mention = new("mention", "@") { AccessibleName = "Mention a member" };
+    private readonly ThemedButton _projectsButton = CreateSideButton("toggleProjects");
+    private readonly ThemedButton _onlineButton = CreateSideButton("toggleOnline");
+    private readonly ToolTip _tips = new();
+    private bool _showsProjects = true;
+    private bool _showsOnline = true;
     private readonly CancellationTokenSource _closed = new();
     private readonly Font _bold;
     private readonly ProjectMessageDto? _openAt;
@@ -63,10 +69,11 @@ internal sealed class ChatForm : ThemedForm
 
     /// <param name="openAt">Opens where this message was written; without it, the first project's chat.</param>
     /// <param name="team">Same as in <see cref="ShowTeam"/>.</param>
-    public ChatForm(IMsmApiClient api, string? myEmail, ProjectMessageDto? openAt, List<DeveloperActivitySummaryDto>? team) : base("MyScrumMaster Chat")
+    /// <param name="saveSides">Remembers whether the projects and the online list are shown.</param>
+    public ChatForm(IMsmApiClient api, CliConfig config, ProjectMessageDto? openAt, List<DeveloperActivitySummaryDto>? team, Action<bool, bool> saveSides) : base("MyScrumMaster Chat")
     {
         _api = api;
-        _myEmail = myEmail;
+        _myEmail = config.DeveloperEmail;
         _openAt = openAt;
         _team = team;
 
@@ -75,13 +82,33 @@ internal sealed class ChatForm : ThemedForm
         MinimumSize = new Size(720, 380);
         StartPosition = FormStartPosition.Manual;
         _name.UseMnemonic = false;
-        var tips = new ToolTip();
-        tips.SetToolTip(_mention, "Mention a member");
-        Disposed += (_, _) => tips.Dispose();
+        _tips.SetToolTip(_mention, "Mention a member");
+        _projectsButton.Image = Theme.CreateIcon("\uE700", LogicalToDeviceUnits(14));
+        _onlineButton.Image = Theme.CreateIcon("\uE77B", LogicalToDeviceUnits(14));
+        Disposed += (_, _) =>
+        {
+            _tips.Dispose();
+            _projectsButton.Image.Dispose();
+            _onlineButton.Image.Dispose();
+        };
 
-        Controls.Add(CreateColumn(2, _name, _detail, _messages, _error, _text, CreateButtons(_send, _mention)));
-        Controls.Add(CreateSide(DockStyle.Left, 1, CreateHeading("PROJECTS"), _places));
-        Controls.Add(CreateSide(DockStyle.Right, 2, _online, _nobody, _people));
+        var projects = CreateSide(DockStyle.Left, 1, CreateHeading("PROJECTS"), _places);
+        var online = CreateSide(DockStyle.Right, 2, _online, _nobody, _people);
+        Controls.Add(CreateColumn(2, CreateHeader(), _detail, _messages, _error, _text, CreateButtons(_send, _mention)));
+        Controls.Add(projects);
+        Controls.Add(online);
+        NameSideButtons();
+
+        _projectsButton.Click += (_, _) =>
+        {
+            ShowSide(projects, _showsProjects = !_showsProjects);
+            saveSides(_showsProjects, _showsOnline);
+        };
+        _onlineButton.Click += (_, _) =>
+        {
+            ShowSide(online, _showsOnline = !_showsOnline);
+            saveSides(_showsProjects, _showsOnline);
+        };
 
         _places.SelectedIndexChanged += async (_, _) =>
         {
@@ -102,6 +129,11 @@ internal sealed class ChatForm : ThemedForm
         };
         Load += async (_, _) =>
         {
+            // Not earlier: Windows scales the sizes for the screen first.
+            if (!config.ChatShowsProjects)
+                ShowSide(projects, _showsProjects = false);
+            if (!config.ChatShowsOnline)
+                ShowSide(online, _showsOnline = false);
             var corner = Screen.PrimaryScreen!.WorkingArea;
             Location = new Point(corner.Right - Width - 12, corner.Bottom - Height - 12);
             await ReloadAsync();
@@ -112,6 +144,55 @@ internal sealed class ChatForm : ThemedForm
             _closed.Cancel();
             _bold.Dispose();
         };
+    }
+
+    private static ThemedButton CreateSideButton(string name)
+        => new(name, string.Empty) { TextImageRelation = TextImageRelation.ImageBeforeText, Padding = new Padding(5, 3, 5, 3), Margin = new Padding(0), Anchor = AnchorStyles.Top | AnchorStyles.Bottom };
+
+    private TableLayoutPanel CreateHeader()
+    {
+        var header = new TableLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, Margin = new Padding(0, 0, 0, 4) };
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        _name.Margin = new Padding(8, 0, 8, 0);
+        _name.Anchor = AnchorStyles.Left;
+        header.Controls.Add(_projectsButton, 0, 0);
+        header.Controls.Add(_name, 1, 0);
+        header.Controls.Add(_onlineButton, 2, 0);
+        return header;
+    }
+
+    /// <summary>The window grows or shrinks with the side, so the chat keeps its width and its place on the screen.</summary>
+    private void ShowSide(Control side, bool show)
+    {
+        var change = show ? side.Width : -side.Width;
+        var width = Width + change;
+        var left = side.Dock == DockStyle.Left ? Left - change : Left;
+        if (show)
+        {
+            var screen = Screen.FromControl(this).WorkingArea;
+            left = Math.Max(screen.Left, Math.Min(left, screen.Right - width));
+        }
+
+        SuspendLayout();
+        side.Visible = show;
+        MinimumSize = new Size(MinimumSize.Width + change, MinimumSize.Height);
+        SetBounds(left, Top, width, Height);
+        ResumeLayout();
+        NameSideButtons();
+    }
+
+    private void NameSideButtons()
+    {
+        Set(_projectsButton, _showsProjects ? "Hide projects" : "Show projects");
+        Set(_onlineButton, $"{(_showsOnline ? "Hide" : "Show")} who is online{(_onlineButton.Text.Length > 0 ? $" ({_onlineButton.Text})" : "")}");
+
+        void Set(ThemedButton button, string name)
+        {
+            button.AccessibleName = name;
+            _tips.SetToolTip(button, name);
+        }
     }
 
     private static Label CreateHeading(string text)
@@ -171,6 +252,10 @@ internal sealed class ChatForm : ThemedForm
             .ToList();
 
         _online.Text = _team is null ? "ONLINE" : $"ONLINE · {cards.Count}";
+        _onlineButton.Text = _team is null ? string.Empty : $"{cards.Count}";
+        // Someone changes the same file: visible even while the list is hidden.
+        _onlineButton.ForeColor = conflicts.Count > 0 ? Theme.Danger : Theme.Text;
+        NameSideButtons();
         _nobody.Text = _team is null ? "Not connected" : "Nobody is working now";
         _nobody.Visible = cards.Count == 0;
         // Unchanged cards stay, so the list does not flicker or scroll on every refresh.
