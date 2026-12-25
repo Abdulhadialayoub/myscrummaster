@@ -141,13 +141,15 @@ Click the icon next to the clock, with the left or right button, to open the men
 
 Choose **Team Chat** in the tray menu, or click a message notification. A window opens with your projects at the left and the chat of the chosen project at the right; a notification about a task opens the notes of that task. Enter sends, Shift+Enter starts a new line, and Esc closes the window. The **@** button mentions a member.
 
+The right side lists who is online in the project: everybody who was active in the last 15 minutes. Under each name is their work: the tasks of their AI agents, else their announced task, else their changed files or branch. **Conflict** marks a person who changes the same file as you. Point at a card to read a long text in full.
+
 ### Notifications
 
 | Windows notification | When |
 | :--- | :--- |
 | Someone gave you a task, with the project, person, and task | At once |
 | A message in the team chat or a note on a task, in any of your projects. When someone writes `@` and your full name or email, the title says that they mentioned you | At once |
-| A new version of the app is ready on your server | Once a week, or as often as you chose under **Updates** |
+| A new version of the app is ready on your server (a window above the clock) | Once a week, or as often as you chose under **Updates** |
 | Someone is editing the same file as you, with the project, person, and file | At once |
 | News from a project: who started working, and who added, moved, or finished which tasks | At once, or in one summary every 10 minutes: you choose under **Notifications**. Your own changes are left out |
 | You are offline or the server cannot be reached, and when the app is connected again. Until then the app does not read your repositories, and the menu hides the last known tasks and conflicts | After about 30 seconds |
@@ -158,7 +160,7 @@ Click a sign-in notification to sign in again. Turn the sound or the team news o
 
 ### Updates
 
-The tray app asks your server for a new version once a week. When there is one, it sends a notification: click it to update, or choose **Updates > Check Now** in the menu at any time. The app downloads the new version, checks it, and restarts by itself. `msm.exe` in the same folder is updated too; restart your AI tools so that they use it. Nothing is installed until you click.
+The tray app asks your server for a new version once a week. When there is one, a small window opens above the clock: choose **Update Now** there, or **Updates > Check Now** in the menu at any time. It waits while a full-screen app or presentation is open. The window shows the download, and closing it stops the download. The app checks the file, restarts by itself, and says **Updated successfully**. The download and the old version are deleted by themselves. `msm.exe` in the same folder is updated too; restart your AI tools so that they use it. Nothing is installed until you click.
 
 The **Updates** menu changes how often it checks: every day, every week, or every month. **Stay on This Version** stops the checks. This is not recommended: you get no security fixes, and the app can stop working when the server changes.
 

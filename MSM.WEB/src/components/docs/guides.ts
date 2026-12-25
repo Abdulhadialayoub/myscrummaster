@@ -91,7 +91,7 @@ export const TEAM_GUIDE: GuideBlock[] = [
     title: 'Chat and Mentions',
     text: 'Messages are encrypted before they are saved in the database.',
     points: [
-      { name: 'Team Chat', text: 'One conversation for the whole project. Every member gets a notification.' },
+      { name: 'Team Chat', text: 'One conversation for the whole project. Every member gets a notification. In the Windows app you also see who is online and what they work on.' },
       { name: 'Notes on a task', text: 'Open a task on the Project Plan and write under Notes, so the talk stays with the work.' },
       { name: 'Mention someone', text: 'Type @ and choose a name. Their notification says that you mentioned them.' },
       { name: 'Agents too', text: 'Ask your agent to tell the team something, or to read the notes on a task.' },
@@ -136,7 +136,7 @@ export const TRAY_GUIDE: GuideBlock[] = [
       { name: 'At once', text: 'A conflict with your files, a task for you, a message, a mention, or news of what your team did.' },
       { name: 'Less often', text: 'Under Notifications you can get the team news as one summary every 10 minutes, or turn it off.' },
       { name: 'Offline', text: 'The app tells you when it cannot reach your server and when it is connected again. Until then it does not read your repositories. It keeps trying by itself.' },
-      { name: 'Updates', text: 'The app looks for a new version every day, week, or month, and installs it only when you click. This needs a server with https.' },
+      { name: 'Updates', text: 'The app looks for a new version every day, week, or month, and installs it only when you click. A small window shows the download and tells you when it is finished. This needs a server with https.' },
       { name: 'Servers', text: 'Use more than one server. Each one keeps its own account and repositories.' },
       { name: 'Sign Out', text: 'Removes the token here and on the server, and clears the repository list. msm and your AI tools are signed out too.' },
     ],

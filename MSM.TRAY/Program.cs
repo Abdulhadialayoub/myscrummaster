@@ -26,8 +26,8 @@ internal static class Program
             return null;
         }
 
-        AppUpdater.DeleteReplaced(AppContext.BaseDirectory);
-        using var context = new TrayApplicationContext();
+        var updated = AppUpdater.DeleteReplaced(AppContext.BaseDirectory);
+        using var context = new TrayApplicationContext(updated);
         Application.Run(context);
         return context.RestartPath;
     }

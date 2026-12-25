@@ -69,10 +69,13 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private ChatForm? _chat;
     private SetupGuideForm? _setupGuide;
     private StartForm? _start;
+    private UpdateForm? _update;
     private int _failures;
     private bool _toolsConnected;
     private List<PlanItemDto> _myTasks = [];
     private List<FileConflict> _conflicts = [];
+    /// <summary>Null while the server cannot be reached.</summary>
+    private List<DeveloperActivitySummaryDto>? _team;
     private bool _planChanged = true;
     private string? _rejectedSessionKey;
     private Action? _notificationClick;
@@ -110,7 +113,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
     }
 
-    public TrayApplicationContext()
+    /// <param name="updated">This is the first start after an update.</param>
+    public TrayApplicationContext(bool updated)
     {
         _signInItem.Click += (_, _) => SignIn();
         _signOutItem.Click += async (_, _) => await SignOutAsync();
@@ -157,6 +161,10 @@ internal sealed class TrayApplicationContext : ApplicationContext
             _signOutItem,
             new ToolStripMenuItem("Exit", null, (_, _) => ExitApplication())
         ]);
+        // Windows keeps an empty column for check marks, also in menus that have none.
+        _contextMenu.ShowImageMargin = false;
+        foreach (var item in new[] { _tasksItem, _conflictsItem, _repositoriesItem, help })
+            ((ToolStripDropDownMenu)item.DropDown).ShowImageMargin = false;
         _contextMenu.Opening += (_, _) => BuildMenu();
         BuildMenu();
 
@@ -185,15 +193,29 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _summaryTimer.Tick += (_, _) => ShowTeamSummary();
         _summaryTimer.Start();
 
-        if (CliConfigStore.Load().HasCredentials())
+        if (updated)
+        {
+            OpenUpdateWindow().ShowStep(
+                "Updated successfully",
+                "You have the newest version. Restart your AI tools so that they use it too.",
+                Theme.Success,
+                ("See What's New", () =>
+                {
+                    CloseUpdateWindow();
+                    OpenPage("updates");
+                }),
+                ("Close", CloseUpdateWindow));
+        }
+
+        if (!CliConfigStore.Load().HasCredentials())
+        {
+            _uiContext.Post(_ => StartWithoutAccount(), null);
+        }
+        else if (!updated) // The update window is at the same place and already shows that the app started.
         {
             _start = new StartForm();
             _start.FormClosed += (_, _) => _start = null;
             _start.Show();
-        }
-        else
-        {
-            _uiContext.Post(_ => StartWithoutAccount(), null);
         }
 
         RefreshAll();
@@ -263,7 +285,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
         if (_chat is null)
         {
-            _chat = new ChatForm(_session.Api, _config.DeveloperEmail, openAt);
+            _chat = new ChatForm(_session.Api, _config.DeveloperEmail, openAt, _team);
             _chat.FormClosed += (_, _) => _chat = null;
             _chat.Show();
         }
@@ -442,7 +464,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private async Task OfferUpdateAsync(Session session)
     {
         var now = DateTime.UtcNow;
-        if (!_config.IsUpdateCheckDue(now) || session.NextUpdateCheckUtc > now)
+        // A game, film, or presentation is not interrupted; the next refresh tries again.
+        if (!_config.IsUpdateCheckDue(now) || session.NextUpdateCheckUtc > now || IsFullScreenInUse())
             return;
         session.NextUpdateCheckUtc = now + UpdateRetryInterval;
 
@@ -456,8 +479,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
             var config = CliConfigStore.Load();
             config.LastUpdateCheckUtc = now;
             CliConfigStore.Save(config);
-            if (apps.Count > 0)
-                Notify("A new version is ready", "Click here to update. The app restarts by itself.", ToolTipIcon.Info, () => _ = UpdateAppAsync(ask: false));
+            if (apps.Count > 0 && !_isUpdating)
+                OfferUpdate(OpenUpdateWindow(), apps);
         }
         catch (Exception ex) when (IsUpdateError(ex) && !_shutdown.IsCancellationRequested)
         {
@@ -465,10 +488,36 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
     }
 
+    private UpdateForm OpenUpdateWindow()
+    {
+        if (_update is null)
+        {
+            _update = new UpdateForm();
+            _update.FormClosed += (_, _) => _update = null;
+        }
+        return _update;
+    }
+
+    private void CloseUpdateWindow() => _update?.Close();
+
+    private void OfferUpdate(UpdateForm window, List<AppUpdater.OutdatedApp> apps)
+    {
+        window.ShowStep(
+            "A new version is ready",
+            $"The download is {apps.Sum(a => a.SizeBytes) / 1024 / 1024} MB. The app restarts by itself, and you stay signed in.",
+            Theme.Success,
+            ("Update Now", () => _ = UpdateAppAsync(ask: false)),
+            ("Later", CloseUpdateWindow));
+    }
+
+    /// <summary>Shows every step in one window: checking, the offer, the download, and what went wrong. The new version then says that it is finished.</summary>
     private async Task UpdateAppAsync(bool ask)
     {
         if (_isUpdating)
+        {
+            _update?.Activate();
             return;
+        }
 
         var serverUrl = _config.ServerUrl;
         if (!AppUpdater.IsAllowed(serverUrl))
@@ -478,41 +527,60 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
 
         _isUpdating = true;
-        _updateItem.Enabled = false;
+        // The timeout covers only the wait for an answer, not the download itself.
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
+        limit.CancelAfter(TimeSpan.FromMinutes(15));
+        var window = OpenUpdateWindow();
+        void Stop(object? sender, FormClosedEventArgs e) => limit.Cancel();
+        window.FormClosed += Stop;
         try
         {
-            // The timeout covers only the wait for an answer, not the download itself.
-            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
-            using var limit = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
-            limit.CancelAfter(TimeSpan.FromMinutes(15));
+            window.ShowStep("Checking for a new version...", "This takes a few seconds.", Theme.Success, ("Cancel", CloseUpdateWindow));
+            window.Activate();
 
             var updater = CreateUpdater(http);
             var apps = await updater.FindAsync(serverUrl, cancellationToken: limit.Token);
             if (apps.Count == 0)
             {
-                MessageDialog.ShowInfo("You have the version that your server offers.");
+                window.ShowStep("You are up to date", "You have the version that your server offers.", Theme.Success, ("Close", CloseUpdateWindow));
                 return;
             }
 
-            if (ask && !MessageDialog.Ask("A new version is ready. Update now? The app restarts by itself.", "Update Now", "Later"))
+            if (ask)
+            {
+                OfferUpdate(window, apps);
                 return;
+            }
 
-            _updateItem.Text = "Downloading the Update...";
+            window.ShowStep("Downloading the update...", string.Empty, Theme.Success, ("Cancel", CloseUpdateWindow));
+            window.ShowProgress(0);
             var exePath = Environment.ProcessPath; // Read now: the update renames the running file.
-            await updater.InstallAsync(apps, limit.Token);
+            await updater.InstallAsync(apps, new Progress<double>(part =>
+            {
+                if (!window.IsDisposed)
+                    window.ShowProgress(part);
+            }), limit.Token);
             RestartPath = exePath;
             ExitApplication();
         }
         catch (Exception ex) when (IsUpdateError(ex))
         {
-            if (!_isDisposed)
-                MessageDialog.ShowWarning($"The update was not installed, and your current version keeps working.\n\n{ex.Message}");
+            // Closed means that the user stopped it.
+            if (!window.IsDisposed)
+            {
+                window.ShowStep(
+                    "The update was not installed",
+                    $"Your current version keeps working. {(ex is OperationCanceledException ? "The server did not answer in time." : ex.Message)}",
+                    Theme.Warning,
+                    ("Try Again", () => _ = UpdateAppAsync(ask: false)),
+                    ("Close", CloseUpdateWindow));
+            }
         }
         finally
         {
+            window.FormClosed -= Stop;
             _isUpdating = false;
-            _updateItem.Enabled = true;
-            _updateItem.Text = "Check Now";
         }
     }
 
@@ -525,7 +593,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             var updater = CreateUpdater(http);
             var apps = await updater.FindAsync(_config.ServerUrl, addCli: true, _shutdown.Token);
             // The running tray app is updated only when the user asks.
-            await updater.InstallAsync(apps.FindAll(a => !a.Path.Equals(Environment.ProcessPath, StringComparison.OrdinalIgnoreCase)), _shutdown.Token);
+            await updater.InstallAsync(apps.FindAll(a => !a.Path.Equals(Environment.ProcessPath, StringComparison.OrdinalIgnoreCase)), cancellationToken: _shutdown.Token);
         }
         catch (Exception ex) when (IsUpdateError(ex))
         {
@@ -563,6 +631,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
     {
         var active = developers.Where(d => d.Status == ActivityStatus.Active).ToList();
         session.Digest.ObserveActivity(developers);
+        _team = developers;
+        _chat?.ShowTeam(developers);
 
         _conflicts = ConflictDetector.Detect(developers);
         // Only conflicts with my own files interrupt me; the menu lists the others too.
@@ -648,6 +718,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
     {
         _myTasks = [];
         _conflicts = [];
+        _team = null;
+        _chat?.ShowTeam(null);
         _knownConflicts.Clear();
         _planChanged = true;
     }
@@ -1146,6 +1218,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             _timer.Dispose();
             _summaryTimer.Dispose();
             _start?.Close();
+            CloseUpdateWindow();
             CloseSession();
             _notifyIcon.Dispose();
             _statusItem.Image?.Dispose();
@@ -1228,6 +1301,13 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
         return null;
     }
+
+    /// <summary>True while a full-screen app, a full-screen game, or a presentation is in front.</summary>
+    private static bool IsFullScreenInUse()
+        => SHQueryUserNotificationState(out var state) == 0 && state is >= 2 and <= 4;
+
+    [DllImport("shell32.dll")]
+    private static extern int SHQueryUserNotificationState(out int state);
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool DestroyIcon(IntPtr hIcon);

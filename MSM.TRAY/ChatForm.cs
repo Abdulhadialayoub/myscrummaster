@@ -1,10 +1,12 @@
 using System.Text.Json;
 using MSM.CLI.Abstract;
+using MSM.CLI.Watcher;
 using MSM.COMMON.Dtos;
+using MSM.COMMON.Enums;
 
 namespace MSM.TRAY;
 
-/// <summary>A small window for the team chat of each project, and for the notes of a task that a notification opened.</summary>
+/// <summary>A window for the team chat of each project, with who is online and what they work on, and for the notes of a task that a notification opened.</summary>
 internal sealed class ChatForm : ThemedForm
 {
     /// <summary>The server accepts messages up to this length.</summary>
@@ -13,6 +15,11 @@ internal sealed class ChatForm : ThemedForm
     private readonly IMsmApiClient _api;
     private readonly string? _myEmail;
     private readonly CardList _places = new("places", "Chats", Theme.Surface);
+    private readonly CardList _people = new("people", "Who is online", Theme.Surface, subtitleLines: 2);
+    private readonly Label _online = CreateHeading("ONLINE");
+    private readonly Label _nobody = new() { Name = "nobody", AutoSize = true, ForeColor = Theme.Muted, Margin = new Padding(6, 0, 3, 6) };
+    private readonly Dictionary<Guid, ProjectSummaryDto> _projects = [];
+    private List<DeveloperActivitySummaryDto>? _team;
     private readonly Label _name = CreateTitle();
     private readonly Label _detail = new() { Name = "detail", AutoSize = true, ForeColor = Theme.Muted, UseMnemonic = false, Margin = new Padding(3, 0, 3, 10) };
     private readonly RichTextBox _messages = new()
@@ -55,37 +62,33 @@ internal sealed class ChatForm : ThemedForm
     private Place? Current => (_places.SelectedItem as CardItem)?.Value as Place;
 
     /// <param name="openAt">Opens where this message was written; without it, the first project's chat.</param>
-    public ChatForm(IMsmApiClient api, string? myEmail, ProjectMessageDto? openAt) : base("MyScrumMaster Chat")
+    /// <param name="team">Same as in <see cref="ShowTeam"/>.</param>
+    public ChatForm(IMsmApiClient api, string? myEmail, ProjectMessageDto? openAt, List<DeveloperActivitySummaryDto>? team) : base("MyScrumMaster Chat")
     {
         _api = api;
         _myEmail = myEmail;
         _openAt = openAt;
+        _team = team;
 
         _bold = new Font("Segoe UI Semibold", Font.Size);
-        ClientSize = new Size(660, 500);
-        MinimumSize = new Size(480, 360);
+        ClientSize = new Size(880, 520);
+        MinimumSize = new Size(720, 380);
         StartPosition = FormStartPosition.Manual;
         _name.UseMnemonic = false;
         var tips = new ToolTip();
         tips.SetToolTip(_mention, "Mention a member");
         Disposed += (_, _) => tips.Dispose();
 
-        var heading = new Label { Text = "PROJECTS", AutoSize = true, ForeColor = Theme.Muted, Font = new Font("Segoe UI Semibold", 9f), Margin = new Padding(6, 0, 3, 6) };
-        var side = CreateColumn(1, heading, _places);
-        side.Dock = DockStyle.Left;
-        side.Width = 220;
-        side.BackColor = Theme.Surface;
-        side.Padding = new Padding(8, 18, 8, 8);
         Controls.Add(CreateColumn(2, _name, _detail, _messages, _error, _text, CreateButtons(_send, _mention)));
-        Controls.Add(side);
+        Controls.Add(CreateSide(DockStyle.Left, 1, CreateHeading("PROJECTS"), _places));
+        Controls.Add(CreateSide(DockStyle.Right, 2, _online, _nobody, _people));
 
         _places.SelectedIndexChanged += async (_, _) =>
         {
-            var card = _places.SelectedItem as CardItem;
-            _name.Text = card?.Title;
-            _detail.Text = card?.Subtitle;
+            _name.Text = (_places.SelectedItem as CardItem)?.Title;
             _shown = null;
             _messages.Clear();
+            ShowPeople();
             await ReloadAsync();
         };
         _send.Click += async (_, _) => await SendAsync();
@@ -109,6 +112,74 @@ internal sealed class ChatForm : ThemedForm
             _closed.Cancel();
             _bold.Dispose();
         };
+    }
+
+    private static Label CreateHeading(string text)
+        => new() { Text = text, AutoSize = true, ForeColor = Theme.Muted, Font = new Font("Segoe UI Semibold", 9f), Margin = new Padding(6, 0, 3, 6) };
+
+    private static TableLayoutPanel CreateSide(DockStyle dock, int fillRow, params Control[] rows)
+    {
+        var side = CreateColumn(fillRow, rows);
+        side.Dock = dock;
+        side.Width = 230;
+        side.BackColor = Theme.Surface;
+        side.Padding = new Padding(8, 18, 8, 8);
+        return side;
+    }
+
+    /// <param name="team">Everybody's current work in all projects, or null while the server cannot be reached.</param>
+    public void ShowTeam(List<DeveloperActivitySummaryDto>? team)
+    {
+        _team = team;
+        ShowPeople();
+    }
+
+    private List<DeveloperActivitySummaryDto> OnlineIn(Guid projectId)
+        => _projects.TryGetValue(projectId, out var project)
+            ? (_team ?? []).FindAll(d => d.Status == ActivityStatus.Active && string.Equals(d.RepositoryName, project.RepositoryName, StringComparison.OrdinalIgnoreCase))
+            : [];
+
+    private bool IsMe(string email) => string.Equals(email, _myEmail, StringComparison.OrdinalIgnoreCase);
+
+    private void ShowPeople()
+    {
+        foreach (var card in _places.Items.Cast<CardItem>())
+        {
+            if (card.Value is not Place { PlanItemId: null } place || !_projects.TryGetValue(place.ProjectId, out var project))
+                continue;
+            var members = $"{project.MemberCount} {(project.MemberCount == 1 ? "member" : "members")}";
+            card.Subtitle = OnlineIn(project.Id).Count is > 0 and var count ? $"{count} online · {members}" : members;
+        }
+        _places.Invalidate();
+        _detail.Text = (_places.SelectedItem as CardItem)?.Subtitle;
+
+        var online = Current is { } current ? OnlineIn(current.ProjectId) : [];
+        var conflicts = ConflictDetector.Detect(online).FindAll(c => _myEmail is not null && c.Involves(_myEmail));
+        var cards = online
+            .OrderByDescending(d => IsMe(d.DeveloperEmail))
+            .ThenBy(d => d.DeveloperName ?? d.DeveloperEmail, StringComparer.CurrentCultureIgnoreCase)
+            .Select(d =>
+            {
+                var shared = IsMe(d.DeveloperEmail) ? [] : conflicts.FindAll(c => c.Involves(d.DeveloperEmail)).ConvertAll(c => Path.GetFileName(c.File));
+                return new CardItem(
+                    IsMe(d.DeveloperEmail) ? "You" : d.DeveloperName ?? d.DeveloperEmail,
+                    shared.Count > 0 ? $"Same file as you: {string.Join(", ", shared)}" : TeamDigest.WorkOf(d),
+                    d.DeveloperEmail,
+                    shared.Count > 0 ? "Conflict" : null,
+                    Alert: true);
+            })
+            .ToList();
+
+        _online.Text = _team is null ? "ONLINE" : $"ONLINE · {cards.Count}";
+        _nobody.Text = _team is null ? "Not connected" : "Nobody is working now";
+        _nobody.Visible = cards.Count == 0;
+        // Unchanged cards stay, so the list does not flicker or scroll on every refresh.
+        if (cards.SequenceEqual(_people.Items.Cast<CardItem>()))
+            return;
+        _people.BeginUpdate();
+        _people.Items.Clear();
+        _people.Items.AddRange([.. cards]);
+        _people.EndUpdate();
     }
 
     /// <summary>True when the person is looking at the place where this message was written.</summary>
@@ -161,7 +232,7 @@ internal sealed class ChatForm : ThemedForm
                 }
 
                 // Own messages are at the right, like in other chat apps.
-                var mine = string.Equals(message.AuthorEmail, _myEmail, StringComparison.OrdinalIgnoreCase);
+                var mine = IsMe(message.AuthorEmail);
                 var side = mine ? HorizontalAlignment.Right : HorizontalAlignment.Left;
                 Append(mine ? "You" : message.AuthorName ?? message.AuthorEmail, _bold, mine ? Theme.Success : Theme.Text, side);
                 Append($"  {sentAt:t}\n", Font, Theme.Muted, side);
@@ -185,11 +256,13 @@ internal sealed class ChatForm : ThemedForm
             var known = _places.Items.Cast<CardItem>().Select(c => c.Value).ToHashSet();
             foreach (var project in projects)
             {
+                _projects[project.Id] = project;
                 var place = new Place(project.Id, null);
                 if (!known.Contains(place))
-                    _places.Items.Add(new CardItem(project.Name, $"Team chat · {project.MemberCount} {(project.MemberCount == 1 ? "member" : "members")}", place));
+                    _places.Items.Add(new CardItem(project.Name, string.Empty, place));
             }
 
+            ShowPeople();
             if (Current is not null)
                 return;
             if (_openAt is not null)
