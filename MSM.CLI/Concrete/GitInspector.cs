@@ -149,7 +149,7 @@ public class GitInspector(TimeProvider? timeProvider = null) : IGitInspector
         }
     }
 
-    private static async Task<string> ResolveRepositoryNameAsync(string repoRoot, CancellationToken cancellationToken)
+    public static async Task<string> ResolveRepositoryNameAsync(string repoRoot, CancellationToken cancellationToken = default)
     {
         // The committed link file keeps a project attached to its MSM data when the Git remote is renamed or moved.
         var linkPath = Path.Combine(repoRoot, RepositoryLinkFile);

@@ -29,6 +29,8 @@ public sealed partial record McpConfigFile(string Ide, string FullPath, string? 
 
     public bool NeedsWrite => NewContent is not null && NewContent != OldContent;
 
+    public bool IsConnected => NewContent is not null && NewContent == OldContent;
+
     public static McpConfigFile Plan(string ide, string repoRoot, string executablePath)
     {
         var paths = CandidatePaths[ide].Select(p => Path.GetFullPath(Path.Combine(repoRoot, p))).ToList();

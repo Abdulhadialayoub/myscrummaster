@@ -10,7 +10,7 @@ import { copyText } from '../lib/clipboard';
 import { serverOrigin } from '../lib/serverUrl';
 import { SITE_PAGES, SOURCE_URL } from '../lib/siteContent';
 
-export type PublicPageKey = 'home' | 'download' | 'docs' | 'help';
+export type PublicPageKey = 'home' | 'download' | 'docs' | 'updates' | 'help';
 
 interface PublicLayoutProps {
   activePage: PublicPageKey;
@@ -25,6 +25,7 @@ const NAV_ITEMS: { key: PublicPageKey; label: string; desc: string }[] = [
   { key: 'home', label: 'Home', desc: 'Interactive product demo and overview' },
   { key: 'download', label: 'Download & Setup', desc: 'CLI, System Tray, and IDE MCP wizard' },
   { key: 'docs', label: 'Docs', desc: 'Architecture, read-only Git, and MCP reference' },
+  { key: 'updates', label: 'What’s New', desc: 'New features, improvements, and fixes' },
   { key: 'help', label: 'Help & FAQ', desc: 'Troubleshooting and frequently asked questions' },
 ];
 
@@ -159,7 +160,7 @@ export function PublicLayout({
             </div>
           </button>
 
-          <nav className="hidden items-center gap-1 md:flex">
+          <nav className="hidden items-center gap-1 lg:flex">
             {NAV_ITEMS.map((item) => {
               const active = activePage === item.key;
               return (
@@ -168,7 +169,7 @@ export function PublicLayout({
                   type="button"
                   onClick={() => go(item.key)}
                   aria-current={active ? 'page' : undefined}
-                  className={`rounded-lg px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition lg:px-3.5 lg:text-[13px] ${
+                  className={`rounded-lg px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition xl:px-3.5 lg:text-[13px] ${
                     active
                       ? 'bg-white/[0.09] text-white'
                       : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100'
@@ -206,7 +207,7 @@ export function PublicLayout({
                 <button
                   type="button"
                   onClick={onOpenAuth}
-                  className="hidden rounded-lg border border-white/[0.10] bg-white/[0.03] px-3.5 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-white/[0.16] hover:bg-white/[0.07] sm:inline-flex md:hidden lg:inline-flex"
+                  className="hidden rounded-lg border border-white/[0.10] bg-white/[0.03] px-3.5 py-1.5 text-xs font-medium whitespace-nowrap text-zinc-200 transition hover:border-white/[0.16] hover:bg-white/[0.07] sm:inline-flex"
                 >
                   Sign In
                 </button>
@@ -227,7 +228,7 @@ export function PublicLayout({
               type="button"
               onClick={() => setMobileNavOpen(true)}
               aria-label="Open menu"
-              className="rounded-lg border border-white/[0.08] bg-[#111113] p-1.5 text-zinc-300 hover:text-white md:hidden"
+              className="rounded-lg border border-white/[0.08] bg-[#111113] p-1.5 text-zinc-300 hover:text-white lg:hidden"
             >
               <Menu className="h-4 w-4" />
             </button>
@@ -241,7 +242,7 @@ export function PublicLayout({
           role="dialog"
           aria-modal="true"
           aria-label="Mobile Navigation"
-          className="fixed inset-0 z-50 flex flex-col bg-[#09090B] md:hidden"
+          className="fixed inset-0 z-50 flex flex-col bg-[#09090B] lg:hidden"
         >
           {/* Overlay Top Bar */}
           <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-3.5">
@@ -433,6 +434,9 @@ export function PublicLayout({
               <div className="flex flex-col items-start gap-2 text-zinc-500">
                 <button type="button" onClick={() => go('docs')} className="transition hover:text-zinc-200">
                   Documentation
+                </button>
+                <button type="button" onClick={() => go('updates')} className="transition hover:text-zinc-200">
+                  What’s New
                 </button>
                 <button type="button" onClick={() => go('help')} className="transition hover:text-zinc-200">
                   Help &amp; FAQ

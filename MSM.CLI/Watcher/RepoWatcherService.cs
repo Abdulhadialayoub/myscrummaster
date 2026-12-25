@@ -1,3 +1,4 @@
+using System.Net;
 using MSM.CLI.Abstract;
 using MSM.CLI.Config;
 using MSM.CLI.Git;
@@ -26,6 +27,7 @@ public sealed class RepoWatcherService(
     private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
     private readonly SemaphoreSlim _syncLock = new(1, 1);
     private string _lastFilesSignature = string.Empty;
+    private volatile bool _signedOut;
 
     public async Task RunAsync(CancellationToken cancellationToken = default)
     {
@@ -45,7 +47,7 @@ public sealed class RepoWatcherService(
 
         try
         {
-            while (!cancellationToken.IsCancellationRequested)
+            while (!cancellationToken.IsCancellationRequested && !_signedOut)
             {
                 var triggered = await changeSignal.WaitAsync(keepAliveInterval, cancellationToken);
                 if (triggered)
@@ -113,6 +115,12 @@ public sealed class RepoWatcherService(
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            // The token was removed or expired, so there is no reason to keep reading the repository.
+            _signedOut = true;
+            await _log.WriteLineAsync("[msm-watch] Stopped: you are signed out. Sign in again, then restart msm or your AI tool.");
         }
         catch (Exception ex)
         {

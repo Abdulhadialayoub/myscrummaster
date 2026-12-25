@@ -49,6 +49,7 @@ export function resolveViewFromPath(pathname: string, hasToken: boolean): ViewMo
   const normalized = pathname.toLowerCase().replace(/\/+$/, '') || '/';
   if (normalized === '/download') return 'download';
   if (normalized === '/docs') return 'docs';
+  if (normalized === '/updates') return 'updates';
   if (normalized === '/help') return 'help';
   if (normalized === '/login' || normalized === '/forgot-password' || normalized === '/reset-password') {
     return 'auth';
@@ -77,6 +78,8 @@ export function pathForView(mode: ViewMode): string {
       return '/download';
     case 'docs':
       return '/docs';
+    case 'updates':
+      return '/updates';
     case 'help':
       return '/help';
     case 'auth':

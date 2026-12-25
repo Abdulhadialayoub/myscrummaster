@@ -57,9 +57,13 @@ internal sealed class FakeMsmApiClient : IMsmApiClient
 
     public ConnectDeviceRequestDto? LastConnect { get; private set; }
 
+    public Exception? ConnectError { get; init; }
+
     public Task<CreatedPatResponseDto> ConnectDeviceAsync(ConnectDeviceRequestDto request, CancellationToken cancellationToken = default)
     {
         LastConnect = request;
+        if (ConnectError is not null)
+            throw ConnectError;
         return Task.FromResult(new CreatedPatResponseDto(
             Guid.NewGuid(), "Tray", "msm_pat_test", TestSecrets.Get("pat"), DateTime.UnixEpoch, DateTime.UnixEpoch.AddDays(90)));
     }

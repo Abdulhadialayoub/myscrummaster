@@ -5,14 +5,16 @@ using MSM.COMMON.Dtos;
 namespace MSM.TRAY;
 
 /// <summary>A small window for the team chat of each project, and for the notes of a task that a notification opened.</summary>
-internal sealed class ChatForm : Form
+internal sealed class ChatForm : ThemedForm
 {
     /// <summary>The server accepts messages up to this length.</summary>
     private const int MaxMessageLength = 2000;
 
     private readonly IMsmApiClient _api;
     private readonly string? _myEmail;
-    private readonly ComboBox _place = new() { Name = "place", AccessibleName = "Chat", Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
+    private readonly CardList _places = new("places", "Chats", Theme.Surface);
+    private readonly Label _name = CreateTitle();
+    private readonly Label _detail = new() { Name = "detail", AutoSize = true, ForeColor = Theme.Muted, UseMnemonic = false, Margin = new Padding(3, 0, 3, 10) };
     private readonly RichTextBox _messages = new()
     {
         Name = "messages",
@@ -21,7 +23,7 @@ internal sealed class ChatForm : Form
         ReadOnly = true,
         DetectUrls = false,
         BorderStyle = BorderStyle.None,
-        BackColor = SystemColors.Window
+        BackColor = Theme.Canvas
     };
     private readonly TextBox _text = new()
     {
@@ -32,57 +34,56 @@ internal sealed class ChatForm : Form
         Multiline = true,
         Height = 56,
         MaxLength = MaxMessageLength,
-        ScrollBars = ScrollBars.Vertical
+        ScrollBars = ScrollBars.Vertical,
+        BorderStyle = BorderStyle.FixedSingle,
+        BackColor = Theme.Surface
     };
-    private readonly Label _error = new() { Name = "error", AutoSize = true, Dock = DockStyle.Fill, ForeColor = Color.Firebrick };
-    private readonly Button _send = new() { Name = "send", Text = "&Send", AutoSize = true };
-    private readonly Button _mention = new() { Name = "mention", Text = "@", AccessibleName = "Mention a member", AutoSize = true };
+    private readonly Label _error = new() { Name = "error", AutoSize = true, Dock = DockStyle.Fill, ForeColor = Theme.Danger };
+    private readonly ThemedButton _send = new("send", "&Send", primary: true);
+    private readonly ThemedButton _mention = new("mention", "@") { AccessibleName = "Mention a member" };
     private readonly CancellationTokenSource _closed = new();
     private readonly Font _bold;
     private readonly ProjectMessageDto? _openAt;
     private List<Guid>? _shown;
 
     /// <summary>PlanItemId is null for the project's team chat.</summary>
-    private sealed record Place(Guid ProjectId, Guid? PlanItemId, string Name)
+    private sealed record Place(Guid ProjectId, Guid? PlanItemId)
     {
         public bool Has(ProjectMessageDto message) => message.ProjectId == ProjectId && message.PlanItemId == PlanItemId;
-
-        public override string ToString() => Name;
     }
 
+    private Place? Current => (_places.SelectedItem as CardItem)?.Value as Place;
+
     /// <param name="openAt">Opens where this message was written; without it, the first project's chat.</param>
-    public ChatForm(IMsmApiClient api, string? myEmail, ProjectMessageDto? openAt)
+    public ChatForm(IMsmApiClient api, string? myEmail, ProjectMessageDto? openAt) : base("MyScrumMaster Chat")
     {
         _api = api;
         _myEmail = myEmail;
         _openAt = openAt;
 
-        Text = "MyScrumMaster Chat";
-        Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
-        AutoScaleMode = AutoScaleMode.Dpi;
-        Font = new Font("Segoe UI", 9.75f);
-        _bold = new Font(Font, FontStyle.Bold);
-        ClientSize = new Size(360, 460);
-        MinimumSize = new Size(280, 320);
-        MaximizeBox = false;
+        _bold = new Font("Segoe UI Semibold", Font.Size);
+        ClientSize = new Size(660, 500);
+        MinimumSize = new Size(480, 360);
         StartPosition = FormStartPosition.Manual;
-        KeyPreview = true;
+        _name.UseMnemonic = false;
+        var tips = new ToolTip();
+        tips.SetToolTip(_mention, "Mention a member");
+        Disposed += (_, _) => tips.Dispose();
 
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5, Padding = new Padding(10) };
-        // Keeps long texts inside the window; the label wraps instead.
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        var buttons = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, Margin = Padding.Empty };
-        buttons.Controls.AddRange([_send, _mention]);
-        layout.Controls.AddRange([_place, _messages, _error, _text, buttons]);
-        Controls.Add(layout);
+        var heading = new Label { Text = "PROJECTS", AutoSize = true, ForeColor = Theme.Muted, Font = new Font("Segoe UI Semibold", 9f), Margin = new Padding(6, 0, 3, 6) };
+        var side = CreateColumn(1, heading, _places);
+        side.Dock = DockStyle.Left;
+        side.Width = 220;
+        side.BackColor = Theme.Surface;
+        side.Padding = new Padding(8, 18, 8, 8);
+        Controls.Add(CreateColumn(2, _name, _detail, _messages, _error, _text, CreateButtons(_send, _mention)));
+        Controls.Add(side);
 
-        _place.SelectedIndexChanged += async (_, _) =>
+        _places.SelectedIndexChanged += async (_, _) =>
         {
+            var card = _places.SelectedItem as CardItem;
+            _name.Text = card?.Title;
+            _detail.Text = card?.Subtitle;
             _shown = null;
             _messages.Clear();
             await ReloadAsync();
@@ -95,11 +96,6 @@ internal sealed class ChatForm : Form
                 return;
             e.SuppressKeyPress = true;
             await SendAsync();
-        };
-        KeyDown += (_, e) =>
-        {
-            if (e.KeyCode == Keys.Escape)
-                Close();
         };
         Load += async (_, _) =>
         {
@@ -117,23 +113,26 @@ internal sealed class ChatForm : Form
 
     /// <summary>True when the person is looking at the place where this message was written.</summary>
     public bool IsReading(ProjectMessageDto message)
-        => ContainsFocus && _place.SelectedItem is Place place && place.Has(message);
+        => ContainsFocus && Current?.Has(message) == true;
 
     /// <summary>Opens the place where the message was written.</summary>
     public void GoTo(ProjectMessageDto message)
     {
-        var place = _place.Items.Cast<Place>().FirstOrDefault(p => p.Has(message));
-        if (place is null)
+        var card = _places.Items.Cast<CardItem>().FirstOrDefault(c => ((Place)c.Value).Has(message));
+        if (card is null)
         {
-            place = new Place(message.ProjectId, message.PlanItemId, message.PlanItemTitle is null ? message.ProjectName : $"{message.ProjectName}: {message.PlanItemTitle}");
-            _place.Items.Add(place);
+            var place = new Place(message.ProjectId, message.PlanItemId);
+            card = message.PlanItemTitle is null
+                ? new CardItem(message.ProjectName, "Team chat", place)
+                : new CardItem(message.PlanItemTitle, $"Task notes · {message.ProjectName}", place);
+            _places.Items.Add(card);
         }
-        _place.SelectedItem = place;
+        _places.SelectedItem = card;
     }
 
     public async Task ReloadAsync()
     {
-        if (_place.SelectedItem is not Place place)
+        if (Current is not { } place)
         {
             // Choosing the first place loads its messages.
             await LoadPlacesAsync();
@@ -144,26 +143,36 @@ internal sealed class ChatForm : Form
         {
             var messages = await _api.GetMessagesAsync(place.ProjectId, place.PlanItemId, _closed.Token);
             // Another place was chosen meanwhile, or nothing is new: keep what is on screen and where it is scrolled.
-            if (!Equals(place, _place.SelectedItem) || (_shown is not null && _shown.SequenceEqual(messages.Select(m => m.Id))))
+            if (place != Current || (_shown is not null && _shown.SequenceEqual(messages.Select(m => m.Id))))
                 return;
 
             _shown = [.. messages.Select(m => m.Id)];
             _messages.Clear();
             if (messages.Count == 0)
-                Append("No messages yet.", Font, SystemColors.GrayText);
+                Append("No messages yet. Write the first one.", Font, Theme.Muted);
+            DateTime? day = null;
             foreach (var message in messages)
             {
+                var sentAt = DateTime.SpecifyKind(message.CreatedAtUtc, DateTimeKind.Utc).ToLocalTime();
+                if (sentAt.Date != day)
+                {
+                    day = sentAt.Date;
+                    Append($"{sentAt:D}\n\n", Font, Theme.Muted, HorizontalAlignment.Center);
+                }
+
+                // Own messages are at the right, like in other chat apps.
                 var mine = string.Equals(message.AuthorEmail, _myEmail, StringComparison.OrdinalIgnoreCase);
-                Append(mine ? "You" : message.AuthorName ?? message.AuthorEmail, _bold, SystemColors.WindowText);
-                Append($"  {DateTime.SpecifyKind(message.CreatedAtUtc, DateTimeKind.Utc).ToLocalTime():g}\n", Font, SystemColors.GrayText);
+                var side = mine ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+                Append(mine ? "You" : message.AuthorName ?? message.AuthorEmail, _bold, mine ? Theme.Success : Theme.Text, side);
+                Append($"  {sentAt:t}\n", Font, Theme.Muted, side);
                 var end = 0;
                 foreach (var mention in message.Mentions ?? [])
                 {
-                    Append(message.Text[end..mention.Start], Font, SystemColors.WindowText);
+                    Append(message.Text[end..mention.Start], Font, Theme.Text, side);
                     end = mention.Start + mention.Length;
-                    Append(message.Text[mention.Start..end], _bold, SystemColors.HotTrack);
+                    Append(message.Text[mention.Start..end], _bold, Theme.Warning, side);
                 }
-                Append($"{message.Text[end..]}\n\n", Font, SystemColors.WindowText);
+                Append($"{message.Text[end..]}\n\n", Font, Theme.Text, side);
             }
             _messages.ScrollToCaret();
         });
@@ -173,15 +182,20 @@ internal sealed class ChatForm : Form
         => RunAsync("Could not load your projects.", async () =>
         {
             var projects = await _api.GetProjectsAsync(_closed.Token);
-            foreach (var place in projects.Select(p => new Place(p.Id, null, p.Name)).Where(p => !_place.Items.Contains(p)))
-                _place.Items.Add(place);
+            var known = _places.Items.Cast<CardItem>().Select(c => c.Value).ToHashSet();
+            foreach (var project in projects)
+            {
+                var place = new Place(project.Id, null);
+                if (!known.Contains(place))
+                    _places.Items.Add(new CardItem(project.Name, $"Team chat · {project.MemberCount} {(project.MemberCount == 1 ? "member" : "members")}", place));
+            }
 
-            if (_place.SelectedItem is not null)
+            if (Current is not null)
                 return;
             if (_openAt is not null)
                 GoTo(_openAt);
-            else if (_place.Items.Count > 0)
-                _place.SelectedIndex = 0;
+            else if (_places.Items.Count > 0)
+                _places.SelectedIndex = 0;
             else
                 _error.Text = "You have no project yet. Create or join one on the website.";
         });
@@ -189,7 +203,7 @@ internal sealed class ChatForm : Form
     private async Task SendAsync()
     {
         var text = _text.Text.Trim();
-        if (text.Length == 0 || !_send.Enabled || _place.SelectedItem is not Place place)
+        if (text.Length == 0 || !_send.Enabled || Current is not { } place)
             return;
 
         _send.Enabled = false;
@@ -207,7 +221,7 @@ internal sealed class ChatForm : Form
     private Task ShowMembersAsync()
         => RunAsync("Could not load the members. You can also type @ and a full name.", async () =>
         {
-            if (_place.SelectedItem is not Place place)
+            if (Current is not { } place)
                 return;
 
             var project = await _api.GetProjectAsync(place.ProjectId, _closed.Token);
@@ -247,9 +261,10 @@ internal sealed class ChatForm : Form
         }
     }
 
-    private void Append(string text, Font font, Color color)
+    private void Append(string text, Font font, Color color, HorizontalAlignment side = HorizontalAlignment.Left)
     {
         _messages.SelectionStart = _messages.TextLength;
+        _messages.SelectionAlignment = side;
         _messages.SelectionFont = font;
         _messages.SelectionColor = color;
         _messages.AppendText(text);

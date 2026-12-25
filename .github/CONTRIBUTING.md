@@ -39,6 +39,7 @@ Set-Location MSM.WEB; npm.cmd run build; npm.cmd test
 - [ ] New logic has a test.
 - [ ] UI changes were tried in the browser, including at mobile width.
 - [ ] The docs are updated if behavior or setup changed.
+- [ ] Changes that users see are listed in `MSM.WEB/src/lib/updates.ts`.
 - [ ] No secrets or `.env` files are included.
 
 Report security problems privately, as described in [SECURITY.md](SECURITY.md).

@@ -4,7 +4,7 @@ interface BrandLogoProps {
 
 /**
  * An "M" made of two branches (two developers) that meet at the shared MSM hub.
- * Keep `public/favicon.svg`, `StartScreen.tsx`, and `MSM.TRAY/StartForm.cs` in step with these shapes.
+ * Keep `public/favicon.svg`, `StartScreen.tsx`, `MSM.TRAY/Theme.cs`, and `MSM.CLI/Concrete/BrowserSignIn.cs` in step with these shapes.
  */
 export function BrandLogo({ className = 'h-4 w-4' }: BrandLogoProps) {
   return (

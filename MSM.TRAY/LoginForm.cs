@@ -4,23 +4,22 @@ using MSM.CLI.Config;
 
 namespace MSM.TRAY;
 
-internal sealed class LoginForm : Form
+internal sealed class LoginForm : ThemedForm
 {
-    private readonly TextBox _server = new() { Name = "server", AccessibleName = "Server address", Width = 380 };
-    private readonly TextBox _token = new() { Name = "token", AccessibleName = "Access token", Width = 380, UseSystemPasswordChar = true };
-    private readonly Label _error = new() { Name = "error", AutoSize = true, MaximumSize = new Size(380, 0), ForeColor = Color.Firebrick };
-    private readonly Button _browser = new() { Text = BrowserText, Name = "browser", Width = 380, Height = 36, Margin = new Padding(3, 12, 3, 0) };
-    private readonly Button _signIn = new() { Text = TokenText, AutoSize = true };
+    private readonly TextBox _server = new() { Name = "server", AccessibleName = "Server address", Width = 380, BorderStyle = BorderStyle.FixedSingle, BackColor = Theme.Surface };
+    private readonly TextBox _token = new() { Name = "token", AccessibleName = "Access token", Width = 380, UseSystemPasswordChar = true, BorderStyle = BorderStyle.FixedSingle, BackColor = Theme.Surface };
+    private readonly Label _error = new() { Name = "error", AutoSize = true, MaximumSize = new Size(380, 0), ForeColor = Theme.Danger };
+    private readonly ThemedButton _browser = new("browser", BrowserText, primary: true) { AutoSize = false, Width = 380, Height = 38, Margin = new Padding(3, 12, 3, 0) };
+    private readonly ThemedButton _signIn = new("signIn", TokenText);
     private readonly CancellationTokenSource _closed = new();
 
     private const string BrowserText = "Sign in with &browser";
     private const string TokenText = "&Sign in with token";
-    private static readonly TimeSpan BrowserTimeout = TimeSpan.FromMinutes(5);
 
     private readonly bool _addServer;
 
     /// <param name="addServer">Saves a new server next to the current one instead of changing the current one.</param>
-    public LoginForm(bool addServer = false)
+    public LoginForm(bool addServer = false) : base(addServer ? "Add a MyScrumMaster server" : "Sign in to MyScrumMaster")
     {
         _addServer = addServer;
         var config = CliConfigStore.Load();
@@ -31,36 +30,33 @@ internal sealed class LoginForm : Form
         if (!addServer && !string.IsNullOrWhiteSpace(config.PersonalAccessToken))
             _token.PlaceholderText = "Only needed if the address or account changes";
 
-        Text = addServer ? "Add a MyScrumMaster server" : "Sign in to MyScrumMaster";
-        Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
-        AutoScaleMode = AutoScaleMode.Dpi;
         AutoSize = true;
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
         FormBorderStyle = FormBorderStyle.FixedDialog;
-        MaximizeBox = false;
         MinimizeBox = false;
-        StartPosition = FormStartPosition.CenterScreen;
         TopMost = true;
-        Font = new Font("Segoe UI", 9.75f);
 
         var show = new CheckBox { Text = "Sho&w token", AutoSize = true };
         show.CheckedChanged += (_, _) => _token.UseSystemPasswordChar = !show.Checked;
-        var create = new LinkLabel { Text = "No token yet? Open the dashboard and create one under Tokens (PAT)", AutoSize = true };
+        var create = new LinkLabel { Text = "No token yet? Open the dashboard and create one under Tokens (PAT)", AutoSize = true, LinkColor = Theme.Muted, ActiveLinkColor = Theme.Text };
         create.LinkClicked += (_, _) =>
         {
             if (TryGetServer(out var server))
                 TrayApplicationContext.OpenInBrowser(server);
         };
-        var cancel = new Button { Text = "Cancel", AutoSize = true, DialogResult = DialogResult.Cancel };
+        var cancel = new ThemedButton("cancel", "Cancel") { DialogResult = DialogResult.Cancel };
+        var logo = new PictureBox { Image = Theme.CreateLogo(LogicalToDeviceUnits(44), Theme.Success), SizeMode = PictureBoxSizeMode.AutoSize };
+        Disposed += (_, _) => logo.Image?.Dispose();
         _browser.Click += async (_, _) => await SignInAsync(useBrowser: true);
         _signIn.Click += async (_, _) => await SignInAsync(useBrowser: false);
         _token.TextChanged += (_, _) => AcceptButton = _token.TextLength > 0 ? _signIn : _browser;
 
         var buttons = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, Margin = new Padding(0, 12, 0, 0) };
         buttons.Controls.AddRange([_signIn, cancel]);
-        var layout = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(16) };
+        var layout = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(20, 16, 20, 14) };
         layout.Controls.AddRange(
         [
+            logo, CreateTitle(_addServer ? "Add a server" : "Welcome to MyScrumMaster"),
             new Label { Text = "Server a&ddress", AutoSize = true }, _server,
             _browser,
             new Label { Text = "Or paste an access &token (msm_pat_...)", AutoSize = true, Margin = new Padding(3, 16, 3, 0) }, _token,
@@ -111,9 +107,9 @@ internal sealed class LoginForm : Form
         }
 
         _signIn.Enabled = _browser.Enabled = _server.Enabled = false;
-        (useBrowser ? _browser : _signIn).Text = useBrowser ? "Waiting for your browser..." : "Signing in...";
+        (useBrowser ? _browser : _signIn).Text = useBrowser ? "Waiting for your browser. Keep this window open." : "Signing in...";
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_closed.Token);
-        timeout.CancelAfter(BrowserTimeout);
+        timeout.CancelAfter(BrowserSignIn.TimeLimit);
         try
         {
             if (useBrowser)

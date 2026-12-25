@@ -102,7 +102,7 @@ public static class Program
                 }
             }
 
-            using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(5));
+            using var timeout = new CancellationTokenSource(BrowserSignIn.TimeLimit);
             using var httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
             var token = await BrowserSignIn.RunAsync(
                 new MsmApiClient(httpClient, new CliConfig { ServerUrl = config.ServerUrl }),

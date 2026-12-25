@@ -1,5 +1,7 @@
 /** Text shared by the pages and by the files that search engines and AI assistants read. Used at build time, so no browser APIs here. */
 
+import { UPDATES } from './updates';
+
 export const SOURCE_URL = 'https://github.com/Abdulhadialayoub/myscrummaster';
 
 export type HelpCategory =
@@ -149,7 +151,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   },
 ];
 
-export type SitePage = 'home' | 'download' | 'docs' | 'help';
+export type SitePage = 'home' | 'download' | 'docs' | 'updates' | 'help';
 
 export const SITE_PAGES: Record<SitePage, { path: string; title: string; description: string; points: string[] }> = {
   home: {
@@ -190,6 +192,12 @@ export const SITE_PAGES: Record<SitePage, { path: string; title: string; descrip
       'MCP tools let an agent check for overlap, claim a task, and update the shared plan.',
       'The server runs on .NET with PostgreSQL and can be self-hosted.',
     ],
+  },
+  updates: {
+    path: '/updates',
+    title: 'What’s New — MyScrumMaster',
+    description: 'New features, improvements, and fixes in MyScrumMaster, newest first.',
+    points: UPDATES.flatMap((update) => update.changes.map(({ kind, text }) => `${update.date}, ${kind}: ${text}`)),
   },
   help: {
     path: '/help',

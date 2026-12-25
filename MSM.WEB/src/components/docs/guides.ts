@@ -115,8 +115,8 @@ export const TRAY_GUIDE: GuideBlock[] = [
     points: [
       { name: 'Install', text: 'Choose a folder. The app moves there and appears in the Start menu.' },
       { name: 'Sign in', text: 'Enter the address of your server, choose Sign in with browser, and approve on the website.' },
-      { name: 'Add your repository', text: 'Choose its folder. If it has no project yet, the app offers to create one.' },
-      { name: 'Connect your AI tools', text: 'Choose your tools. You see every change to your files before it is made. Restart the AI tool after that.' },
+      { name: 'Add your repository', text: 'Choose it from the Git repositories on your computer, or browse for its folder. If it has no project yet, the app offers to create one.' },
+      { name: 'Connect your AI tools', text: 'The app checks which AI tools are on your computer and chooses them for you. You see every change to your files before it is made. Restart the AI tool after that.' },
     ],
   },
   {
@@ -135,7 +135,7 @@ export const TRAY_GUIDE: GuideBlock[] = [
     points: [
       { name: 'At once', text: 'A conflict with your files, a task for you, a message, a mention, or news of what your team did.' },
       { name: 'Less often', text: 'Under Notifications you can get the team news as one summary every 10 minutes, or turn it off.' },
-      { name: 'Offline', text: 'The app tells you when it cannot reach your server and when it is connected again. It keeps trying by itself.' },
+      { name: 'Offline', text: 'The app tells you when it cannot reach your server and when it is connected again. Until then it does not read your repositories. It keeps trying by itself.' },
       { name: 'Updates', text: 'The app looks for a new version every day, week, or month, and installs it only when you click. This needs a server with https.' },
       { name: 'Servers', text: 'Use more than one server. Each one keeps its own account and repositories.' },
       { name: 'Sign Out', text: 'Removes the token here and on the server, and clears the repository list. msm and your AI tools are signed out too.' },
