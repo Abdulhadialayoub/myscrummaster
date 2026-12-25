@@ -4,6 +4,7 @@ using System.Text.Json;
 using MSM.CLI.Config;
 using MSM.CLI.Abstract;
 using MSM.COMMON.Dtos;
+using MSM.COMMON.Errors;
 
 namespace MSM.CLI.Concrete;
 
@@ -150,6 +151,10 @@ public class MsmApiClient : IMsmApiClient
         return await response.Content.ReadFromJsonAsync<TResponse>(JsonOptions, cancellationToken)
                ?? throw new InvalidOperationException($"Empty response from /{uri}.");
     }
+
+    /// <summary>The server refused the token because an Admin disabled the account. The message of the exception holds the answer.</summary>
+    public static bool IsAccountDisabled(HttpRequestException ex)
+        => ex.Message.Contains(ApiErrorCodes.AuthAccountDisabled, StringComparison.Ordinal);
 
     private static async Task EnsureSuccessAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {

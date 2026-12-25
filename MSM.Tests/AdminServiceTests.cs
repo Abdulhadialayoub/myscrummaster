@@ -91,11 +91,11 @@ public class AdminServiceTests
         Assert.Equal(ApiErrorCodes.AuthAccountDisabled, login.Error?.ErrorCode);
         var wrongPassword = await authService.LoginAsync(new LoginRequestDto("dev@company.com", TestSecrets.Get("other")));
         Assert.Equal(ApiErrorCodes.AuthInvalidCredentials, wrongPassword.Error?.ErrorCode);
-        Assert.Null(await authService.ValidatePatAsync(pat));
+        Assert.Equal(ApiErrorCodes.AuthAccountDisabled, (await authService.ValidatePatAsync(pat)).Error?.ErrorCode);
 
         await adminService.SetUserDisabledAsync(dev.Id, false, admin.Id);
         Assert.True((await authService.LoginAsync(new LoginRequestDto("dev@company.com", password))).IsSuccess);
-        Assert.NotNull(await authService.ValidatePatAsync(pat));
+        Assert.NotNull((await authService.ValidatePatAsync(pat)).Value);
     }
 
     [Fact]

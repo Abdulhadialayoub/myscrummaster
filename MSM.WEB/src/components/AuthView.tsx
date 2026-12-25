@@ -24,6 +24,8 @@ export type AuthScreenMode = 'login' | 'register' | 'forgot' | 'reset';
 
 interface AuthViewProps {
   initialMode?: AuthScreenMode;
+  /** Why the user was signed out, when it was not their own choice. */
+  initialError?: string | null;
   onModePathChange?: (mode: AuthScreenMode) => void;
   onAuthenticated: (auth: AuthResponseDto) => void;
   onBackToLanding?: () => void;
@@ -31,6 +33,7 @@ interface AuthViewProps {
 
 export function AuthView({
   initialMode = 'login',
+  initialError = null,
   onModePathChange,
   onAuthenticated,
   onBackToLanding,
@@ -53,7 +56,7 @@ export function AuthView({
   const [twoFactorCode, setTwoFactorCode] = useState('');
   const [useRecoveryCode, setUseRecoveryCode] = useState(false);
 
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(initialError);
   const [loading, setLoading] = useState(false);
   const cardWrapperRef = useRef<HTMLDivElement>(null);
 
@@ -471,7 +474,7 @@ export function AuthView({
             )}
 
             {error && (
-              <div className="rounded-lg border border-red-500/25 bg-red-500/[0.08] px-3 py-2 text-xs text-red-400">
+              <div role="alert" className="rounded-lg border border-red-500/25 bg-red-500/[0.08] px-3 py-2 text-xs text-red-400">
                 {error}
               </div>
             )}

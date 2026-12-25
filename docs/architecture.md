@@ -55,7 +55,7 @@ MSM compares file paths, folders, branch names, and words in the task descriptio
 - A project is visible only to its **active members** and to Admins. An invited person becomes active after entering the invite code.
 - One repository name belongs to one project.
 - Requests are limited per minute: 20 per IP address for sign-in, password and 2FA actions, and 120 per user (or IP address when signed out) for the rest. Health checks are not limited.
-- A disabled account cannot sign in, and its sessions and access tokens stop working at once.
+- A disabled account cannot sign in, and its sessions and access tokens stop working at once. The server then answers `401` with the code `AUTH_ACCOUNT_DISABLED`, so the website and the tray app tell the person to contact their administrator.
 
 ### Roles
 

@@ -355,14 +355,18 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
         {
-            SetStatus(TrayHealthState.Disconnected, "Signed out. Sign in again");
+            var disabled = MsmApiClient.IsAccountDisabled(ex);
+            SetStatus(TrayHealthState.Disconnected, disabled ? "Account disabled. Contact your administrator" : "Signed out. Sign in again");
             StopReading();
             _chat?.Close();
             // Once per token: the timer keeps trying, because a disabled account can be enabled again.
             if (_session is not null && _rejectedSessionKey != _session.Key)
             {
                 _rejectedSessionKey = _session.Key;
-                Notify("You were signed out", "Your access token expired or was removed. Click here to sign in again.", ToolTipIcon.Warning, () => SignIn(), AlertSound.Status);
+                if (disabled)
+                    Notify("Your account has been disabled", "Contact your administrator. The app connects again by itself when they enable it.", ToolTipIcon.Warning, () => { }, AlertSound.Status);
+                else
+                    Notify("You were signed out", "Your access token expired or was removed. Click here to sign in again.", ToolTipIcon.Warning, () => SignIn(), AlertSound.Status);
             }
         }
         catch (HttpRequestException ex) when (ex.StatusCode is not null)
@@ -1037,7 +1041,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 return;
 
             RefreshAll();
-            Notify("You are signed in", "Alerts from your team will appear here.", ToolTipIcon.Info, () => OpenInBrowser(_config.ServerUrl), AlertSound.Status);
+            // The browser may be signed in to another account than the person expects.
+            Notify("You are signed in", $"Account: {CliConfigStore.Load().DeveloperEmail}. Alerts from your team will appear here.", ToolTipIcon.Info, () => OpenInBrowser(_config.ServerUrl), AlertSound.Status);
         });
 
     private async Task SignOutAsync()

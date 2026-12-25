@@ -107,6 +107,7 @@ export default function App() {
   const [loadingPlan, setLoadingPlan] = useState(false);
   const [dataError, setDataError] = useState<string | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [signOutReason, setSignOutReason] = useState<string | null>(null);
   const [authRetryTick, setAuthRetryTick] = useState(0);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
@@ -373,6 +374,10 @@ export default function App() {
         if (cancelled) return;
         if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
           handleLogout();
+          if (err.errorCode === 'AUTH_ACCOUNT_DISABLED') {
+            setSignOutReason(err.message);
+            navigateView('auth');
+          }
         } else {
           setAuthError(
             err instanceof ApiError
@@ -386,7 +391,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [token, authRetryTick, handleLogout]);
+  }, [token, authRetryTick, handleLogout, navigateView]);
 
   useEffect(() => {
     if (token && loadsProjectData) {
@@ -436,6 +441,7 @@ export default function App() {
   function handleAuthenticated(auth: AuthResponseDto) {
     resetWorkspaceState();
     setAuthError(null);
+    setSignOutReason(null);
     localStorage.setItem(TOKEN_STORAGE_KEY, auth.accessToken);
     setToken(auth.accessToken);
     setUser(auth.user);
@@ -513,6 +519,7 @@ export default function App() {
     return (
       <AuthView
         initialMode={authMode}
+        initialError={signOutReason}
         onModePathChange={(nextMode) => {
           setAuthMode(nextMode);
           const nextPath = pathForAuthMode(nextMode);
@@ -521,7 +528,10 @@ export default function App() {
           }
         }}
         onAuthenticated={handleAuthenticated}
-        onBackToLanding={() => navigateView('home')}
+        onBackToLanding={() => {
+          setSignOutReason(null);
+          navigateView('home');
+        }}
       />
     );
   }

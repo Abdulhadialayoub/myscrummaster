@@ -39,6 +39,27 @@ describe('App session', () => {
     expect(location.pathname).toBe('/');
   });
 
+  it('tells a person at once that their account was disabled', async () => {
+    let disabled = false;
+    mockApi({
+      ...routes,
+      'GET /api/auth/me': () => (disabled ? errorReply(401, { errorCode: 'AUTH_ACCOUNT_DISABLED' }) : user),
+    });
+    render(<App />);
+    await screen.findAllByText('Login page');
+
+    disabled = true;
+    startHub = async () => {
+      throw new Error('Failed to complete negotiation with the server');
+    };
+    act(() => hub.onStateChange('disconnected'));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'This account has been disabled. Contact your administrator.'
+    );
+    expect(localStorage.getItem(TOKEN_STORAGE_KEY)).toBeNull();
+    expect(location.pathname).toBe('/login');
+  });
+
   it('keeps the session while the server is down and recovers with Try Again', async () => {
     let down = true;
     mockApi({ ...routes, 'GET /api/auth/me': () => (down ? errorReply(503) : user) });

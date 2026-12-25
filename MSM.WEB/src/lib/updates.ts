@@ -12,6 +12,14 @@ export interface ProductUpdate {
 /** Newest first. Add an entry in the same change as the feature or fix; it goes live with the next deploy. */
 export const UPDATES: ProductUpdate[] = [
   {
+    date: '2026-12-26',
+    title: 'Clear messages for disabled accounts',
+    changes: [
+      { kind: 'Improved', text: 'If an administrator disables your account, the website and the Windows app tell you at once and ask you to contact them.' },
+      { kind: 'Improved', text: 'After you sign in, the Windows app shows which account it uses. The browser sign-in takes the account that is open in your browser.' },
+    ],
+  },
+  {
     date: '2026-12-25',
     title: 'Leave a project yourself',
     changes: [

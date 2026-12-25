@@ -16,7 +16,7 @@ public interface IAuthService
     Task<ServiceResult<CreatedPatResponseDto>> ConnectDeviceAsync(ConnectDeviceRequestDto request, CancellationToken cancellationToken = default);
     Task<List<PatSummaryDto>> ListPatsAsync(Guid developerId, string? fallbackEmail = null, CancellationToken cancellationToken = default);
     Task<bool> RevokePatAsync(Guid requesterDeveloperId, Guid tokenId, bool isAdmin, CancellationToken cancellationToken = default);
-    Task<DeveloperEntity?> ValidatePatAsync(string rawToken, CancellationToken cancellationToken = default);
+    Task<ServiceResult<DeveloperEntity>> ValidatePatAsync(string rawToken, CancellationToken cancellationToken = default);
     Task<ServiceResult<AuthResponseDto>> VerifyTwoFactorLoginAsync(VerifyTwoFactorLoginRequestDto request, CancellationToken cancellationToken = default);
     Task<ServiceResult<TwoFactorStatusDto>> GetTwoFactorStatusAsync(Guid developerId, string? fallbackEmail = null, CancellationToken cancellationToken = default);
     Task<ServiceResult<TwoFactorSetupResponseDto>> BeginTwoFactorSetupAsync(Guid developerId, string? fallbackEmail = null, CancellationToken cancellationToken = default);

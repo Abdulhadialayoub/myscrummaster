@@ -289,6 +289,11 @@ public class Program
                         }
                         return Task.CompletedTask;
                     },
+                    OnChallenge = async context =>
+                    {
+                        if (await AccountDisabledChallenge.TryWriteAsync(context.HttpContext, context.AuthenticateFailure))
+                            context.HandleResponse();
+                    },
                     OnTokenValidated = async context =>
                     {
                         if (context.Principal?.HasClaim(c => c.Type == AuthService.TokenPurposeClaim) == true)
@@ -307,11 +312,16 @@ public class Program
                         var developerRepository = context.HttpContext.RequestServices.GetRequiredService<IDeveloperRepository>();
                         var developer = await developerRepository.GetByIdAsync(developerId, context.HttpContext.RequestAborted);
                         if (developer is null
-                            || developer.DisabledAtUtc.HasValue
                             || (developer.TokensValidAfterUtc.HasValue
                                 && context.SecurityToken.ValidFrom < developer.TokensValidAfterUtc.Value.AddSeconds(-1)))
                         {
                             context.Fail("Session has been revoked.");
+                            return;
+                        }
+
+                        if (developer.DisabledAtUtc.HasValue)
+                        {
+                            context.Fail(AuthService.AccountDisabledMessage);
                             return;
                         }
 

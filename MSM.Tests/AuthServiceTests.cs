@@ -93,18 +93,18 @@ public class AuthServiceTests
         Assert.NotEqual(created.PlainTextToken, storedList[0].TokenHash);
         Assert.Equal(AuthService.ComputeSha256Hex(created.PlainTextToken), storedList[0].TokenHash);
 
-        var validated = await service.ValidatePatAsync(created.PlainTextToken);
+        var validated = (await service.ValidatePatAsync(created.PlainTextToken)).Value;
         Assert.NotNull(validated);
         Assert.Equal("dev@company.com", validated.Email);
 
         var revoked = await service.RevokePatAsync(auth.User.Id, created.Id, isAdmin: false);
         Assert.True(revoked);
-        Assert.Null(await service.ValidatePatAsync(created.PlainTextToken));
+        Assert.Null((await service.ValidatePatAsync(created.PlainTextToken)).Value);
         Assert.Empty(await service.ListPatsAsync(auth.User.Id));
 
         var created2 = (await service.CreatePatAsync(auth.User.Id, new CreatePatRequestDto("ShortLived", 1))).Value!;
         time.Advance(TimeSpan.FromDays(2));
-        Assert.Null(await service.ValidatePatAsync(created2.PlainTextToken));
+        Assert.Null((await service.ValidatePatAsync(created2.PlainTextToken)).Value);
     }
 
     [Fact]
@@ -187,7 +187,7 @@ public class AuthServiceTests
         await service.EnsureDefaultAdminAsync();
 
         Assert.False((await service.LoginAsync(new LoginRequestDto("owner@company.com", strangerPassword))).IsSuccess);
-        Assert.Null(await service.ValidatePatAsync(strangerPat.PlainTextToken));
+        Assert.Null((await service.ValidatePatAsync(strangerPat.PlainTextToken)).Value);
         var admin = (await service.LoginAsync(new LoginRequestDto("owner@company.com", adminPassword))).Value!;
         Assert.Equal("Admin", admin.User.Role);
 
@@ -459,7 +459,7 @@ public class AuthServiceTests
         Assert.Contains(jwt.Claims, c => c.Type == JwtRegisteredClaimNames.Iat);
 
         var patBeforeChange = (await service.CreatePatAsync(reg.User.Id, new CreatePatRequestDto("OldCLI", 30))).Value!;
-        Assert.NotNull(await service.ValidatePatAsync(patBeforeChange.PlainTextToken));
+        Assert.NotNull((await service.ValidatePatAsync(patBeforeChange.PlainTextToken)).Value);
 
         time.Advance(TimeSpan.FromMinutes(2));
         var changeResult = await service.ChangePasswordAsync(
@@ -469,10 +469,10 @@ public class AuthServiceTests
 
         var devAfterChange = await devs.GetByIdAsync(reg.User.Id);
         Assert.Equal(time.GetUtcNow().UtcDateTime, devAfterChange?.TokensValidAfterUtc);
-        Assert.Null(await service.ValidatePatAsync(patBeforeChange.PlainTextToken));
+        Assert.Null((await service.ValidatePatAsync(patBeforeChange.PlainTextToken)).Value);
 
         var patAfterChange = (await service.CreatePatAsync(reg.User.Id, new CreatePatRequestDto("NewCLI", 30))).Value!;
-        Assert.NotNull(await service.ValidatePatAsync(patAfterChange.PlainTextToken));
+        Assert.NotNull((await service.ValidatePatAsync(patAfterChange.PlainTextToken)).Value);
 
         time.Advance(TimeSpan.FromMinutes(2));
         var resetReq = (await service.RequestPasswordResetAsync(new ForgotPasswordRequestDto("revoke@company.com"))).Value!;
@@ -482,7 +482,7 @@ public class AuthServiceTests
 
         var devAfterReset = await devs.GetByIdAsync(reg.User.Id);
         Assert.Equal(time.GetUtcNow().UtcDateTime, devAfterReset?.TokensValidAfterUtc);
-        Assert.Null(await service.ValidatePatAsync(patAfterChange.PlainTextToken));
+        Assert.Null((await service.ValidatePatAsync(patAfterChange.PlainTextToken)).Value);
     }
 
     [Fact]
@@ -543,7 +543,7 @@ public class AuthServiceTests
 
         var created = (await service.ConnectDeviceAsync(new ConnectDeviceRequestDto(approval.Code, verifier))).Value!;
         Assert.Equal("Tray on My PC", created.Name);
-        Assert.Equal(user.Id, (await service.ValidatePatAsync(created.PlainTextToken))?.Id);
+        Assert.Equal(user.Id, (await service.ValidatePatAsync(created.PlainTextToken)).Value?.Id);
 
         time.Advance(TimeSpan.FromMinutes(3));
         Assert.False((await service.ConnectDeviceAsync(new ConnectDeviceRequestDto(approval.Code, verifier))).IsSuccess);
