@@ -15,9 +15,14 @@ public class TeamHub(IProjectRepository projectRepository) : Hub
     /// <summary>Closes a user's open live connections. Reconnecting then fails, because access is checked again.</summary>
     public static void DisconnectUser(Guid userId)
     {
-        foreach (var connection in Connections.Values.Where(c => c.User?.FindFirstValue(ClaimTypes.NameIdentifier) == userId.ToString()))
+        foreach (var connection in GetConnections(userId))
             connection.Abort();
     }
+
+    public static IEnumerable<string> GetConnectionIds(Guid userId) => GetConnections(userId).Select(c => c.ConnectionId);
+
+    private static IEnumerable<HubCallerContext> GetConnections(Guid userId)
+        => Connections.Values.Where(c => c.User?.FindFirstValue(ClaimTypes.NameIdentifier) == userId.ToString());
 
     public override Task OnConnectedAsync()
     {

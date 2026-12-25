@@ -65,11 +65,7 @@ public class ProjectMessageService(
 
         var members = await projectRepository.GetMembersAsync(projectId, cancellationToken);
         var dto = ToDto(entity, text, place.Value, members);
-        var readers = members
-            .Where(m => m.DeveloperId.HasValue && members.FindActiveMember(m.DeveloperId.Value, m.Email) is not null)
-            .Select(m => m.DeveloperId!.Value)
-            .ToList();
-        await notificationPublisher.PublishMessagePostedAsync(dto, readers, cancellationToken);
+        await notificationPublisher.PublishMessagePostedAsync(dto, members.GetActiveDeveloperIds(), cancellationToken);
         return ServiceResult<ProjectMessageDto>.Ok(dto);
     }
 

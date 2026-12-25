@@ -221,6 +221,11 @@ export interface ProjectMemberEventDto {
   member: ProjectMemberDto;
 }
 
+export interface ProjectMemberLeftDto extends ProjectMemberEventDto {
+  /** Email of the person who removed the member; empty when the member left. */
+  removedBy?: string | null;
+}
+
 export type PlanItemStatus = 0 | 1 | 2 | 3 | 'Todo' | 'InProgress' | 'InReview' | 'Done';
 
 export function normalizePlanStatus(

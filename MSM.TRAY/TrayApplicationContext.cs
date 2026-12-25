@@ -259,6 +259,21 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private void OnMessage(ProjectMessageDto message)
         => _uiContext.Post(_ => HandleMessage(message), null);
 
+    private void OnMemberLeft(ProjectMemberLeftDto left)
+    {
+        // Reloads the projects, so everything about this one disappears for the person who left.
+        OnLiveChange(true);
+        bool IsMe(string? email) => string.Equals(email, _config.DeveloperEmail, StringComparison.OrdinalIgnoreCase);
+        var removed = left.RemovedBy is not null;
+        if (IsMe(left.RemovedBy) || (IsMe(left.Member.Email) && !removed))
+            return;
+
+        var (title, text) = IsMe(left.Member.Email)
+            ? ($"{left.ProjectName}: you were removed", "You no longer see its tasks, messages, and alerts.")
+            : ($"{left.ProjectName}: {left.Member.DisplayName ?? left.Member.Email} {(removed ? "was removed" : "left")}", "Their tasks stay in the plan.");
+        NotifyLive(title, text, () => OpenInBrowser(_config.ServerUrl), AlertSound.MemberLeft);
+    }
+
     private void HandleMessage(ProjectMessageDto message)
     {
         if (_isDisposed)
@@ -396,9 +411,6 @@ internal sealed class TrayApplicationContext : ApplicationContext
         if (paused)
             session.Watchers.Update(_config.WatchedRepositories);
         ShowActivity(session, activity.ActiveDevelopers);
-        // Catches up after a lost live connection.
-        _ = _chat?.ReloadAsync();
-
         if (_planChanged)
         {
             _planChanged = false;
@@ -412,6 +424,9 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 throw;
             }
         }
+
+        // Catches up after a lost live connection.
+        _ = _chat?.ReloadAsync();
 
         await WarnBeforeTokenExpiresAsync(session);
         await OfferUpdateAsync(session);
@@ -627,6 +642,11 @@ internal sealed class TrayApplicationContext : ApplicationContext
         if (session != _session)
             return;
 
+        var projectIds = projects.Select(p => p.Id).ToHashSet();
+        foreach (var place in _unread.Keys.Where(p => !projectIds.Contains(p.ProjectId)).ToList())
+            _unread.Remove(place);
+        _chat?.RemoveOtherProjects(projectIds);
+
         var tasks = plans.SelectMany(plan => plan).ToList();
         session.Digest.ObservePlan(session.Projects, tasks);
         _myTasks = [.. tasks
@@ -723,7 +743,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
         var api = new MsmApiClient(http, _config);
         _planChanged = true;
-        return _session = new Session(key, http, api, new LiveUpdatesClient(_config, OnLiveChange, OnTaskAssigned, OnMessage), new RepositoryWatchers(_config, api), new TeamDigest(_config.DeveloperEmail));
+        return _session = new Session(key, http, api, new LiveUpdatesClient(_config, OnLiveChange, OnTaskAssigned, OnMessage, OnMemberLeft), new RepositoryWatchers(_config, api), new TeamDigest(_config.DeveloperEmail));
     }
 
     private void CloseSession()

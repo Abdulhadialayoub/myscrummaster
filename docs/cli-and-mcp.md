@@ -155,12 +155,13 @@ The app shows its own notifications above the clock, at most three at once. Clic
 | A message in the team chat or a note on a task, in any of your projects. When someone writes `@` and your full name or email, the title says that they mentioned you | At once |
 | A new version of the app is ready on your server (a window above the clock) | Once a week, or as often as you chose under **Updates** |
 | Someone is editing the same file as you, with the project, person, and file | At once |
+| Someone left one of your projects or was removed, or you were removed | At once |
 | News from a project: who started working, and who added, moved, or finished which tasks | At once, or in one summary every 10 minutes: you choose under **Notifications**. Your own changes are left out |
 | You are offline or the server cannot be reached, and when the app is connected again. Until then the app does not read your repositories, and the menu hides the last known tasks and conflicts | After about 30 seconds |
 | Your sign-in is about to end | 3 days and 1 day before the token expires |
 | You were signed out: the token expired or was removed, or the account was disabled | Within about a minute |
 
-Click a sign-in notification to sign in again. Conflicts, tasks, messages, and team news each have their own sound, the same as on the website; notifications about the connection and the sign-in share one more sound. Turn **Show Message Text** off to see only who wrote and where, for example while you share your screen. Turn all sounds or the team news off under **Notifications** in the menu. Do Not Disturb of Windows does not hide the app's own notifications.
+Click a sign-in notification to sign in again. Conflicts, tasks, messages, people who leave, and team news each have their own sound, the same as on the website; notifications about the connection and the sign-in share one more sound. Turn **Show Message Text** off to see only who wrote and where, for example while you share your screen. Turn all sounds or the team news off under **Notifications** in the menu. Do Not Disturb of Windows does not hide the app's own notifications.
 
 ### Updates
 

@@ -8,6 +8,7 @@ export interface NotificationPreferences {
   task: boolean;
   message: boolean;
   memberJoined: boolean;
+  memberLeft: boolean;
   activity: boolean;
   devops: boolean;
   additions: boolean;
@@ -20,6 +21,7 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
   task: true,
   message: true,
   memberJoined: true,
+  memberLeft: true,
   activity: true,
   devops: true,
   additions: true,
@@ -59,6 +61,7 @@ export function getNotificationPreferences(): NotificationPreferences {
       task: parsed.task !== false,
       message: parsed.message !== false,
       memberJoined: parsed.memberJoined !== false,
+      memberLeft: parsed.memberLeft !== false,
       activity: parsed.activity !== false,
       devops: parsed.devops !== false,
       additions: parsed.additions !== false,
@@ -172,6 +175,8 @@ export const SOUNDS: Record<NotificationPreferenceKey, SoundDesign> = {
   message: { wave: 'sine', gain: 0.07, notes: [[0, 1319, 0.06], [0.1, 1319, 0.08]] },
   // Melody that climbs four steps.
   memberJoined: { wave: 'sine', gain: 0.07, notes: [[0, 523, 0.14], [0.11, 659, 0.14], [0.22, 784, 0.14], [0.33, 1047, 0.4]] },
+  // The same melody going down.
+  memberLeft: { wave: 'sine', gain: 0.07, notes: [[0, 784, 0.14], [0.11, 659, 0.14], [0.22, 523, 0.4]] },
   // One long low hum.
   activity: { wave: 'triangle', gain: 0.09, notes: [[0, 294, 0.45]] },
   // Slow doorbell that falls.

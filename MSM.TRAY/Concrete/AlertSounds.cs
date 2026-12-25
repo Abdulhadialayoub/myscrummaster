@@ -8,6 +8,7 @@ internal enum AlertSound
     Task,
     Message,
     Activity,
+    MemberLeft,
     /// <summary>The app itself: the connection and the sign-in.</summary>
     Status
 }
@@ -27,6 +28,7 @@ internal static class AlertSounds
         AlertSound.Task => new(Triangle, 0.3, [(0, 392, 0.09), (0.13, 392, 0.09), (0.26, 587, 0.4)]),
         AlertSound.Message => new(Math.Sin, 0.2, [(0, 1319, 0.06), (0.1, 1319, 0.08)]),
         AlertSound.Activity => new(Triangle, 0.27, [(0, 294, 0.45)]),
+        AlertSound.MemberLeft => new(Math.Sin, 0.2, [(0, 784, 0.14), (0.11, 659, 0.14), (0.22, 523, 0.4)]),
         AlertSound.Status => new(Math.Sin, 0.2, [(0, 659, 0.3), (0.26, 494, 0.12)]), // Only in Windows; the website has no such alert.
         _ => throw new ArgumentOutOfRangeException(nameof(sound))
     };

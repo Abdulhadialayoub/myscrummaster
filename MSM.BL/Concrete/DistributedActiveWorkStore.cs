@@ -140,6 +140,13 @@ public class DistributedActiveWorkStore(
             : null;
     }
 
+    public async Task RemoveDeveloperAsync(string repositoryName, string developerEmail, CancellationToken cancellationToken = default)
+    {
+        var key = BuildCacheKey(repositoryName, developerEmail);
+        await cache.RemoveAsync(key, cancellationToken);
+        await PruneExpiredIndexKeysAsync([key], cancellationToken);
+    }
+
     public async Task RemoveRepositoryAsync(string repositoryName, CancellationToken cancellationToken = default)
     {
         var removed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

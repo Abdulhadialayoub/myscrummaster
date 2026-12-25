@@ -50,6 +50,7 @@ Register new services in `MSM.UI/Program.cs`. Validators are registered automati
 | Need | Use |
 | :--- | :--- |
 | Is this user in the project? | `ProjectMembershipHelper.FindActiveMember` |
+| Send a live event to everyone in a project | `ProjectMembershipHelper.GetActiveDeveloperIds` |
 | Load a project only if this user may use it | `IProjectRepository.EnsureAccessAsync` (in `ProjectMembershipHelper`) |
 | Encrypt or read a stored secret or message | `TotpHelper.ProtectSecret` / `TryUnprotectSecret` |
 | Find who a message mentions | `MentionHelper.FindMentions` |

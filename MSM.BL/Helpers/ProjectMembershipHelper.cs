@@ -20,6 +20,12 @@ public static class ProjectMembershipHelper
                 || string.Equals(m.Email, trimmedEmail, StringComparison.OrdinalIgnoreCase)));
     }
 
+    /// <summary>The accounts of everyone who has access, to send them a live event.</summary>
+    public static List<Guid> GetActiveDeveloperIds(this IReadOnlyCollection<ProjectMemberEntity> members)
+        => [.. members
+            .Where(m => m.DeveloperId.HasValue && members.FindActiveMember(m.DeveloperId.Value, m.Email) is not null)
+            .Select(m => m.DeveloperId!.Value)];
+
     /// <summary>Loads the project, or says why this person may not use it.</summary>
     public static async Task<ServiceResult<ProjectEntity>> EnsureAccessAsync(
         this IProjectRepository projectRepository,

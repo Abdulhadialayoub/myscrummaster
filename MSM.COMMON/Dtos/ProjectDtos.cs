@@ -55,3 +55,12 @@ public record ProjectMemberEventDto(
     string RepositoryName,
     ProjectMemberDto Member
 );
+
+/// <param name="RemovedBy">Email of the person who removed the member. Null when the member left.</param>
+public record ProjectMemberLeftDto(
+    Guid ProjectId,
+    string ProjectName,
+    string RepositoryName,
+    ProjectMemberDto Member,
+    string? RemovedBy
+);
