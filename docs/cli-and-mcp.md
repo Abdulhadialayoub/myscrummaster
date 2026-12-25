@@ -139,15 +139,17 @@ Click the icon next to the clock, with the left or right button, to open the men
 
 ### Team Chat
 
-Choose **Team Chat** in the tray menu, or click a message notification. A window opens with your projects at the left and the chat of the chosen project at the right; a notification about a task opens the notes of that task. Enter sends, Shift+Enter starts a new line, and Esc closes the window. The **@** button mentions a member.
+Choose **Team Chat** in the tray menu, or click a message notification. A window opens with your projects at the left and the chat of the chosen project at the right; a notification about a task opens the notes of that task. Enter sends, Shift+Enter starts a new line, and Esc closes the window. The **@** button mentions a member, and the smiley opens the emoji panel of Windows (Win + .). The app shows emojis in one color; the website shows them in color.
 
 The right side lists who is online in the project: everybody who was active in the last 15 minutes. Under each name is their work: the tasks of their AI agents, else their announced task, else their changed files or branch. **Conflict** marks a person who changes the same file as you. Point at a card to read a long text in full.
 
-The two buttons beside the chat's title hide or show the projects and the online list, and the window gets narrower or wider with them. The app remembers your choice. The person button always shows how many people are online, in red when someone changes the same file as you.
+The two buttons beside the chat's title collapse the projects and the online list to a narrow bar with initials, and the window gets narrower with them. Point at the initials to read the name. The app remembers your choice. The person button is green and shows how many people are online. While nobody is, the online list is hidden and its button is gray; it says **Offline** for a few seconds, and again when you click it. A red number counts the new messages of a project since the app started, and a red dot marks a person who changes the same file as you.
 
 ### Notifications
 
-| Windows notification | When |
+The app shows its own notifications above the clock, at most three at once. Click one to open it. It disappears after 7 seconds, but waits while the mouse is on it or while you are away from the computer. During a game, a presentation, or another full screen app, Windows shows the notification instead and keeps it for later.
+
+| Notification | When |
 | :--- | :--- |
 | Someone gave you a task, with the project, person, and task | At once |
 | A message in the team chat or a note on a task, in any of your projects. When someone writes `@` and your full name or email, the title says that they mentioned you | At once |
@@ -158,7 +160,7 @@ The two buttons beside the chat's title hide or show the projects and the online
 | Your sign-in is about to end | 3 days and 1 day before the token expires |
 | You were signed out: the token expired or was removed, or the account was disabled | Within about a minute |
 
-Click a sign-in notification to sign in again. Conflicts, tasks, messages, and team news each have their own sound, the same as on the website; the other notifications use the sound of Windows. Turn all sounds or the team news off under **Notifications** in the menu. Windows can hide notifications while Do Not Disturb is on.
+Click a sign-in notification to sign in again. Conflicts, tasks, messages, and team news each have their own sound, the same as on the website; notifications about the connection and the sign-in share one more sound. Turn **Show Message Text** off to see only who wrote and where, for example while you share your screen. Turn all sounds or the team news off under **Notifications** in the menu. Do Not Disturb of Windows does not hide the app's own notifications.
 
 ### Updates
 

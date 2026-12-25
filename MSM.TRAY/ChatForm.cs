@@ -13,21 +13,24 @@ internal sealed class ChatForm : ThemedForm
     /// <summary>The server accepts messages up to this length.</summary>
     private const int MaxMessageLength = 2000;
 
+    private const int SideWidth = 230;
+    private const int CompactSideWidth = 68;
+
     private readonly IMsmApiClient _api;
+    private readonly Dictionary<(Guid ProjectId, Guid? PlanItemId), int> _unread;
     private readonly string? _myEmail;
     private readonly CardList _places = new("places", "Chats", Theme.Surface);
     private readonly CardList _people = new("people", "Who is online", Theme.Surface, subtitleLines: 2);
     private readonly Label _online = CreateHeading("ONLINE");
-    private readonly Label _nobody = new() { Name = "nobody", AutoSize = true, ForeColor = Theme.Muted, Margin = new Padding(6, 0, 3, 6) };
     private readonly Dictionary<Guid, ProjectSummaryDto> _projects = [];
     private List<DeveloperActivitySummaryDto>? _team;
     private readonly Label _name = CreateTitle();
-    private readonly Label _detail = new() { Name = "detail", AutoSize = true, ForeColor = Theme.Muted, UseMnemonic = false, Margin = new Padding(3, 0, 3, 10) };
+    private readonly Label _detail = new() { Name = "detail", AutoSize = true, ForeColor = Theme.Muted, UseMnemonic = false, Margin = new Padding(8, 0, 3, 0) };
     private readonly RichTextBox _messages = new()
     {
         Name = "messages",
         AccessibleName = "Messages",
-        Dock = DockStyle.Fill,
+        ScrollBars = RichTextBoxScrollBars.Vertical,
         ReadOnly = true,
         DetectUrls = false,
         BorderStyle = BorderStyle.None,
@@ -37,23 +40,24 @@ internal sealed class ChatForm : ThemedForm
     {
         Name = "text",
         AccessibleName = "Message",
-        PlaceholderText = "Write a message. Enter sends it, @ mentions a member.",
-        Dock = DockStyle.Fill,
+        PlaceholderText = "Write a message",
         Multiline = true,
-        Height = 56,
         MaxLength = MaxMessageLength,
-        ScrollBars = ScrollBars.Vertical,
-        BorderStyle = BorderStyle.FixedSingle,
+        BorderStyle = BorderStyle.None,
         BackColor = Theme.Surface
     };
     private readonly Label _error = new() { Name = "error", AutoSize = true, Dock = DockStyle.Fill, ForeColor = Theme.Danger };
-    private readonly ThemedButton _send = new("send", "&Send", primary: true);
-    private readonly ThemedButton _mention = new("mention", "@") { AccessibleName = "Mention a member" };
-    private readonly ThemedButton _projectsButton = CreateSideButton("toggleProjects");
-    private readonly ThemedButton _onlineButton = CreateSideButton("toggleOnline");
+    private readonly IconButton _send = new("send", "\uE724") { AccessibleName = "Send" };
+    private readonly IconButton _mention = new("mention", "\uE910") { AccessibleName = "Mention a member" };
+    private readonly IconButton _emoji = new("emoji", "\uE76E") { AccessibleName = "Add an emoji" };
+    private readonly IconButton _projectsButton = new("toggleProjects");
+    private readonly IconButton _onlineButton = new("toggleOnline", "\uE77B") { ForeColor = Theme.Muted };
+    private readonly System.Windows.Forms.Timer _offlineTimer = new() { Interval = 4000 };
     private readonly ToolTip _tips = new();
-    private bool _showsProjects = true;
-    private bool _showsOnline = true;
+    private readonly TableLayoutPanel _projectsSide;
+    private readonly TableLayoutPanel _onlineSide;
+    private bool _showsProjects;
+    private bool _showsOnline;
     private readonly CancellationTokenSource _closed = new();
     private readonly Font _bold;
     private readonly ProjectMessageDto? _openAt;
@@ -69,13 +73,15 @@ internal sealed class ChatForm : ThemedForm
 
     /// <param name="openAt">Opens where this message was written; without it, the first project's chat.</param>
     /// <param name="team">Same as in <see cref="ShowTeam"/>.</param>
-    /// <param name="saveSides">Remembers whether the projects and the online list are shown.</param>
-    public ChatForm(IMsmApiClient api, CliConfig config, ProjectMessageDto? openAt, List<DeveloperActivitySummaryDto>? team, Action<bool, bool> saveSides) : base("MyScrumMaster Chat")
+    /// <param name="unread">New messages by place. The window removes a place when the person opens it.</param>
+    /// <param name="saveSides">Remembers whether the projects and the online list are shown in full.</param>
+    public ChatForm(IMsmApiClient api, CliConfig config, ProjectMessageDto? openAt, List<DeveloperActivitySummaryDto>? team, Dictionary<(Guid ProjectId, Guid? PlanItemId), int> unread, Action<bool, bool> saveSides) : base("MyScrumMaster Chat")
     {
         _api = api;
         _myEmail = config.DeveloperEmail;
         _openAt = openAt;
         _team = team;
+        _unread = unread;
 
         _bold = new Font("Segoe UI Semibold", Font.Size);
         ClientSize = new Size(880, 520);
@@ -83,30 +89,42 @@ internal sealed class ChatForm : ThemedForm
         StartPosition = FormStartPosition.Manual;
         _name.UseMnemonic = false;
         _tips.SetToolTip(_mention, "Mention a member");
-        _projectsButton.Image = Theme.CreateIcon("\uE700", LogicalToDeviceUnits(14));
-        _onlineButton.Image = Theme.CreateIcon("\uE77B", LogicalToDeviceUnits(14));
+        _tips.SetToolTip(_emoji, "Add an emoji (Win + .)");
+        _tips.SetToolTip(_send, "Send (Enter)");
         Disposed += (_, _) =>
         {
             _tips.Dispose();
-            _projectsButton.Image.Dispose();
-            _onlineButton.Image.Dispose();
+            _offlineTimer.Dispose();
+        };
+        _offlineTimer.Tick += (_, _) =>
+        {
+            _offlineTimer.Stop();
+            _onlineButton.Text = string.Empty;
         };
 
-        var projects = CreateSide(DockStyle.Left, 1, CreateHeading("PROJECTS"), _places);
-        var online = CreateSide(DockStyle.Right, 2, _online, _nobody, _people);
-        Controls.Add(CreateColumn(2, CreateHeader(), _detail, _messages, _error, _text, CreateButtons(_send, _mention)));
-        Controls.Add(projects);
-        Controls.Add(online);
-        NameSideButtons();
+        _showsProjects = config.ChatShowsProjects;
+        _showsOnline = config.ChatShowsOnline;
+        _projectsSide = CreateSide(DockStyle.Left, CreateHeading("PROJECTS"), _places);
+        _onlineSide = CreateSide(DockStyle.Right, _online, _people);
+        Controls.Add(CreateColumn(1, CreateHeader(), new ScrollArea(_messages), _error, new MessageBar(_text, _emoji, _mention, _send)));
+        Controls.Add(_projectsSide);
+        Controls.Add(_onlineSide);
 
         _projectsButton.Click += (_, _) =>
         {
-            ShowSide(projects, _showsProjects = !_showsProjects);
+            _showsProjects = !_showsProjects;
+            ShowSides();
             saveSides(_showsProjects, _showsOnline);
         };
         _onlineButton.Click += (_, _) =>
         {
-            ShowSide(online, _showsOnline = !_showsOnline);
+            if (_people.Items.Count == 0)
+            {
+                ShowOffline();
+                return;
+            }
+            _showsOnline = !_showsOnline;
+            ShowSides();
             saveSides(_showsProjects, _showsOnline);
         };
 
@@ -115,10 +133,18 @@ internal sealed class ChatForm : ThemedForm
             _name.Text = (_places.SelectedItem as CardItem)?.Title;
             _shown = null;
             _messages.Clear();
+            ShowUnread(opened: true);
             ShowPeople();
+            if (_people.Items.Count == 0)
+                ShowOffline();
             await ReloadAsync();
         };
         _send.Click += async (_, _) => await SendAsync();
+        _emoji.Click += (_, _) =>
+        {
+            _text.Focus();
+            EmojiPanel.Open();
+        };
         _mention.Click += async (_, _) => await ShowMembersAsync();
         _text.KeyDown += async (_, e) =>
         {
@@ -130,15 +156,13 @@ internal sealed class ChatForm : ThemedForm
         Load += async (_, _) =>
         {
             // Not earlier: Windows scales the sizes for the screen first.
-            if (!config.ChatShowsProjects)
-                ShowSide(projects, _showsProjects = false);
-            if (!config.ChatShowsOnline)
-                ShowSide(online, _showsOnline = false);
+            ShowSides();
             var corner = Screen.PrimaryScreen!.WorkingArea;
             Location = new Point(corner.Right - Width - 12, corner.Bottom - Height - 12);
             await ReloadAsync();
         };
         Shown += (_, _) => _text.Focus();
+        Activated += (_, _) => ShowUnread(opened: true);
         FormClosed += (_, _) =>
         {
             _closed.Cancel();
@@ -146,65 +170,74 @@ internal sealed class ChatForm : ThemedForm
         };
     }
 
-    private static ThemedButton CreateSideButton(string name)
-        => new(name, string.Empty) { TextImageRelation = TextImageRelation.ImageBeforeText, Padding = new Padding(5, 3, 5, 3), Margin = new Padding(0), Anchor = AnchorStyles.Top | AnchorStyles.Bottom };
-
     private TableLayoutPanel CreateHeader()
     {
-        var header = new TableLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, Margin = new Padding(0, 0, 0, 4) };
+        var header = new TableLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 2, Margin = new Padding(0, 0, 0, 12) };
         header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        _name.Margin = new Padding(8, 0, 8, 0);
-        _name.Anchor = AnchorStyles.Left;
+        _name.Margin = new Padding(6, 0, 3, 0);
         header.Controls.Add(_projectsButton, 0, 0);
         header.Controls.Add(_name, 1, 0);
+        header.Controls.Add(_detail, 1, 1);
         header.Controls.Add(_onlineButton, 2, 0);
+        header.SetRowSpan(_projectsButton, 2);
+        header.SetRowSpan(_onlineButton, 2);
         return header;
     }
 
-    /// <summary>The window grows or shrinks with the side, so the chat keeps its width and its place on the screen.</summary>
-    private void ShowSide(Control side, bool show)
+    private void ShowSides()
     {
-        var change = show ? side.Width : -side.Width;
-        var width = Width + change;
-        var left = side.Dock == DockStyle.Left ? Left - change : Left;
-        if (show)
-        {
-            var screen = Screen.FromControl(this).WorkingArea;
-            left = Math.Max(screen.Left, Math.Min(left, screen.Right - width));
-        }
+        ShowSide(_projectsSide, _places, _showsProjects, isEmpty: false);
+        ShowSide(_onlineSide, _people, _showsOnline, isEmpty: _people.Items.Count == 0);
+        _projectsButton.SetSideOpen(_showsProjects);
+        SetName(_projectsButton, _showsProjects ? "Collapse projects" : "Expand projects");
+        SetName(_onlineButton, _people.Items.Count == 0 ? "Nobody is online" : $"{(_showsOnline ? "Collapse" : "Expand")} who is online ({_people.Items.Count})");
 
-        SuspendLayout();
-        side.Visible = show;
-        MinimumSize = new Size(MinimumSize.Width + change, MinimumSize.Height);
-        SetBounds(left, Top, width, Height);
-        ResumeLayout();
-        NameSideButtons();
-    }
-
-    private void NameSideButtons()
-    {
-        Set(_projectsButton, _showsProjects ? "Hide projects" : "Show projects");
-        Set(_onlineButton, $"{(_showsOnline ? "Hide" : "Show")} who is online{(_onlineButton.Text.Length > 0 ? $" ({_onlineButton.Text})" : "")}");
-
-        void Set(ThemedButton button, string name)
+        void SetName(IconButton button, string name)
         {
             button.AccessibleName = name;
             _tips.SetToolTip(button, name);
         }
     }
 
+    /// <summary>The window grows or shrinks with the side, so the chat keeps its width and its place on the screen.</summary>
+    private void ShowSide(TableLayoutPanel side, CardList list, bool full, bool isEmpty)
+    {
+        list.SetCompact(!full);
+        foreach (var heading in side.Controls.OfType<Label>())
+            heading.Visible = full;
+
+        var change = (isEmpty ? 0 : LogicalToDeviceUnits(full ? SideWidth : CompactSideWidth)) - side.Width;
+        if (change == 0)
+            return;
+
+        var width = Width + change;
+        var left = side.Dock == DockStyle.Left ? Left - change : Left;
+        if (change > 0)
+        {
+            var screen = Screen.FromControl(this).WorkingArea;
+            left = Math.Max(screen.Left, Math.Min(left, screen.Right - width));
+        }
+
+        SuspendLayout();
+        side.Width += change;
+        side.Enabled = !isEmpty; // Tab skips it while it has no width.
+        MinimumSize = new Size(MinimumSize.Width + change, MinimumSize.Height);
+        SetBounds(left, Top, width, Height);
+        ResumeLayout();
+    }
+
     private static Label CreateHeading(string text)
         => new() { Text = text, AutoSize = true, ForeColor = Theme.Muted, Font = new Font("Segoe UI Semibold", 9f), Margin = new Padding(6, 0, 3, 6) };
 
-    private static TableLayoutPanel CreateSide(DockStyle dock, int fillRow, params Control[] rows)
+    private static TableLayoutPanel CreateSide(DockStyle dock, Label heading, CardList list)
     {
-        var side = CreateColumn(fillRow, rows);
+        var side = CreateColumn(1, heading, new ScrollArea(list));
         side.Dock = dock;
-        side.Width = 230;
+        side.Width = SideWidth;
         side.BackColor = Theme.Surface;
-        side.Padding = new Padding(8, 18, 8, 8);
+        side.Padding = new Padding(8, 18, 0, 8); // The scroll bar needs the right edge.
         return side;
     }
 
@@ -247,17 +280,22 @@ internal sealed class ChatForm : ThemedForm
                     shared.Count > 0 ? $"Same file as you: {string.Join(", ", shared)}" : TeamDigest.WorkOf(d),
                     d.DeveloperEmail,
                     shared.Count > 0 ? "Conflict" : null,
-                    Alert: true);
+                    Alert: true,
+                    Online: true);
             })
             .ToList();
 
-        _online.Text = _team is null ? "ONLINE" : $"ONLINE · {cards.Count}";
-        _onlineButton.Text = _team is null ? string.Empty : $"{cards.Count}";
-        // Someone changes the same file: visible even while the list is hidden.
-        _onlineButton.ForeColor = conflicts.Count > 0 ? Theme.Danger : Theme.Text;
-        NameSideButtons();
-        _nobody.Text = _team is null ? "Not connected" : "Nobody is working now";
-        _nobody.Visible = cards.Count == 0;
+        _online.Text = $"ONLINE · {cards.Count}";
+        if (cards.Count > 0)
+        {
+            _offlineTimer.Stop();
+            _onlineButton.Text = $"{cards.Count}";
+            _onlineButton.ForeColor = Theme.Success;
+        }
+        else if (_people.Items.Count > 0)
+        {
+            ShowOffline(); // The last person just left.
+        }
         // Unchanged cards stay, so the list does not flicker or scroll on every refresh.
         if (cards.SequenceEqual(_people.Items.Cast<CardItem>()))
             return;
@@ -265,6 +303,30 @@ internal sealed class ChatForm : ThemedForm
         _people.Items.Clear();
         _people.Items.AddRange([.. cards]);
         _people.EndUpdate();
+        ShowSides();
+    }
+
+    /// <summary>Says for a few seconds that nobody is online; then only the gray icon stays.</summary>
+    private void ShowOffline()
+    {
+        _onlineButton.Text = "Offline";
+        _onlineButton.ForeColor = Theme.Muted;
+        _offlineTimer.Stop();
+        _offlineTimer.Start();
+    }
+
+    /// <summary>Shows how many new messages each place has.</summary>
+    /// <param name="opened">The person sees the current place now, so its messages are not new anymore.</param>
+    public void ShowUnread(bool opened = false)
+    {
+        if (opened && Current is { } current)
+            _unread.Remove((current.ProjectId, current.PlanItemId));
+        foreach (var card in _places.Items.Cast<CardItem>())
+        {
+            var place = (Place)card.Value;
+            card.Badge = _unread.TryGetValue((place.ProjectId, place.PlanItemId), out var count) ? count > 99 ? "99+" : $"{count}" : null;
+        }
+        _places.Invalidate();
     }
 
     /// <summary>True when the person is looking at the place where this message was written.</summary>
@@ -279,8 +341,8 @@ internal sealed class ChatForm : ThemedForm
         {
             var place = new Place(message.ProjectId, message.PlanItemId);
             card = message.PlanItemTitle is null
-                ? new CardItem(message.ProjectName, "Team chat", place)
-                : new CardItem(message.PlanItemTitle, $"Task notes · {message.ProjectName}", place);
+                ? new CardItem(message.ProjectName, "Team chat", place, Alert: true)
+                : new CardItem(message.PlanItemTitle, $"Task notes · {message.ProjectName}", place, Alert: true);
             _places.Items.Add(card);
         }
         _places.SelectedItem = card;
@@ -306,21 +368,25 @@ internal sealed class ChatForm : ThemedForm
             _messages.Clear();
             if (messages.Count == 0)
                 Append("No messages yet. Write the first one.", Font, Theme.Muted);
-            DateTime? day = null;
+            var before = (Author: string.Empty, SentAt: DateTime.MinValue);
             foreach (var message in messages)
             {
                 var sentAt = DateTime.SpecifyKind(message.CreatedAtUtc, DateTimeKind.Utc).ToLocalTime();
-                if (sentAt.Date != day)
-                {
-                    day = sentAt.Date;
-                    Append($"{sentAt:D}\n\n", Font, Theme.Muted, HorizontalAlignment.Center);
-                }
+                var isNewDay = sentAt.Date != before.SentAt.Date;
+                if (isNewDay)
+                    Append($"{(before.Author.Length > 0 ? "\n" : "")}{sentAt:D}\n", Font, Theme.Muted, HorizontalAlignment.Center);
 
                 // Own messages are at the right, like in other chat apps.
                 var mine = IsMe(message.AuthorEmail);
                 var side = mine ? HorizontalAlignment.Right : HorizontalAlignment.Left;
-                Append(mine ? "You" : message.AuthorName ?? message.AuthorEmail, _bold, mine ? Theme.Success : Theme.Text, side);
-                Append($"  {sentAt:t}\n", Font, Theme.Muted, side);
+                // Messages that one person sent together share one name.
+                if (isNewDay || message.AuthorEmail != before.Author || sentAt - before.SentAt > TimeSpan.FromMinutes(5))
+                {
+                    Append("\n", Font, Theme.Muted, side);
+                    Append(mine ? "You" : message.AuthorName ?? message.AuthorEmail, _bold, mine ? Theme.Success : Theme.Text, side);
+                    Append($"  {sentAt:t}\n", Font, Theme.Muted, side);
+                }
+                before = (message.AuthorEmail, sentAt);
                 var end = 0;
                 foreach (var mention in message.Mentions ?? [])
                 {
@@ -328,7 +394,7 @@ internal sealed class ChatForm : ThemedForm
                     end = mention.Start + mention.Length;
                     Append(message.Text[mention.Start..end], _bold, Theme.Warning, side);
                 }
-                Append($"{message.Text[end..]}\n\n", Font, Theme.Text, side);
+                Append($"{message.Text[end..]}\n", Font, Theme.Text, side);
             }
             _messages.ScrollToCaret();
         });
@@ -344,9 +410,10 @@ internal sealed class ChatForm : ThemedForm
                 _projects[project.Id] = project;
                 var place = new Place(project.Id, null);
                 if (!known.Contains(place))
-                    _places.Items.Add(new CardItem(project.Name, string.Empty, place));
+                    _places.Items.Add(new CardItem(project.Name, string.Empty, place, Alert: true));
             }
 
+            ShowUnread();
             ShowPeople();
             if (Current is not null)
                 return;

@@ -58,7 +58,9 @@ Register new services in `MSM.UI/Program.cs`. Validators are registered automati
 | Turn a stored event into a DTO | `RepositoryEventMapper.ToContextItem` |
 | Find the Git repositories on this computer | `RepositoryFinder.Find` (`MSM.CLI`) |
 | Know which AI tools are supported and installed | `AiTool.All` and `IsInstalled` (`MSM.CLI`) |
-| Build a window, button, list, or message of the tray app | `ThemedForm`, `ThemedButton`, `CardList`, `MessageDialog` (`MSM.TRAY`) |
+| Build a window, button, list, or message of the tray app | `ThemedForm`, `ThemedButton`, `IconButton`, `CardList`, `MessageDialog`, `Theme.RoundedRectangle` (`MSM.TRAY`) |
+| Show a small window above the clock in the tray app | `CornerForm`, or `CornerMessageForm` with the logo, a title, and a text (`MSM.TRAY`) |
+| Notify the user of the tray app | `Notify` in `TrayApplicationContext` |
 | Say what a teammate works on now | `TeamDigest.WorkOf` (`MSM.CLI`) |
 | Announce a task | `ITaskClaimService.ClaimAsync` |
 | Return an expected error | `ServiceResult` with a code from `ApiErrorCodes` |

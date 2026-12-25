@@ -138,9 +138,9 @@ export const FAQ_ITEMS: FaqItem[] = [
   },
   {
     category: 'Setup & CLI',
-    question: 'I do not get Windows notifications. What should I check?',
+    question: 'I do not get notifications from the Windows app. What should I check?',
     answer:
-      'Turn off Do Not Disturb in Windows, and check under Settings > System > Notifications that they are on. The first line of the tray menu must say Connected. Team news appears only when a teammate did something, and you choose under Notifications in the menu how often.',
+      'The first line of the tray menu must say Connected. During a game, a presentation, or another full screen app, Windows shows the notifications instead: turn off Do Not Disturb, and check under Settings > System > Notifications that they are on. Team news appears only when a teammate did something, and you choose under Notifications in the menu how often.',
   },
   {
     category: 'Server & DB',

@@ -13,10 +13,16 @@ export interface ProductUpdate {
 export const UPDATES: ProductUpdate[] = [
   {
     date: '2026-12-25',
-    title: 'A smaller chat window when you want it',
+    title: 'A new team chat window and notifications in the Windows app',
     changes: [
-      { kind: 'New', text: 'In the Windows app, hide or show the projects and the online list of the team chat with one click. The app remembers your choice.' },
-      { kind: 'New', text: 'A button in the chat always shows how many people are online, in red when someone changes the same file as you.' },
+      { kind: 'New', text: 'In the Windows app, collapse the projects and the online list of the team chat to a narrow bar with initials. The app remembers your choice.' },
+      { kind: 'Improved', text: 'Notifications of the Windows app have the design of the app, and they wait for you while you are away from the computer.' },
+      { kind: 'Fixed', text: 'The small windows of the Windows app above the clock no longer interrupt you while you type.' },
+      { kind: 'New', text: 'Choose under Notifications in the Windows app whether message notifications show what the message says.' },
+      { kind: 'New', text: 'A smiley button in the team chat of the Windows app opens the emoji panel of Windows.' },
+      { kind: 'New', text: 'A red number on each project counts its new chat messages.' },
+      { kind: 'Improved', text: 'The team chat of the Windows app has a cleaner look: one box to write in, scroll bars that appear only under the mouse, and one name above messages that belong together.' },
+      { kind: 'New', text: 'A button in the chat is green and shows how many people are online, or gray when nobody is.' },
     ],
   },
   {

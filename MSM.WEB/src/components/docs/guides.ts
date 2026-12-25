@@ -84,7 +84,7 @@ export const TEAM_GUIDE: GuideBlock[] = [
     points: [
       { name: 'Who appears', text: 'Everybody whose tray app, watcher, or AI tool is running for the repository of this project.' },
       { name: 'Active, Idle, Stale', text: 'Active for 15 minutes after the last change, then Idle, and Stale after 4 hours.' },
-      { name: 'Conflicts', text: 'When two people change the same file, both see a red warning, and the tray app shows a Windows notification.' },
+      { name: 'Conflicts', text: 'When two people change the same file, both see a red warning, and the tray app shows a notification.' },
     ],
   },
   {

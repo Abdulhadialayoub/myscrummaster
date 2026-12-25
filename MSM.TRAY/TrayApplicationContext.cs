@@ -49,6 +49,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private readonly ToolStripMenuItem _refreshItem = new("Refresh Now");
     private readonly ToolStripMenuItem _notificationsItem = new("Notifications");
     private readonly ToolStripMenuItem _soundItem = new("Sound Alerts") { Checked = true, CheckOnClick = true };
+    private readonly ToolStripMenuItem _messageTextItem = new("Show Message Text");
     private readonly (bool Show, bool AtOnce, ToolStripMenuItem Item)[] _newsSchedule =
     [
         (true, true, new("Team News at Once")),
@@ -60,6 +61,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private readonly SynchronizationContext _uiContext;
     private readonly CancellationTokenSource _shutdown = new();
     private readonly HashSet<string> _knownConflicts = [];
+    // shortcut: counts only messages that arrive while the app runs, until the server remembers what each person read.
+    private readonly Dictionary<(Guid ProjectId, Guid? PlanItemId), int> _unread = [];
 
     private Icon? _currentIcon;
     private IntPtr _currentIconHandle = IntPtr.Zero;
@@ -124,9 +127,10 @@ internal sealed class TrayApplicationContext : ApplicationContext
             item.Click += (_, _) => SetUpdateSchedule(days);
         foreach (var (show, atOnce, item) in _newsSchedule)
             item.Click += (_, _) => UpdateConfig(config => (config.TeamSummary, config.TeamNewsAtOnce) = (show, atOnce));
+        _messageTextItem.Click += (_, _) => UpdateConfig(config => config.ShowMessageText = !config.ShowMessageText);
         _chatItem.Click += (_, _) => OpenChat();
         _refreshItem.Click += (_, _) => RefreshAll();
-        _notificationsItem.DropDownItems.AddRange([_soundItem, new ToolStripSeparator(), .. _newsSchedule.Select(s => s.Item)]);
+        _notificationsItem.DropDownItems.AddRange([_soundItem, _messageTextItem, new ToolStripSeparator(), .. _newsSchedule.Select(s => s.Item)]);
         var help = new ToolStripMenuItem("Help");
         help.DropDownItems.AddRange(
         [
@@ -264,13 +268,17 @@ internal sealed class TrayApplicationContext : ApplicationContext
         if (string.Equals(message.AuthorEmail, _config.DeveloperEmail, StringComparison.OrdinalIgnoreCase) || _chat?.IsReading(message) == true)
             return;
 
+        var place = (message.ProjectId, message.PlanItemId);
+        _unread[place] = _unread.GetValueOrDefault(place) + 1;
+        _chat?.ShowUnread();
+
         var author = message.AuthorName ?? message.AuthorEmail;
         var mentioned = message.IsMentioned(_config.DeveloperEmail);
         NotifyLive(
             message.PlanItemTitle is null
                 ? $"{message.ProjectName}: {(mentioned ? $"{author} mentioned you" : $"message from {author}")}"
                 : $"{author} {(mentioned ? "mentioned you on" : "on")} {message.PlanItemTitle}",
-            message.Text,
+            _config.ShowMessageText ? message.Text : "Click here to read the message.",
             () => OpenChat(message),
             AlertSound.Message);
     }
@@ -286,7 +294,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
         if (_chat is null)
         {
-            _chat = new ChatForm(_session.Api, _config, openAt, _team, (projects, online) =>
+            _chat = new ChatForm(_session.Api, _config, openAt, _team, _unread, (projects, online) =>
                 UpdateConfig(config => (config.ChatShowsProjects, config.ChatShowsOnline) = (projects, online)));
             _chat.FormClosed += (_, _) => _chat = null;
             _chat.Show();
@@ -324,7 +332,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             _refreshAgain = false;
             await LoadAsync();
             if (_failures >= FailuresUntilOffline && _session is not null)
-                Notify("You are connected again", "Alerts from your team arrive again.", ToolTipIcon.Info, () => OpenInBrowser(_config.ServerUrl));
+                Notify("You are connected again", "Alerts from your team arrive again.", ToolTipIcon.Info, () => OpenInBrowser(_config.ServerUrl), AlertSound.Status);
             _failures = 0;
         }
         catch (Exception) when (_isDisposed || _shutdown.IsCancellationRequested)
@@ -339,7 +347,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             if (_session is not null && _rejectedSessionKey != _session.Key)
             {
                 _rejectedSessionKey = _session.Key;
-                Notify("You were signed out", "Your access token expired or was removed. Click here to sign in again.", ToolTipIcon.Warning, () => SignIn());
+                Notify("You were signed out", "Your access token expired or was removed. Click here to sign in again.", ToolTipIcon.Warning, () => SignIn(), AlertSound.Status);
             }
         }
         catch (HttpRequestException ex) when (ex.StatusCode is not null)
@@ -352,7 +360,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             if (++_failures >= FailuresUntilOffline)
                 StopReading();
             if (_failures == FailuresUntilOffline)
-                Notify("You are offline", "The app cannot reach your server, so alerts are paused and your repositories are not read. It keeps trying and tells you when it is back.", ToolTipIcon.Warning, RefreshAll);
+                Notify("You are offline", "The app cannot reach your server, so alerts are paused and your repositories are not read. It keeps trying and tells you when it is back.", ToolTipIcon.Warning, RefreshAll, AlertSound.Status);
         }
         finally
         {
@@ -442,7 +450,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
             daysLeft <= 1 ? "Your sign-in ends within a day" : "Your sign-in ends in less than 3 days",
             "Click here to sign in again and keep getting team alerts.",
             ToolTipIcon.Warning,
-            () => SignIn());
+            () => SignIn(),
+            AlertSound.Status);
     }
 
     private static AppUpdater CreateUpdater(HttpClient http) => new(http, AppContext.BaseDirectory);
@@ -669,11 +678,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
             Notify(news.Title, news.Text, ToolTipIcon.Info, () => OpenInBrowser(_config.ServerUrl), AlertSound.Activity);
     }
 
-    /// <summary>Windows shows the newest notification, so a click always belongs to the last one.</summary>
-    /// <param name="sound">Played instead of the sound of Windows.</param>
-    private void Notify(string title, string text, ToolTipIcon icon, Action onClick, AlertSound? sound = null)
+    private void Notify(string title, string text, ToolTipIcon icon, Action onClick, AlertSound sound)
     {
-        _notificationClick = onClick;
         if (_config.TeamNewsAtOnce)
         {
             _summaryTimer.Stop();
@@ -682,19 +688,23 @@ internal sealed class TrayApplicationContext : ApplicationContext
         // Windows cuts longer text without a sign that something is missing.
         title = Shorten(title, 63);
         text = Shorten(text, 250);
-        if (_soundItem.Checked && sound is null)
+        if (NotificationForm.CanShow)
         {
-            _notifyIcon.ShowBalloonTip(5000, title, text, icon);
-            return;
+            NotificationForm.Show(title, text, icon == ToolTipIcon.Warning ? Theme.Warning : Theme.Success, onClick);
+        }
+        else
+        {
+            // Windows shows only the newest one, so a click always belongs to it.
+            _notificationClick = onClick;
+            SilentBalloon.Show(_notifyIcon, title, text, icon);
         }
 
-        SilentBalloon.Show(_notifyIcon, title, text, icon);
-        if (_soundItem.Checked && sound is { } alert)
+        if (_soundItem.Checked)
         {
             // PlaySync on another thread: Play() lets the sound data move in memory while Windows reads it.
             _ = Task.Run(() =>
             {
-                using var player = new SoundPlayer(new MemoryStream(AlertSounds.CreateWav(alert)));
+                using var player = new SoundPlayer(new MemoryStream(AlertSounds.CreateWav(sound)));
                 player.PlaySync();
             });
         }
@@ -721,6 +731,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _chat?.Close();
         _session?.Close();
         _session = null;
+        _unread.Clear();
         ClearTeamData();
     }
 
@@ -768,6 +779,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         // The last known tasks and conflicts can be wrong while the server is away.
         foreach (var item in new[] { _tasksItem, _conflictsItem, _chatItem })
             item.Visible = signedIn && _currentState != TrayHealthState.Disconnected;
+        _messageTextItem.Checked = _config.ShowMessageText;
         foreach (var (show, atOnce, item) in _newsSchedule)
             item.Checked = show == _config.TeamSummary && (!show || atOnce == _config.TeamNewsAtOnce);
         foreach (var (days, item) in _updateSchedule)
@@ -1005,7 +1017,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 return;
 
             RefreshAll();
-            Notify("You are signed in", "Alerts from your team will appear here.", ToolTipIcon.Info, () => OpenInBrowser(_config.ServerUrl));
+            Notify("You are signed in", "Alerts from your team will appear here.", ToolTipIcon.Info, () => OpenInBrowser(_config.ServerUrl), AlertSound.Status);
         });
 
     private async Task SignOutAsync()
@@ -1028,13 +1040,14 @@ internal sealed class TrayApplicationContext : ApplicationContext
         });
 
         if (await TryRevokeTokenAsync(account))
-            Notify("You are signed out", "Click here to sign in again.", ToolTipIcon.Info, () => SignIn());
+            Notify("You are signed out", "Click here to sign in again.", ToolTipIcon.Info, () => SignIn(), AlertSound.Status);
         else
             Notify(
                 "Signed out on this computer only",
                 "The server could not remove the token. Click here to open the dashboard and remove it under Tokens (PAT).",
                 ToolTipIcon.Warning,
-                () => OpenInBrowser(account.ServerUrl));
+                () => OpenInBrowser(account.ServerUrl),
+                AlertSound.Status);
     }
 
     private async Task<bool> TryRevokeTokenAsync(CliConfig account)
