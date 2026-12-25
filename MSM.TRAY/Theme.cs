@@ -63,14 +63,11 @@ internal static class Theme
         g.FillPath(brush, path);
     }
 
-    /// <summary>An icon from the icon font of Windows 10 and 11.</summary>
-    public static Bitmap CreateIcon(string glyph, int size)
+    public static GraphicsPath RoundedRectangle(Rectangle bounds, int radius)
     {
-        var bitmap = new Bitmap(size, size);
-        using var g = Graphics.FromImage(bitmap);
-        using var font = new Font("Segoe MDL2 Assets", size * 72f / g.DpiY);
-        DrawCentered(g, glyph, font, Text, new RectangleF(0, 0, size, size));
-        return bitmap;
+        var path = new GraphicsPath();
+        path.AddRoundedRectangle(bounds, new Size(radius, radius));
+        return path;
     }
 
     /// <summary>A check mark inside these bounds.</summary>

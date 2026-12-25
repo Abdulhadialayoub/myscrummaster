@@ -1,45 +1,28 @@
 namespace MSM.TRAY;
 
 /// <summary>Small window above the clock while the app starts: the logo draws itself, then the window says whether the server answered and closes.</summary>
-internal sealed class StartForm : Form
+internal sealed class StartForm : CornerForm
 {
     private const float DrawSeconds = 0.6f;
-    private const float FadeSeconds = 0.3f;
     private const float ResultSeconds = 2.5f;
 
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 15 };
     private readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
-    // Off when the user turned animations off in Windows.
-    private readonly bool _animate = SystemInformation.UIEffectsEnabled;
     private readonly Font _titleFont = new("Segoe UI Semibold", 11f);
     private string _status = "Connecting to your server...";
     private Color _accent = Theme.Success;
     private float? _resultAt;
 
-    public StartForm()
+    public StartForm() : base("MyScrumMaster")
     {
-        AutoScaleMode = AutoScaleMode.Dpi;
         Font = new Font("Segoe UI", 9f);
-        BackColor = Theme.Surface;
-        ForeColor = Theme.Text;
-        FormBorderStyle = FormBorderStyle.None;
-        ShowInTaskbar = false;
-        TopMost = true;
-        DoubleBuffered = true;
-        StartPosition = FormStartPosition.Manual;
         ClientSize = new Size(LogicalToDeviceUnits(330), LogicalToDeviceUnits(92));
-        var area = Screen.PrimaryScreen!.WorkingArea;
-        Location = new Point(area.Right - Width - LogicalToDeviceUnits(16), area.Bottom - Height - LogicalToDeviceUnits(16));
-        AccessibleRole = AccessibleRole.Alert;
-        AccessibleName = $"MyScrumMaster. {_status}";
+        Announce($"MyScrumMaster. {_status}");
 
         Click += (_, _) => Close();
         _timer.Tick += (_, _) => Advance();
         _timer.Start();
     }
-
-    // The user may be typing somewhere else.
-    protected override bool ShowWithoutActivation => true;
 
     private float Seconds => (float)_clock.Elapsed.TotalSeconds;
 
@@ -49,23 +32,15 @@ internal sealed class StartForm : Form
         _accent = accent;
         // The logo finishes first when the server answers at once.
         _resultAt ??= Math.Max(Seconds, DrawSeconds);
-        AccessibleName = $"MyScrumMaster. {status}";
-        AccessibilityNotifyClients(AccessibleEvents.NameChange, -1);
+        Announce($"MyScrumMaster. {status}");
         Invalidate();
     }
 
     private void Advance()
     {
-        var closing = _resultAt is { } at ? Seconds - at - ResultSeconds : 0;
-        if (closing >= FadeSeconds || (closing > 0 && !_animate))
-        {
-            Close();
-            return;
-        }
-
-        if (closing > 0)
-            Opacity = 1 - closing / FadeSeconds;
-        if (_animate)
+        if (_resultAt is { } at)
+            FadeOut(Seconds - at - ResultSeconds);
+        if (Animate)
             Invalidate();
     }
 
@@ -73,12 +48,9 @@ internal sealed class StartForm : Form
     {
         base.OnPaint(e);
         var g = e.Graphics;
-        using (var border = new Pen(Theme.Border))
-            g.DrawRectangle(border, 0, 0, Width - 1, Height - 1);
-
-        var drawn = _animate ? Math.Min(1, Seconds / DrawSeconds) : 1;
+        var drawn = Animate ? Math.Min(1, Seconds / DrawSeconds) : 1;
         var size = LogicalToDeviceUnits(52);
-        float? pulse = _animate && _resultAt is null ? (Seconds - DrawSeconds) % 1.4f / 1.4f : null;
+        float? pulse = Animate && _resultAt is null ? (Seconds - DrawSeconds) % 1.4f / 1.4f : null;
         Theme.DrawLogo(g, LogicalToDeviceUnits(18), (Height - size) / 2f, size, _accent, drawn, pulse);
 
         var left = LogicalToDeviceUnits(88);
